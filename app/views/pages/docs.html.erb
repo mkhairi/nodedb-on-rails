@@ -60,9 +60,8 @@ bundle exec rails server -p 3737 -b 127.0.0.1</code></pre>
       <header><h2>Documents — <%= link_to "Articles", articles_path %></h2></header>
       <section>
         <p>Collections come from engine-aware migration helpers; models are
-        plain ActiveRecord. The adapter dequalifies AR's table-qualified SQL
-        (NodeDB matches zero rows on qualified refs) so hash-conditions,
-        counts, and grouped calculations just work. No sequences upstream —
+        plain ActiveRecord. AR's table-qualified SQL runs as sent, so
+        hash-conditions, counts, and grouped calculations work. No sequences upstream —
         text UUID primary keys via <code>before_create</code>.</p>
 <pre><code>create_document_strict :articles do |t|
   t.column :id,    "TEXT PRIMARY KEY"
@@ -209,7 +208,6 @@ AuditLog.as_of(1.hour.ago) # rows current at that instant</code></pre>
       <header><h2>Adapter features this app leans on</h2></header>
       <section>
         <ul class="mb-0 list-disc space-y-1 pl-5">
-          <li><strong>Qualified-SQL dequalifier</strong> — AR's <code>"table"."col"</code> refs are rewritten before dispatch, because NodeDB silently zero-matches them in <code>IN</code>, <code>BETWEEN</code> and <code>LIKE</code>.</li>
           <li><strong>NodeDB-aware schema tracking</strong> — <code>schema_migrations</code> / <code>ar_internal_metadata</code> as document collections; <code>db:migrate</code>, rollback, and the schema dump all work.</li>
           <li><strong>Advisory locks</strong> — collection-based migration mutex plus a <code>with_advisory_lock</code> block API (NodeDB has no <code>pg_advisory_lock</code>).</li>
           <li><strong>Engine concerns</strong> — <code>Vector</code>, <code>Graph</code>, <code>Timeseries</code>, <code>Spatial</code>, <code>KV</code>, <code>FullTextSearch</code>, <code>Bitemporal</code>.</li>

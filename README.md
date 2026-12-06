@@ -210,13 +210,11 @@ The same shape works for all engines: `create_timeseries`,
 `create_document_strict`. Pass `engine_options:` for engine-specific
 WITH-clause settings (retention, compression, etc).
 
-### 2. Qualified references — handled by the adapter
+### 2. Models are plain ActiveRecord
 
-NodeDB silently matches zero rows for table-qualified column
-references (`"articles"."title" = ...`), which is exactly what
-ActiveRecord generates for every hash-condition. The adapter strips
-the target-table qualifier from single-table statements before
-dispatch, so **models need no workaround** — plain AR works:
+ActiveRecord qualifies every hash-condition (`"articles"."title" = ...`).
+NodeDB evaluates the qualified SQL as sent, so **models need no
+workaround**:
 
 ```ruby
 class Article < ApplicationRecord
