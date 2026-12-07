@@ -2,8 +2,8 @@
 
 > ## ⚠️ ALPHA DEMO — DO NOT USE IN PRODUCTION
 >
-> Depends on `activerecord-nodedb-adapter` (**`0.1.0.alpha.12`**) and
-> `nodedb-ruby` (**`0.1.0.alpha.10`**), both **experimental and never
+> Depends on `activerecord-nodedb-adapter` (**`0.1.0.alpha.15`**) and
+> `nodedb-ruby` (**`0.1.0.alpha.12`**), both **experimental and never
 > tested in production**. This app exists solely as an end-to-end smoke
 > test for the adapter stack.
 >
@@ -44,9 +44,9 @@ over both the pgwire and native transports.
 | Ruby     | 4.0.1 (mise-managed) |
 | Rails    | 8.1.3 |
 | Puma     | 8.0.1 |
-| Adapter  | `activerecord-nodedb-adapter` 0.1.0.alpha.12 |
-| Core lib | `nodedb-ruby` 0.1.0.alpha.10 |
-| NodeDB   | **0.4.0 or newer** — local source build (`../nodedb`, upstream `main`, verified at `87053aa7b`), pgwire `127.0.0.1:6432`, native `:6433` |
+| Adapter  | `activerecord-nodedb-adapter` 0.1.0.alpha.15 |
+| Core lib | `nodedb-ruby` 0.1.0.alpha.12 |
+| NodeDB   | **0.7.0-dev, upstream `main` at `c8d9071f0` or newer** — local source build (`../nodedb`), pgwire `127.0.0.1:6432`, native `:6433` |
 
 ## Layout
 
@@ -68,8 +68,10 @@ nodedb-on-rails/
 
 ## Setup
 
-NodeDB **0.4.0 or newer** must be running — earlier lines are not
-supported, and a pre-0.4 data directory makes the daemon panic at boot.
+NodeDB **0.7.0-dev, upstream `main` at `c8d9071f0` or newer**, must be
+running. Builds up to `7d4db168f` have no `current_database()`, so
+`rails db:migrate` fails on them. A pre-0.4 data directory makes the
+daemon panic at boot.
 The adapter pulls the auto-generated superuser password from
 `~/.local/share/nodedb/.superuser_password`.
 
