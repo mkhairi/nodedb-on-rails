@@ -8,6 +8,4 @@ class SocialNode < ApplicationRecord
   # declare the user-facing columns so AR's attribute writers exist.
   attribute :id,   :string
   attribute :name, :string
-
-  default_scope { select("id, name") }
 end

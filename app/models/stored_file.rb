@@ -7,8 +7,6 @@ class StoredFile < ApplicationRecord
   self.table_name  = "stored_files"
   self.primary_key = "id"
 
-  default_scope { select("id, filename, content_type, byte_size, uploaded_at") }
-
   before_create { self.id ||= SecureRandom.uuid }
 
   validates :filename, presence: true
