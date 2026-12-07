@@ -11,6 +11,14 @@ require "test_helper"
 class EnginesSmokeTest < ActionDispatch::IntegrationTest
   setup { skip_if_daemon_down! }
 
+  # A default_scope with a column list made AR emit COUNT(a, b, ...), which
+  # NodeDB and PostgreSQL reject.
+  test "count runs on every model that had a select default_scope" do
+    [Post, FileBlob, StoredFile, SocialNode].each do |model|
+      assert_kind_of Integer, model.count, "#{model}.count"
+    end
+  end
+
   test "document_strict CRUD round-trips through ActiveRecord" do
     id = "smoke_#{SecureRandom.hex(4)}"
     a = Article.create!(id: id, title: "smoke", body: "body")

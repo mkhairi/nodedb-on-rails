@@ -6,8 +6,6 @@ class FileBlob < ApplicationRecord
   self.table_name  = "file_blobs"
   self.primary_key = :key
 
-  default_scope { select("key, value") }
-
   def self.write(id, binary)
     kv_set(id, Base64.strict_encode64(binary))
   end
