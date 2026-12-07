@@ -1,6 +1,6 @@
 class KvSessionsController < ApplicationController
   def index
-    @entries = KvSession.unscoped.from(KvSession.table_name).select("key, value").order(:key).to_a
+    @entries = KvSession.order(:key).to_a
     @lookup_key   = params[:k].to_s
     @lookup_value = KvSession.kv_get(@lookup_key) if @lookup_key.present?
   end
