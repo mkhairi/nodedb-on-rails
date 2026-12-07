@@ -130,9 +130,6 @@ class ServerInfoController < ApplicationController
 
   def compensations(conn)
     [
-      { name:   "current_database()",
-        detail: "answered from the connection config — the server has no such function",
-        value:  safe_current_database(conn) },
       { name:   "advisory locks",
         detail: "pg_advisory_* is unimplemented; the migration mutex is a collection",
         value:  ActiveRecord::ConnectionAdapters::NodedbAdapter::ADVISORY_LOCKS_COLLECTION },
@@ -140,15 +137,9 @@ class ServerInfoController < ApplicationController
         detail: "DESCRIBE instead of pg_attribute — catalog coverage is per-engine",
         value:  "DESCRIBE" },
       { name:   "prepared statements",
-        detail: "NodeDB sends DataRow without RowDescription, so AR stays in simple-query mode",
+        detail: "off by default: over the extended protocol NodeDB drops undeclared schemaless fields from SELECT * and a prepared statement keeps its old columns after DDL",
         value:  conn.prepared_statements ? "enabled" : "disabled" }
     ]
-  end
-
-  def safe_current_database(conn)
-    conn.current_database
-  rescue StandardError
-    nil
   end
 
   def run_ddl_probe(conn)
