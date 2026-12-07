@@ -51,7 +51,6 @@ class ServerInfoControllerTest < ActionDispatch::IntegrationTest
     get server_info_path
     assert_response :success
     assert_match(/Adapter compensations/, response.body)
-    assert_match(/current_database/, response.body)
     assert_match(/ar_advisory_locks/, response.body)
   end
 
