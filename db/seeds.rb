@@ -31,9 +31,7 @@ rescue StandardError
 end
 
 def clear_collection(model)
-  model.unscoped.from(model.table_name).select("id").to_a.each do |row|
-    model.where(id: row["id"] || row.id).delete_all
-  end
+  model.pluck(:id).each { |id| model.where(id: id).delete_all }
 end
 
 puts "==> articles (document_strict) — knowledge base"
@@ -285,17 +283,17 @@ end
 
 puts
 puts "Seed counts:"
-puts "  articles      : #{Article.unscoped.from(Article.table_name).select('id').to_a.size}"
-puts "  posts         : #{Post.unscoped.from(Post.table_name).select('id').to_a.size}"
-puts "  locations     : #{Location.unscoped.from(Location.table_name).select('id').to_a.size}"
-puts "  social_nodes  : #{SocialNode.unscoped.from(SocialNode.table_name).select('id').to_a.size} " \
+puts "  articles      : #{Article.count}"
+puts "  posts         : #{Post.count}"
+puts "  locations     : #{Location.count}"
+puts "  social_nodes  : #{SocialNode.count} " \
      "(#{FOLLOWS.size} follow edges)"
 puts "  metrics       : #{conn.select_value('SELECT count(*) FROM metrics')} " \
      "(#{metric_rows.size} seeded across #{HOSTS.size} hosts)"
 puts "  embeddings    : #{Embedding::SAMPLES.size} seeded (schemaless; not scan-countable)"
 puts "  kv_sessions   : #{conn.execute('SELECT key FROM kv_sessions').to_a.size}"
-puts "  stored_files  : #{StoredFile.unscoped.from(StoredFile.table_name).select('id').to_a.size}"
-puts "  audit_logs    : #{AuditLog.unscoped.from(AuditLog.table_name).select('id').to_a.size} " \
+puts "  stored_files  : #{StoredFile.count}"
+puts "  audit_logs    : #{AuditLog.count} " \
      "(#{AuditLog.versions.size} versions)"
 puts
 puts "Done."
