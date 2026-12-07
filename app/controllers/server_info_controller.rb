@@ -1,10 +1,12 @@
 class ServerInfoController < ApplicationController
   INTERNAL_COLLECTIONS = %w[schema_migrations ar_internal_metadata].freeze
 
-  # The adapter targets NodeDB 0.4.0+; older lines reject the DDL and
-  # engine clauses it emits. Nothing enforces this at connect yet, so
-  # the page reports it.
-  MINIMUM_NODEDB_VERSION = Gem::Version.new("0.4.0")
+  # The adapter targets NodeDB 0.7.0-dev at upstream main c8d9071f0 or
+  # newer. Builds up to 7d4db168f have no current_database(), so
+  # rails db:migrate fails on them. SHOW server_version reports every
+  # 0.7.0-dev build as 0.7.0, so this floor cannot tell those builds
+  # apart. Nothing enforces it at connect, so the page reports it.
+  MINIMUM_NODEDB_VERSION = Gem::Version.new("0.7.0")
 
   def index
     conn = ActiveRecord::Base.connection
@@ -108,7 +110,7 @@ class ServerInfoController < ApplicationController
   private
 
   # SHOW server_version reports the PostgreSQL compatibility level with
-  # the NodeDB version in parentheses: "15.0 (NodeDB 0.4.0)".
+  # the NodeDB version in parentheses: "15.0 (NodeDB 0.7.0-dev)".
   NODEDB_VERSION_RE = /NodeDB\s+([\d.]+)/i
   PG_COMPAT_RE      = /\A([\d.]+)/
 
