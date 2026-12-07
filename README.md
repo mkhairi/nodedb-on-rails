@@ -132,8 +132,8 @@ transport.
   fails with `metadata propose timed out`. Recovery is a fresh data
   dir plus `bin/setup` + seeds, so keep this demo on disposable data.
   Details in the adapter's `docs/KNOWN_ISSUES.md`.
-- Dev and test environments share the default `nodedb` database
-  (databases created via `CREATE DATABASE` are unusable upstream).
+- Dev and test environments share the bootstrapped database, named
+  `default`.
 - Rapid one-off connections can hit transient
   `Password authentication failed` rejections with correct
   credentials — retry after ~1s; pooled Rails connections are
