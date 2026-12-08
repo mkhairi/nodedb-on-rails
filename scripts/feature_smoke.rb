@@ -160,6 +160,29 @@ class FeatureSmoke
     record("kv.exists?", (KvSession.kv_exists?(key) ? :ok : :fail))
     KvSession.kv_delete(key)
     record("kv.delete", (KvSession.kv_exists?(key) ? :fail : :ok))
+
+    KvSession.kv_set(key, "expiring", ttl: 1)
+    seen = KvSession.kv_get(key)
+    # Query cache off: expiry is not a write, so a cached read goes stale.
+    expired = @conn.uncached do
+      deadline = Time.now + 10
+      sleep 0.25 while KvSession.kv_exists?(key) && Time.now < deadline
+      !KvSession.kv_exists?(key)
+    end
+    record("kv.ttl_expiry", (seen == "expiring" && expired ? :ok : :fail), "before=#{seen.inspect}")
+
+    counter = "smoke_counter_#{SecureRandom.hex(4)}"
+    values = [KvSession.incr!(counter), KvSession.incr!(counter), KvSession.incr!(counter, 5)]
+    record("kv.incr", (values == [1, 2, 7] ? :ok : :fail), values.inspect)
+    KvSession.kv_delete(counter)
+
+    user = "smoke_#{SecureRandom.hex(4)}"
+    allowed = Array.new(KvSession::RATE_LIMIT + 1) { KvSession.rate_check!(user)["allowed"] }
+    budget  = KvSession.rate_remaining(user)
+    record("kv.rate_gate",
+           (allowed == [true] * KvSession::RATE_LIMIT + [false] && budget["remaining"] == 0 ? :ok : :fail),
+           "allowed=#{allowed.count(true)} remaining=#{budget['remaining']}")
+    KvSession.rate_reset!(user)
   end
 
   def section_timeseries_engine
