@@ -1,7 +1,7 @@
 <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
   <div>
     <h1 class="text-2xl font-semibold tracking-tight">Vector search</h1>
-    <div class="text-muted-foreground">NodeDB vector engine · <code>embeddings</code> · dim 3 · cosine</div>
+    <div class="text-muted-foreground">NodeDB vector engine · <code>embeddings</code> · dim 3 · index declared <code>METRIC cosine</code>. On this build the distance shown is squared L2.</div>
   </div>
 </div>
 
@@ -17,10 +17,10 @@
   <h2>Fixed seed catalog</h2>
   <section>
     <p>
-      NodeDB <code>SEARCH … USING VECTOR()</code> projects
-      <code>id</code> / <code>_surrogate</code> / <code>distance</code>
-      result columns (no document fields), so the catalog below is the
-      fixed seed set. Works identically over pgwire and native.
+      NodeDB <code>SEARCH … USING VECTOR()</code> returns
+      <code>id</code>, <code>_surrogate</code>, <code>distance</code> and
+      the document fields. The catalog below is the fixed seed set. Works
+      identically over pgwire and native.
     </p>
   </section>
 </div>
@@ -28,7 +28,7 @@
 <% if @by_topic_sql %>
   <%= render "shared/use_case",
         title: "article catalog for semantic search",
-        scenario: "A docs site stores one embedding per article. The title and the topic are undeclared fields of the same schemaless document, so the catalog needs no schema change to gain a field. Readers browse by topic with plain SQL and search by meaning through the vector index.",
+        scenario: "A docs site stores one embedding per article. The title and the topic are undeclared fields of the same schemaless document, so the catalog needs no schema change to gain a field. Readers browse by topic with plain SQL and search by meaning through the vector index. On this build a cosine index ranks by squared L2 distance, so results rank by L2.",
         features: ["schemaless collection", "undeclared fields", "GROUP BY", "CREATE VECTOR INDEX", "SEARCH ... USING VECTOR"],
         queries: [
           ["Articles per topic", Embedding::TOPIC_COUNTS_SQL],
@@ -148,7 +148,7 @@
         </div>
       </section>
       <footer class="text-muted-foreground text-sm">
-        Surrogate <code>#</code> in results maps to this row index.
+        The rows <code>db/seeds.rb</code> inserts. Search also returns embeddings added on this page.
       </footer>
     </div>
   </div>

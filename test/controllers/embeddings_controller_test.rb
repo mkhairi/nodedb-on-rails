@@ -47,6 +47,21 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
     rows.to_a.each { |row| ActiveRecord::Base.connection.execute("DELETE FROM embeddings WHERE id = '#{row['id']}'") rescue nil }
   end
 
+  test "GET /embeddings/search shows the title stored on each row" do
+    conn  = ActiveRecord::Base.connection
+    id    = "emb_title_#{SecureRandom.hex(4)}"
+    title = "title of #{id}"
+    # Far from the seed vectors, so this row is the nearest neighbour.
+    Embedding.insert_vector(id: id, title: title, vec: [-40.0, -40.0, -40.0])
+
+    get search_embeddings_path, params: { q: "-40, -40, -40" }
+    assert_response :success
+    assert_includes response.body, title
+    assert_match(/squared L2/, response.body)
+  ensure
+    conn.execute("DELETE FROM embeddings WHERE id = #{conn.quote(id)}") rescue nil
+  end
+
   test "GET /embeddings/search returns 200 (vector index)" do
     get search_embeddings_path, params: { q: "rails" }
     assert_response :success
