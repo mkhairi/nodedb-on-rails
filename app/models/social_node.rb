@@ -23,9 +23,10 @@ class SocialNode < ApplicationRecord
     payload.is_a?(String) ? JSON.parse(payload) : payload
   end
 
-  # People both `a` and `b` follow, as a Cypher-style pattern.
+  # People both `a` and `b` follow, as a Cypher-style pattern. Without
+  # the IN clause MATCH reads the edges of every collection.
   def self.mutual_sql(a, b)
-    "MATCH (a)-[:follows]->(m)<-[:follows]-(b) " \
+    "MATCH (a)-[:follows]->(m)<-[:follows]-(b) IN #{table_name} " \
     "WHERE a.id = #{connection.quote(a)} AND b.id = #{connection.quote(b)} RETURN m"
   end
 
