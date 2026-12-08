@@ -42,6 +42,36 @@ class SocialNodesControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "mutual follows stay inside social_nodes when another collection shares node ids" do
+    conn  = ActiveRecord::Base.connection
+    tag   = SecureRandom.hex(3)
+    a, b, inside, outside = %w[a b in out].map { |k| "scope_#{k}_#{tag}" }
+    other = "scope_edges_#{tag}"
+    conn.execute("CREATE COLLECTION #{other}")
+    # The pattern filters on a.id and b.id, so both exist as documents.
+    [a, b].each { |id| SocialNode.create!(id: id, name: id) }
+    edge = lambda do |verb, coll, from, to|
+      NodeDB::Graph.silence_libpq_noise do
+        conn.execute("GRAPH #{verb} EDGE IN #{coll} FROM '#{from}' TO '#{to}' TYPE 'follows'")
+      end
+    end
+    [a, b].each do |from|
+      edge.("INSERT", "social_nodes", from, inside)
+      edge.("INSERT", other, from, outside)
+    end
+
+    assert_equal [inside], SocialNode.mutual_follows(a, b)
+  ensure
+    if other
+      [a, b].each do |from|
+        edge.("DELETE", "social_nodes", from, inside) rescue nil
+        edge.("DELETE", other, from, outside) rescue nil
+      end
+      conn.execute("DROP COLLECTION #{other} PURGE") rescue nil
+      SocialNode.where(id: [a, b]).each(&:destroy)
+    end
+  end
+
   test "GET /social_nodes/graph renders SHOW GRAPH STATS panel + PageRank" do
     get graph_social_nodes_path
     assert_response :success
