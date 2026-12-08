@@ -238,14 +238,17 @@ Embedding::SAMPLES.each do |s|
   Embedding.insert_vector(id: s[:id], title: s[:title], vec: s[:vec])
 end
 
-puts "==> kv_sessions — session and config state"
+puts "==> kv_sessions — sessions with a TTL, a counter and config state"
 KvSession.all.each { |row| KvSession.kv_delete(row.key) }
+# Sessions expire on their own: NodeDB drops the key when the TTL runs out.
 {
-  "session:u42"        => '{"user_id":42,"email":"alice@example.com","role":"admin"}',
-  "session:u77"        => '{"user_id":77,"email":"bob@example.com","role":"member"}',
+  "session:u42" => '{"user_id":42,"email":"alice@example.com","role":"admin"}',
+  "session:u77" => '{"user_id":77,"email":"bob@example.com","role":"member"}'
+}.each { |key, value| KvSession.kv_set(key, value, ttl: 86_400) }
+# The counter is plain decimal text, the form KV_INCR reads and writes.
+KvSession.kv_set(KvSession::COUNTER_KEY, "1287")
+{
   "feature:flags"      => '{"new_ui":true,"beta_search":true,"legacy_export":false}',
-  "ratelimit:api:u42"  => '{"window":"2026-07-28T12:00Z","count":143,"limit":1000}',
-  "ratelimit:api:u77"  => '{"window":"2026-07-28T12:00Z","count":12,"limit":1000}',
   "cache:pricing:v3"   => '{"starter":0,"team":49,"scale":199}',
   "job:nightly_rollup" => '{"last_run":"2026-07-28T03:00Z","status":"ok","duration_s":412}',
   "banner:maintenance" => '{"active":false,"message":""}'
