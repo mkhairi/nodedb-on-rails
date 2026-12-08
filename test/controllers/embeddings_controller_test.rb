@@ -8,6 +8,45 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "GET /embeddings renders the use-case panel and topic counts" do
+    get embeddings_path
+    assert_response :success
+    assert_select "#use-case pre code", minimum: 3
+    assert_includes response.body, Embedding::TOPIC_COUNTS_SQL
+    assert_select "#by-topic"
+  end
+
+  test "topic is an undeclared field that filters and groups" do
+    conn  = ActiveRecord::Base.connection
+    topic = "t_#{SecureRandom.hex(4)}"
+    ids   = %w[a b].map { |k| "emb_#{topic}_#{k}" }
+    ids.each { |id| Embedding.insert_vector(id: id, title: "title #{id}", topic: topic, vec: [0.1, 0.2, 0.3]) }
+    Embedding.insert_vector(id: "emb_#{topic}_none", title: "no topic", vec: [0.1, 0.2, 0.3])
+
+    assert_equal 2, Embedding.topic_counts[topic]
+    assert_equal ids, conn.select_all(Embedding.by_topic_sql(topic)).map { |row| row["id"] }
+
+    get embeddings_path, params: { topic: topic }
+    assert_response :success
+    ids.each { |id| assert_includes response.body, "title #{id}" }
+    refute_includes response.body, "no topic"
+    assert_includes response.body, CGI.escapeHTML(Embedding.by_topic_sql(topic))
+  ensure
+    (ids.to_a + ["emb_#{topic}_none"]).each do |id|
+      conn.execute("DELETE FROM embeddings WHERE id = #{conn.quote(id)}") rescue nil
+    end
+  end
+
+  test "POST /embeddings stores the topic" do
+    topic = "t_#{SecureRandom.hex(4)}"
+    post embeddings_path, params: { title: "posted", topic: topic, embedding: "0.1, 0.2, 0.3" }
+    assert_redirected_to embeddings_path
+    rows = ActiveRecord::Base.connection.select_all(Embedding.by_topic_sql(topic)).to_a
+    assert_equal ["posted"], rows.map { |row| row["title"] }
+  ensure
+    rows.to_a.each { |row| ActiveRecord::Base.connection.execute("DELETE FROM embeddings WHERE id = '#{row['id']}'") rescue nil }
+  end
+
   test "GET /embeddings/search returns 200 (vector index)" do
     get search_embeddings_path, params: { q: "rails" }
     assert_response :success
