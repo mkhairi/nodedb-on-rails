@@ -46,6 +46,12 @@ class AuditLogsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, CGI.escapeHTML(AuditLog.as_of_sql(first_ms))
   end
 
+  test "GET /audit_logs with an unknown history id says so" do
+    get audit_logs_path, params: { history: "no-such-entry" }
+    assert_response :success
+    assert_select "#trail-missing", text: /No entry with the id/
+  end
+
   test "GET /audit_logs ignores a malformed as_of" do
     get audit_logs_path, params: { as_of: "yesterday; DROP" }
     assert_response :success

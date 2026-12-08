@@ -59,6 +59,8 @@
             </tbody>
           </table>
         </div>
+      <% elsif params[:history].present? %>
+        <p class="text-muted-foreground mt-4 mb-0" id="trail-missing">No entry with the id <code><%= params[:history] %></code>.</p>
       <% else %>
         <p class="text-muted-foreground mb-0">No entry has more than one version yet. Run <code>bin/rails runner db/seeds.rb</code> on a fresh data directory.</p>
       <% end %>
@@ -70,7 +72,7 @@
       <h2>The log as of a commit</h2>
       <% if @as_of_ms %>
         <div class="card-action text-muted-foreground text-sm">
-          <code><%= Time.at(@as_of_ms / 1000.0).utc.strftime("%Y-%m-%d %H:%M:%S.%L") %></code> · <%= @as_of_rows.size %> of <%= @logs.size %> rows existed
+          <code><%= Time.at(@as_of_ms / 1000.0).utc.strftime("%Y-%m-%d %H:%M:%S.%L") %></code> · <%= pluralize(@as_of_rows.size, "row") %> at that time
         </div>
       <% end %>
     </header>
