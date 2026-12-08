@@ -2,10 +2,13 @@ class MetricsController < ApplicationController
   def index
     @metrics = Metric.all.to_a.sort_by { |m| m.ts.to_s }.reverse.first(50)
     @buckets = bucketed_averages
+    load_use_case
   rescue => e
     @error   = e.message
     @metrics ||= []
     @buckets ||= []
+    @rollup  ||= []
+    @summary ||= []
   end
 
   # Realtime feed for the ApexCharts panel: every poll writes a fresh
@@ -36,6 +39,18 @@ class MetricsController < ApplicationController
   end
 
   private
+
+  # Host monitoring: the last 48 hours of the fleet, downsampled.
+  def load_use_case
+    @bucket = Metric::BUCKETS.include?(params[:bucket]) ? params[:bucket] : "6 hours"
+    since   = Time.current.beginning_of_hour - 48.hours
+    conn    = ActiveRecord::Base.connection
+
+    @rollup_sql  = Metric.rollup_sql(bucket: @bucket, since: since)
+    @summary_sql = Metric.host_summary_sql(since: since)
+    @rollup  = conn.select_all(@rollup_sql).to_a
+    @summary = conn.select_all(@summary_sql).to_a
+  end
 
   # AVG()/GROUP over a time_bucket — works on both transports since
   # NodeDB's response-shaping rework. Fails soft to an empty table on

@@ -12,6 +12,77 @@
   </div>
 <% end %>
 
+<% if @rollup_sql %>
+  <%= render "shared/use_case",
+        title: "host monitoring for a small fleet",
+        scenario: "Three hosts report a load gauge once an hour. Nobody reads raw samples on a dashboard, so the page downsamples them: one row per time bucket and host with the low, the average and the peak. A second query ranks the hosts over the whole window.",
+        features: ["timeseries engine", "TIME_KEY", "time_bucket()", "MIN / MAX / AVG", "time-range filter"],
+        queries: [
+          ["Downsample into #{@bucket} buckets", @rollup_sql],
+          ["Per-host summary, last 48 hours", @summary_sql]
+        ] %>
+
+  <div class="grid gap-4 mt-4 lg:grid-cols-3">
+    <div class="card h-full" id="host-summary">
+      <header><h2>Fleet, last 48 hours</h2></header>
+      <section>
+        <div class="table-container">
+          <table class="table">
+            <thead><tr><th>Host</th><th class="text-end">Min</th><th class="text-end">Avg</th><th class="text-end">Max</th><th class="text-end">Points</th></tr></thead>
+            <tbody>
+              <% @summary.each do |row| %>
+                <tr>
+                  <td><span class="badge text-blue-600" data-variant="outline"><%= row["host"] %></span></td>
+                  <td class="text-end"><code><%= row["min_v"].to_f.round(3) %></code></td>
+                  <td class="text-end"><code><%= row["avg_v"].to_f.round(3) %></code></td>
+                  <td class="text-end"><code><%= row["max_v"].to_f.round(3) %></code></td>
+                  <td class="text-end text-muted-foreground"><%= row["n"] %></td>
+                </tr>
+              <% end %>
+              <% if @summary.empty? %>
+                <tr><td colspan="5" class="text-muted-foreground">No fleet samples in the window. Run <code>bin/rails runner db/seeds.rb</code>.</td></tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <div class="card h-full lg:col-span-2" id="rollup">
+      <header>
+        <h2>Rollup per <%= @bucket %></h2>
+        <div class="card-action flex gap-1">
+          <% Metric::BUCKETS.each do |bucket| %>
+            <%= link_to bucket, metrics_path(bucket: bucket), class: "btn", data: { variant: (@bucket == bucket ? "secondary" : "ghost"), size: "sm" } %>
+          <% end %>
+        </div>
+      </header>
+      <section>
+        <div class="table-container" style="max-height: 320px; overflow-y: auto;">
+          <table class="table">
+            <thead><tr><th>Bucket (UTC)</th><th>Host</th><th class="text-end">Min</th><th class="text-end">Avg</th><th class="text-end">Max</th><th class="text-end">Points</th></tr></thead>
+            <tbody>
+              <% @rollup.each do |row| %>
+                <tr>
+                  <td class="text-sm"><code><%= Metric.time_from(row["bucket"]).strftime("%Y-%m-%d %H:%M") %></code></td>
+                  <td><%= row["host"] %></td>
+                  <td class="text-end"><code><%= row["min_v"].to_f.round(3) %></code></td>
+                  <td class="text-end"><code><%= row["avg_v"].to_f.round(3) %></code></td>
+                  <td class="text-end"><code><%= row["max_v"].to_f.round(3) %></code></td>
+                  <td class="text-end text-muted-foreground"><%= row["n"] %></td>
+                </tr>
+              <% end %>
+              <% if @rollup.empty? %>
+                <tr><td colspan="6" class="text-muted-foreground">No fleet samples in the window.</td></tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+<% end %>
+
 <div class="card mt-4">
   <header>
     <h2>
