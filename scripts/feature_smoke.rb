@@ -295,6 +295,14 @@ class FeatureSmoke
     versions = AuditLog.versions.select { |v| v["actor"] == marker }
     record("bitemporal.versions", (versions.size >= 2 && versions.all? { |v| v.key?("_ts_system") } ? :ok : :fail),
            "versions=#{versions.size}")
+
+    entry = current.first
+    entry.update!(context: '{"corrected":true}')
+    trail = AuditLog.trail(entry.id)
+    record("bitemporal.trail", (trail.map { |v| v["context"] } == ["{}", '{"corrected":true}'] ? :ok : :fail),
+           "versions=#{trail.size}")
+    seen = trail.map { |v| AuditLog.rows_as_of(v["_ts_system"].to_i).find { |row| row["id"] == entry.id }&.fetch("context") }
+    record("bitemporal.as_of", (seen == ["{}", '{"corrected":true}'] ? :ok : :fail), seen.inspect)
   end
 
   # Multi-tenancy: CREATE TENANT + tenant-bound user; the tenant
