@@ -195,6 +195,13 @@ class FeatureSmoke
     nodes2 = SocialNode.graph_traverse(from: "alice", depth: 2)
     record("graph.traverse_d2", (nodes2.include?("carol") ? :ok : :fail), nodes2.inspect)
 
+    path = SocialNode.shortest_path("alice", "carol")
+    record("graph.shortest_path", (path.first == "alice" && path.last == "carol" && path.size.between?(2, 3) ? :ok : :fail), path.inspect)
+
+    SocialNode.graph_insert_edge(from: "alice", to: "carol", type: "follows")
+    mutual = SocialNode.mutual_follows("alice", "bob")
+    record("graph.mutual_follows", (mutual.include?("carol") ? :ok : :fail), mutual.inspect)
+
     pr = SocialNode.graph_algo(:pagerank, damping: 0.85, iterations: 10, tolerance: 1e-4)
     record("graph.pagerank", (pr.length > 0 ? :ok : :fail), "rows=#{pr.length}")
   end
