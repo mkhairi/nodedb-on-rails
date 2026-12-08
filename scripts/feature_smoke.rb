@@ -38,6 +38,7 @@ class FeatureSmoke
       section_idiomatic_where
       section_natural_key_pk
       section_bitemporal_audit
+      section_stored_files
       section_tenants
     ]
   end
@@ -303,6 +304,28 @@ class FeatureSmoke
            "versions=#{trail.size}")
     seen = trail.map { |v| AuditLog.rows_as_of(v["_ts_system"].to_i).find { |row| row["id"] == entry.id }&.fetch("context") }
     record("bitemporal.as_of", (seen == ["{}", '{"corrected":true}'] ? :ok : :fail), seen.inspect)
+  end
+
+  # File store: metadata in document_strict, body in kv. The usage
+  # query sums the metadata by content type.
+  def section_stored_files
+    puts
+    puts "=== Stored files ==="
+    load Rails.root.join("db/migrate/010_create_stored_files.rb")
+    CreateStoredFiles.new.migrate(:up) unless @conn.collections.include?("stored_files")
+
+    type  = "text/x-smoke-#{SecureRandom.hex(3)}"
+    files = %w[aaaa bbbbbb].map do |body|
+      record = StoredFile.create!(filename: "smoke.txt", content_type: type, byte_size: body.bytesize,
+                                  uploaded_at: Time.current.utc.iso8601)
+      FileBlob.write(record.id, body)
+      record
+    end
+    record("files.roundtrip", (files.map(&:body) == %w[aaaa bbbbbb] ? :ok : :fail))
+    row = StoredFile.usage.find { |r| r["content_type"] == type }
+    record("files.usage_by_type", (row && [row["files"].to_i, row["bytes"].to_i] == [2, 10] ? :ok : :fail), row.inspect[0, 100])
+  ensure
+    files.to_a.each(&:purge!)
   end
 
   # Multi-tenancy: CREATE TENANT + tenant-bound user; the tenant

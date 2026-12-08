@@ -10,6 +10,14 @@ class StoredFile < ApplicationRecord
   before_create { self.id ||= SecureRandom.uuid }
 
   validates :filename, presence: true
+
+  # Shown on the index page and run as written.
+  USAGE_SQL = "SELECT content_type, COUNT(*) AS files, SUM(byte_size) AS bytes " \
+              "FROM stored_files GROUP BY content_type ORDER BY content_type".freeze
+
+  def self.usage
+    connection.select_all(USAGE_SQL).to_a
+  end
   validates :byte_size, numericality: { less_than_or_equal_to: MAX_BYTES }
 
   def self.store!(upload)
