@@ -73,6 +73,13 @@ class Article &lt; ApplicationRecord
   validates :title, presence: true
   before_create { self.id ||= SecureRandom.uuid }
 end</code></pre>
+        <p>Use case: a knowledge base with an editorial workflow. Migration
+        011 adds <code>status</code> and <code>section</code> with raw NodeDB
+        DDL, and the page counts and filters on them.</p>
+<pre><code>ALTER COLLECTION articles ADD COLUMN status TEXT DEFAULT 'draft'
+
+Article.workflow(status: "review", section: "deploy")
+Article.status_counts  # SELECT status, COUNT(*) ... GROUP BY status</code></pre>
       </section>
     </div>
 
@@ -90,17 +97,25 @@ end
 
 Post.fts_search("machine learning", limit: 20)
 Post.fts_search("nural networks", fuzzy: true)</code></pre>
+        <p>Use case: forum search. One statement returns the posts with
+        <code>bm25_score()</code>, best match first, and a topic predicate
+        sits next to <code>text_match()</code>. Topic facets are a
+        <code>GROUP BY</code>.</p>
+<pre><code>Post.ranked_search("database index", topic: "databases")
+Post.topic_facets</code></pre>
       </section>
     </div>
 
     <div class="card mt-4" id="spatial">
       <header><h2>Spatial — <%= link_to "Locations", locations_path %></h2></header>
       <section>
-        <p>Geometry writes work (<code>ST_MakePoint</code> /
-        <code>ST_GeomFromText</code> store GeoJSON); read-side predicates
-        (<code>ST_DWithin</code>, <code>ST_X</code>…) are still broken
-        upstream, so radius search runs haversine in Ruby over the loaded
-        collection.</p>
+        <p>Use case: route a user to the nearest edge site. Sites store
+        <code>lat</code> and <code>lon</code> as floats in a
+        <code>document_strict</code> collection. <code>ST_Distance</code> over
+        <code>ST_Point(lon, lat)</code> returns geodesic metres, so the
+        nearest-site ranking and the radius filter both run in NodeDB.</p>
+<pre><code>SELECT id, name, ST_Distance(ST_Point(lon, lat), ST_Point(106.8456, -6.2088)) AS dist_m
+FROM locations ORDER BY dist_m LIMIT 3</code></pre>
       </section>
     </div>
 
@@ -113,9 +128,14 @@ Post.fts_search("nural networks", fuzzy: true)</code></pre>
 <pre><code>SocialNode.graph_insert_edge(from: "alice", to: "bob", type: "follows")
 SocialNode.graph_traverse(from: "alice", depth: 2)
 SocialNode.graph_algo(:pagerank)</code></pre>
-        <p class="text-muted-foreground text-sm mb-0">Upstream caveat: <code>MATCH …
-        IN collection</code> ignores its scope — the concern doesn't expose
-        MATCH until that's fixed.</p>
+        <p>Use case: a team follow graph. <code>GRAPH PATH</code> finds the
+        shortest chain of follows between two people, and a
+        <code>MATCH</code> pattern finds who both of them follow.</p>
+<pre><code>SocialNode.shortest_path("alice", "lena")   # GRAPH PATH IN social_nodes ...
+SocialNode.mutual_follows("alice", "bob")   # MATCH (a)-[:follows]-&gt;(m)&lt;-[:follows]-(b) IN social_nodes ...</code></pre>
+        <p class="text-muted-foreground text-sm mb-0"><code>MATCH</code> without
+        <code>IN collection</code> reads the edges of every collection, so the
+        model always names the collection.</p>
       </section>
     </div>
 
@@ -135,6 +155,11 @@ SocialNode.graph_algo(:pagerank)</code></pre>
 end
 
 Metric.since(1.hour.ago).where(host: "sys.cpu_load")</code></pre>
+        <p>Use case: host monitoring. The page downsamples 48 hours of fleet
+        samples into buckets with the low, the average and the peak per
+        host.</p>
+<pre><code>Metric.rollup_sql(bucket: "6 hours", since: 48.hours.ago)
+# SELECT time_bucket('6 hours', timestamp) AS bucket, host, MIN(value), MAX(value), AVG(value) ...</code></pre>
         <p class="text-muted-foreground text-sm mb-0">Quirks: every written column
         must be declared; <code>DELETE</code> is rejected, so clear with
         <code>TRUNCATE</code> or a retention policy; AR's transaction-wrapped
@@ -153,6 +178,9 @@ end
 
 Embedding.search_vector(:embedding, [0.1, 0.2, 0.3], limit: 5)
 # =&gt; [{ "id" =&gt; ..., "surrogate" =&gt; ..., "distance" =&gt; 0.0 }, ...]</code></pre>
+        <p>Use case: an article catalog. The collection is schemaless, so
+        <code>title</code> and <code>topic</code> are undeclared fields, and
+        the page groups and filters on <code>topic</code> with plain SQL.</p>
         <p class="text-muted-foreground text-sm mb-0"><code>SEARCH</code> can't nest in
         subqueries and rejects quoted identifiers; <code>id</code> is the
         document id only on vector-engine collections.</p>
@@ -169,6 +197,16 @@ end
 
 KvSession.kv_set("sess_abc", "token-xyz", ttl: 3600)
 KvSession.kv_get("sess_abc")</code></pre>
+        <p>Use case: sessions, counters and rate limits. A key written with
+        a TTL expires on its own. <code>KV_INCR</code> is an atomic counter,
+        and <code>RATE_CHECK</code> spends one call from a per-user
+        budget.</p>
+<pre><code>KvSession.incr!("counter:docs_page_views")  # SELECT KV_INCR('kv_sessions', ...)
+KvSession.rate_check!("u42")                # SELECT RATE_CHECK('api_calls', 'u42', 5, 60)</code></pre>
+        <p class="text-muted-foreground text-sm mb-0">These statements change
+        state on every call. The model runs them through
+        <code>execute</code>, because <code>select_value</code> can answer a
+        repeat from the ActiveRecord query cache.</p>
       </section>
     </div>
 
@@ -185,6 +223,9 @@ end
 AuditLog.versions          # full trail, each row + _ts_system
 AuditLog.history("l-42")   # one record's versions
 AuditLog.as_of(1.hour.ago) # rows current at that instant</code></pre>
+        <p>Use case: a deploy trail that keeps its corrections. The page
+        shows every version of a corrected entry and the whole log as it
+        stood at any of those commits.</p>
         <p class="text-muted-foreground text-sm mb-0">Never DROP + CREATE a bitemporal
         collection under the same name — the old history resurrects
         (upstream bug).</p>
