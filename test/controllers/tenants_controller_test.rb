@@ -9,6 +9,12 @@ class TenantsControllerTest < ActionDispatch::IntegrationTest
 
   setup { skip_if_daemon_down! }
 
+  test "GET /tenants renders the use-case panel" do
+    get tenants_path
+    assert_response :success
+    assert_select "#use-case pre code", text: /CREATE TENANT acme_corp/
+  end
+
   test "GET /tenants renders" do
     get tenants_path
     assert_response :success

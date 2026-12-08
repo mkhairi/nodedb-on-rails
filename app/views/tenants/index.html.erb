@@ -33,6 +33,15 @@
   </section>
 </div>
 
+<%= render "shared/use_case",
+      title: "one database, one isolated workspace per customer",
+      scenario: "A SaaS product gives each customer its own workspace. NodeDB binds a user to a tenant when the user is created, so a connection opened as that user sees only that tenant's collections. The app needs no tenant column and no WHERE clause.",
+      features: ["CREATE TENANT", "tenant-bound users", "per-connection isolation", "SHOW TENANTS"],
+      queries: [
+        ["Provision a tenant (Tenant.provision!)", "CREATE TENANT acme_corp\nCREATE USER t_acme_corp PASSWORD '<generated>' TENANT acme_corp\nGRANT tenant_admin TO t_acme_corp"],
+        ["Usage counters on this page", "SHOW TENANTS"]
+      ] %>
+
 <%= form_with url: tenants_path, method: :post, local: true, class: "card mt-4" do |f| %>
   <section>
     <div class="grid gap-4 items-end md:grid-cols-4">
