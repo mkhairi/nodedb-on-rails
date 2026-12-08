@@ -2,18 +2,18 @@ class PostsController < ApplicationController
   before_action :set_post, only: %i[show edit update destroy]
 
   def index
-    @query = params[:q].to_s
-    @hits  = []
-    @posts = Post.all.to_a
+    @query  = params[:q].to_s
+    @topic  = params[:topic].presence
+    @fuzzy  = params[:fuzzy] == "1"
+    @hits   = []
+    @facets = Post.topic_facets
+    @posts  = (@topic ? Post.where(topic: @topic) : Post.all).to_a
+    # The panel shows the search SQL even before the first search.
+    @search_sql = Post.ranked_search_sql(@query.presence || "database index", topic: @topic, fuzzy: @fuzzy)
 
     return if @query.blank?
 
-    fts = Post.fts_search(@query, limit: 20)
-    @hits = fts.filter_map do |row|
-      post = Post.where("id = ?", row["id"]).first
-      next unless post
-      { id: row["id"], post: post }
-    end
+    @hits = Post.connection.select_all(@search_sql).to_a
   end
 
   def show; end
@@ -55,6 +55,6 @@ class PostsController < ApplicationController
   end
 
   def post_params
-    params.expect(post: %i[title body])
+    params.expect(post: %i[title body topic])
   end
 end

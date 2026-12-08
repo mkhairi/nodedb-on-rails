@@ -10,15 +10,37 @@
   </div>
 </div>
 
+<%= render "shared/use_case",
+      title: "community forum search",
+      scenario: "Members of a developer forum search a year of posts. Results come back ranked by BM25 relevance, a fuzzy option forgives typos, and each post has one topic that works as a facet and as a filter.",
+      features: ["CREATE FULLTEXT INDEX", "text_match()", "bm25_score()", "fuzzy => true", "GROUP BY facets"],
+      queries: [
+        ["Ranked search#{' (example terms)' if @query.blank?}", @search_sql],
+        ["Topic facets", Post::TOPIC_FACETS_SQL]
+      ] %>
+
 <div class="card mt-4">
   <section class="border-b py-3">
-    <%= form_with url: search_posts_path, method: :get, local: true, class: "flex gap-2" do |f| %>
+    <%= form_with url: search_posts_path, method: :get, local: true, class: "flex flex-wrap items-center gap-2" do |f| %>
       <div class="relative flex-1">
         <span class="absolute inset-y-0 left-3 flex items-center text-muted-foreground"><i class="ti ti-search"></i></span>
         <%= f.text_field :q, value: @query, placeholder: "Full-text search…", class: "input pl-9" %>
       </div>
+      <%= f.hidden_field :topic, value: @topic if @topic %>
+      <label class="flex items-center gap-2 text-sm">
+        <%= f.check_box :fuzzy, { checked: @fuzzy, class: "input" }, "1", nil %> Fuzzy
+      </label>
       <div><%= f.submit "Search", class: "btn" %></div>
     <% end %>
+    <div class="mt-3 flex flex-wrap items-center gap-2" id="facets">
+      <span class="text-sm text-muted-foreground">Topic</span>
+      <%= link_to "all", search_posts_path(q: @query.presence, fuzzy: (@fuzzy ? "1" : nil)), class: "btn", data: { variant: (@topic ? "ghost" : "secondary"), size: "sm" } %>
+      <% @facets.each do |topic, count| %>
+        <%= link_to search_posts_path(q: @query.presence, topic: topic, fuzzy: (@fuzzy ? "1" : nil)), class: "btn", data: { variant: (@topic == topic ? "secondary" : "ghost"), size: "sm" } do %>
+          <%= topic %> <span class="badge ml-1" data-variant="outline"><%= count %></span>
+        <% end %>
+      <% end %>
+    </div>
   </section>
 
   <% if @query.present? %>
@@ -29,12 +51,14 @@
       <% else %>
         <div class="table-container">
           <table class="table">
-            <thead><tr><th>Title</th><th>Body</th></tr></thead>
+            <thead><tr><th>Title</th><th>Topic</th><th>Body</th><th class="text-end">BM25 score</th></tr></thead>
             <tbody>
             <% @hits.each do |h| %>
               <tr>
-                <td><%= link_to h[:post]&.title || "(missing)", post_path(h[:id]) %></td>
-                <td class="text-muted-foreground"><%= truncate(h[:post]&.body.to_s, length: 80) %></td>
+                <td><%= link_to h["title"], post_path(h["id"]) %></td>
+                <td><span class="badge" data-variant="outline"><%= h["topic"] %></span></td>
+                <td class="text-muted-foreground"><%= truncate(h["body"].to_s, length: 80) %></td>
+                <td class="text-end"><code><%= h["score"].to_f.round(3) %></code></td>
               </tr>
             <% end %>
             </tbody>
@@ -51,6 +75,7 @@
           <div class="flex items-center gap-4">
             <div class="flex-1">
               <strong><%= p.title %></strong>
+              <% if p.topic.present? %><span class="badge ml-2" data-variant="outline"><%= p.topic %></span><% end %>
               <div class="text-sm text-muted-foreground"><%= truncate(p.body.to_s, length: 90) %></div>
             </div>
             <div class="text-sm text-muted-foreground"><i class="ti ti-chevron-right"></i></div>

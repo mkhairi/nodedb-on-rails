@@ -18,6 +18,10 @@
     <%= f.label :body %>
     <%= f.text_area :body, rows: 10, class: "textarea" %>
   </div>
+  <div role="group" class="field">
+    <%= f.label :topic %>
+    <%= f.text_field :topic, class: "input", placeholder: "databases" %>
+  </div>
   <div class="flex flex-wrap gap-2">
     <%= f.submit class: "btn" %>
     <%= link_to "Cancel", posts_path, class: "btn", data: { variant: "outline" } %>
