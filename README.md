@@ -124,8 +124,8 @@ bundle exec ruby bin/setup
 NODEDB_TRANSPORT=native bundle exec rails server -p 3737 -b 127.0.0.1
 ```
 
-The native transport is at **full result-shape parity** with pgwire on
-current upstream (retested 2026-12-08): `feature_smoke` passes 55/55
+The native transport matches pgwire on current upstream except for the
+known decode gaps (retested 2026-12-08): `feature_smoke` passes 55/55
 on pgwire and 54/55 on native, where `spatial.geometry_write` fails on
 the native geometry decode gap. The minitest suite is green on both legs
 (`rake test:both_transports`). pgwire remains the documented primary
@@ -307,7 +307,8 @@ use of this demo are summarised under *Operating notes* above.
 
 ## Test results
 
-Verified against upstream `main` at `0a23cba1a` (2026-12-08), both transports:
+Verified against upstream `main`, both transports. The first two lines
+were run on `0a23cba1a` (2026-12-08), the last two on 2026-07-05:
 
 - `scripts/feature_smoke.rb` — **55/55** over pgwire, **54/55** over native
   (every engine end-to-end, including the tenants isolation proof; the
