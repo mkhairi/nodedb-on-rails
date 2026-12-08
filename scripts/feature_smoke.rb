@@ -425,6 +425,16 @@ class FeatureSmoke
       return
     end
 
+    begin
+      rows = @conn.select_all("SELECT title, COUNT(*) AS n FROM #{coll} GROUP BY title ORDER BY title").to_a
+      record("vector.undeclared_field_group", (rows.map { |r| r["title"] } == ["Deep Learning", "Intro to AI"] ? :ok : :fail),
+             "rows=#{rows.size}")
+      rows = @conn.select_all("SELECT id FROM #{coll} WHERE title = 'Deep Learning'").to_a
+      record("vector.undeclared_field_filter", (rows.map { |r| r["id"] } == ["a2"] ? :ok : :fail), "rows=#{rows.size}")
+    rescue => e
+      record("vector.undeclared_field_group", :error, "#{e.class}: #{e.message[0, 200]}")
+    end
+
     klass = Class.new(ApplicationRecord) do
       include NodeDB::Vector
       vector_column :embedding, dim: 3

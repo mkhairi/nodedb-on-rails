@@ -235,7 +235,7 @@ end
 puts "==> embeddings (vector engine, dim 3) — semantic catalog"
 Embedding::SAMPLES.each do |s|
   conn.execute("DELETE FROM embeddings WHERE id = #{conn.quote(s[:id])}") rescue nil
-  Embedding.insert_vector(id: s[:id], title: s[:title], vec: s[:vec])
+  Embedding.insert_vector(id: s[:id], title: s[:title], topic: s[:topic], vec: s[:vec])
 end
 
 puts "==> kv_sessions — sessions with a TTL, a counter and config state"
@@ -321,7 +321,7 @@ puts "  social_nodes  : #{SocialNode.count} " \
      "(#{FOLLOWS.size} follow edges)"
 puts "  metrics       : #{conn.select_value('SELECT count(*) FROM metrics')} " \
      "(#{metric_rows.size} seeded across #{HOSTS.size} hosts)"
-puts "  embeddings    : #{Embedding::SAMPLES.size} seeded (schemaless; not scan-countable)"
+puts "  embeddings    : #{Embedding::SAMPLES.size} seeded across #{Embedding::TOPICS.size} topics"
 puts "  kv_sessions   : #{conn.execute('SELECT key FROM kv_sessions').to_a.size}"
 puts "  stored_files  : #{StoredFile.count}"
 puts "  audit_logs    : #{AuditLog.count} " \
