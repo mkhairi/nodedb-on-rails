@@ -1,7 +1,7 @@
 <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
   <div>
     <h1 class="text-2xl font-semibold tracking-tight">Vector search</h1>
-    <div class="text-muted-foreground">NodeDB vector engine · <code>embeddings</code> · dim 3 · cosine</div>
+    <div class="text-muted-foreground">NodeDB vector engine · <code>embeddings</code> · dim 3 · index declared <code>METRIC cosine</code>. On this build the distance shown is squared L2.</div>
   </div>
 </div>
 
@@ -17,13 +17,60 @@
   <h2>Fixed seed catalog</h2>
   <section>
     <p>
-      NodeDB <code>SEARCH … USING VECTOR()</code> projects
-      <code>id</code> / <code>_surrogate</code> / <code>distance</code>
-      result columns (no document fields), so the catalog below is the
-      fixed seed set. Works identically over pgwire and native.
+      NodeDB <code>SEARCH … USING VECTOR()</code> returns
+      <code>id</code>, <code>_surrogate</code>, <code>distance</code> and
+      the document fields. The catalog below is the fixed seed set. Works
+      identically over pgwire and native.
     </p>
   </section>
 </div>
+
+<% if @by_topic_sql %>
+  <%= render "shared/use_case",
+        title: "article catalog for semantic search",
+        scenario: "A docs site stores one embedding per article. The title and the topic are undeclared fields of the same schemaless document, so the catalog needs no schema change to gain a field. Readers browse by topic with plain SQL and search by meaning through the vector index. On this build a cosine index ranks by squared L2 distance, so results rank by L2.",
+        features: ["schemaless collection", "undeclared fields", "GROUP BY", "CREATE VECTOR INDEX", "SEARCH ... USING VECTOR"],
+        queries: [
+          ["Articles per topic", Embedding::TOPIC_COUNTS_SQL],
+          ["Articles in one topic#{' (example topic)' unless @topic}", @by_topic_sql],
+          ["Nearest-neighbour search (example vector)", NodeDB::SQL::Vector.search(table: "embeddings", column: "embedding", embedding: [0.9, 0.1, 0.1], limit: 5)]
+        ] %>
+
+  <div class="card mt-4" id="by-topic">
+    <header><h2>Browse by topic</h2></header>
+    <section>
+      <div class="flex flex-wrap gap-2">
+        <% @topic_counts.each do |topic, count| %>
+          <%= link_to embeddings_path(topic: topic), class: "btn", data: { variant: (@topic == topic ? "secondary" : "outline"), size: "sm" } do %>
+            <%= topic %> <span class="badge ml-1" data-variant="outline"><%= count %></span>
+          <% end %>
+        <% end %>
+        <% if @topic_counts.empty? %>
+          <span class="text-muted-foreground">No topics yet. Run <code>bin/rails runner db/seeds.rb</code>.</span>
+        <% end %>
+      </div>
+      <% if @topic %>
+        <div class="table-container mt-4">
+          <table class="table">
+            <thead><tr><th>ID</th><th>Title</th><th>Topic</th></tr></thead>
+            <tbody>
+              <% @by_topic.each do |row| %>
+                <tr>
+                  <td><code><%= row["id"] %></code></td>
+                  <td><%= row["title"] %></td>
+                  <td><span class="badge" data-variant="outline"><%= row["topic"] %></span></td>
+                </tr>
+              <% end %>
+              <% if @by_topic.empty? %>
+                <tr><td colspan="3" class="text-muted-foreground text-center">No articles in this topic.</td></tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      <% end %>
+    </section>
+  </div>
+<% end %>
 
 <div class="grid gap-4 mt-4 lg:grid-cols-2">
   <div>
@@ -63,13 +110,16 @@
       <header><h2>Add embedding</h2></header>
       <section>
         <%= form_with url: embeddings_path, method: :post, local: true, class: "grid grid-cols-12 gap-2" do |f| %>
-          <div class="col-span-5">
+          <div class="col-span-4">
             <%= f.text_field :title, class: "input", placeholder: "title" %>
           </div>
-          <div class="col-span-4">
-            <%= f.text_field :embedding, class: "input", placeholder: "0.1, 0.2, 0.3" %>
+          <div class="col-span-3">
+            <%= f.text_field :topic, class: "input", placeholder: "topic" %>
           </div>
           <div class="col-span-3">
+            <%= f.text_field :embedding, class: "input", placeholder: "0.1, 0.2, 0.3" %>
+          </div>
+          <div class="col-span-2">
             <%= f.submit "Add", class: "btn w-full" %>
           </div>
         <% end %>
@@ -98,7 +148,7 @@
         </div>
       </section>
       <footer class="text-muted-foreground text-sm">
-        Surrogate <code>#</code> in results maps to this row index.
+        The rows <code>db/seeds.rb</code> inserts. Search also returns embeddings added on this page.
       </footer>
     </div>
   </div>

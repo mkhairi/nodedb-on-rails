@@ -10,6 +10,56 @@
   </div>
 </div>
 
+<%= render "shared/use_case",
+      title: "knowledge base with an editorial workflow",
+      scenario: "A docs team writes help articles for a developer platform. Each article moves from draft to review to published, and belongs to one section. The collection is document_strict, so every row has the same typed columns, and plain ActiveRecord reads and writes it.",
+      features: ["document_strict", "ALTER COLLECTION ADD COLUMN", "column DEFAULT", "GROUP BY", "DESCRIBE"],
+      queries: [
+        ["Workflow filter (ActiveRecord)", @filter.to_sql],
+        ["Articles per status", Article::STATUS_COUNTS_SQL],
+        ["Collection schema", Article::DESCRIBE_SQL]
+      ] %>
+
+<div class="mt-4 grid gap-4 lg:grid-cols-3">
+  <div class="card h-full lg:col-span-2" id="workflow">
+    <header><h2>Workflow</h2></header>
+    <section>
+      <div class="flex flex-wrap gap-2">
+        <%= link_to "All", articles_path, class: "btn", data: { variant: (@status || @section ? "outline" : "secondary"), size: "sm" } %>
+        <% Article::STATUSES.each do |status| %>
+          <%= link_to articles_path(status: status, section: @section), class: "btn", data: { variant: (@status == status ? "secondary" : "outline"), size: "sm" } do %>
+            <%= status %> <span class="badge ml-1" data-variant="outline"><%= @status_counts.fetch(status, 0) %></span>
+          <% end %>
+        <% end %>
+      </div>
+      <% if @sections.any? %>
+        <div class="mt-3 flex flex-wrap items-center gap-2">
+          <span class="text-sm text-muted-foreground">Section</span>
+          <% @sections.each do |section| %>
+            <%= link_to section, articles_path(status: @status, section: (@section == section ? nil : section)), class: "btn", data: { variant: (@section == section ? "secondary" : "ghost"), size: "sm" } %>
+          <% end %>
+        </div>
+      <% end %>
+    </section>
+  </div>
+
+  <div class="card h-full" id="schema">
+    <header><h2>Schema</h2></header>
+    <section>
+      <div class="table-container">
+        <table class="table">
+          <thead><tr><th>Field</th><th>Type</th></tr></thead>
+          <tbody>
+            <% @schema.each do |row| %>
+              <tr><td><code><%= row["field"] %></code></td><td class="text-sm text-muted-foreground"><%= row["type"] %></td></tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>
+
 <div class="card mt-4">
   <section class="border-b py-3">
     <%= form_with url: search_articles_path, method: :get, local: true, class: "flex gap-2" do |f| %>
@@ -22,12 +72,14 @@
   <% if @articles.any? %>
     <div class="table-container">
       <table class="table">
-        <thead><tr><th>ID</th><th>Title</th><th class="w-px">Actions</th></tr></thead>
+        <thead><tr><th>ID</th><th>Title</th><th>Status</th><th>Section</th><th class="w-px">Actions</th></tr></thead>
         <tbody>
           <% @articles.each do |article| %>
             <tr>
               <td class="text-muted-foreground"><code><%= article.id&.first(8) %></code></td>
               <td><%= link_to article.title, article %></td>
+              <td><span class="badge" data-variant="outline"><%= article.status %></span></td>
+              <td class="text-muted-foreground"><%= article.section %></td>
               <td>
                 <div class="flex flex-nowrap gap-2">
                   <%= link_to "Edit", edit_article_path(article), class: "btn", data: { variant: "outline", size: "sm" } %>
@@ -43,7 +95,7 @@
     <section>
       <div class="flex flex-col items-center gap-2 py-12 text-muted-foreground">
         <i class="ti ti-files-off text-4xl"></i>
-        <div>No articles yet. <%= link_to "Write one", new_article_path %>.</div>
+        <div>No articles match. <%= link_to "Write one", new_article_path %>.</div>
       </div>
     </section>
   <% end %>

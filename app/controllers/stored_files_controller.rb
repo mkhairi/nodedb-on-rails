@@ -1,6 +1,7 @@
 class StoredFilesController < ApplicationController
   def index
     @files = StoredFile.order(uploaded_at: :desc).to_a
+    @usage = StoredFile.usage
   end
 
   def create

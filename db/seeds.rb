@@ -34,98 +34,126 @@ def clear_collection(model)
   model.pluck(:id).each { |id| model.where(id: id).delete_all }
 end
 
-puts "==> articles (document_strict) — knowledge base"
+puts "==> articles (document_strict) — knowledge base with an editorial workflow"
+# id, status, section, title, body
 KB = [
-  ["kb_quickstart",   "Quickstart: your first deployment",
+  ["kb_quickstart", "published", "getting-started",
+   "Quickstart: your first deployment",
    "Install the CLI, authenticate with a project token, and run `platform deploy`. " \
    "The first deploy provisions a project, a production environment and a default domain."],
-  ["kb_environments", "Environments and promotion",
+  ["kb_environments", "published", "deploy",
+   "Environments and promotion",
    "Every project gets production and preview environments. Preview environments are " \
    "created per pull request and torn down when the branch merges. Promotion copies the " \
    "build artifact rather than rebuilding, so what you tested is what ships."],
-  ["kb_secrets",      "Managing secrets",
+  ["kb_secrets", "published", "security",
+   "Managing secrets",
    "Secrets are encrypted at rest and injected as environment variables at boot. " \
    "Rotating a secret triggers a rolling restart; the old value stays readable to " \
    "running instances until they cycle."],
-  ["kb_regions",      "Choosing a region",
+  ["kb_regions", "published", "deploy",
+   "Choosing a region",
    "Pick the region closest to your database, not your users — the round trip that " \
    "matters is app-to-database. Static assets are served from every edge site regardless."],
-  ["kb_scaling",      "Autoscaling rules",
+  ["kb_scaling", "review", "operations",
+   "Autoscaling rules",
    "Instances scale on request concurrency, not CPU. The default target is 40 concurrent " \
    "requests per instance. Background workers scale on queue depth instead."],
-  ["kb_databases",    "Connecting a database",
+  ["kb_databases", "published", "data",
+   "Connecting a database",
    "Connection strings live in the environment. Use a pooler for serverless workloads: " \
    "each instance holds a small pool, and instance count changes faster than a database " \
    "can accept new backends."],
-  ["kb_logging",      "Structured logging",
+  ["kb_logging", "published", "operations",
+   "Structured logging",
    "Anything written to stdout is captured. Emit JSON objects with a `level` key and the " \
    "log viewer will index the fields for filtering."],
-  ["kb_metrics",      "Metrics and alerts",
+  ["kb_metrics", "review", "operations",
+   "Metrics and alerts",
    "Host and application gauges are retained for 30 days at full resolution. Alerts " \
    "evaluate on a five-minute window to avoid paging on a single slow request."],
-  ["kb_rollbacks",    "Rolling back a bad deploy",
+  ["kb_rollbacks", "published", "deploy",
+   "Rolling back a bad deploy",
    "Every deploy keeps its artifact. `platform rollback` repoints traffic at the previous " \
    "build without a rebuild, so recovery time is a health check, not a CI run."],
-  ["kb_migrations",   "Running database migrations",
+  ["kb_migrations", "draft", "data",
+   "Running database migrations",
    "Run migrations as a release command, before traffic shifts. Keep them backward " \
    "compatible for one deploy so a rollback does not land on a schema it cannot read."],
-  ["kb_webhooks",     "Webhooks and retries",
+  ["kb_webhooks", "draft", "integrations",
+   "Webhooks and retries",
    "Webhook deliveries retry with exponential backoff for 24 hours. Respond 2xx quickly " \
    "and do the work asynchronously — the delivery timeout is 10 seconds."],
-  ["kb_limits",       "Platform limits",
+  ["kb_limits", "published", "getting-started",
+   "Platform limits",
    "Request bodies cap at 100 MB, response streaming has no cap, and a single build may " \
    "run for 45 minutes. Background jobs have no wall-clock limit."]
 ].freeze
 
 clear_collection(Article)
-KB.each { |id, title, body| Article.create!(id: id, title: title, body: body) }
+KB.each do |id, status, section, title, body|
+  Article.create!(id: id, status: status, section: section, title: title, body: body)
+end
 
 puts "==> posts (FTS) — community forum"
+# id, topic, title, body
 FORUM = [
-  ["post_vector_search", "Vector search on a budget",
+  ["post_vector_search", "search",
+   "Vector search on a budget",
    "We replaced a managed vector service with an approximate nearest neighbour index " \
    "next to our primary data. Recall stayed above 95% and the cosine similarity numbers " \
    "matched within noise. The win was operational: one system to back up, not two."],
-  ["post_hotwire",       "Hotwire in production, one year on",
+  ["post_hotwire", "frontend",
+   "Hotwire in production, one year on",
    "Turbo Drive and Stimulus carried the whole application. No build step, no hydration " \
    "bugs, and the JavaScript bundle never grew past 40 KB. Turbo Streams over WebSocket " \
    "handle the live pages."],
-  ["post_pg_tuning",     "Postgres tuning that actually mattered",
+  ["post_pg_tuning", "databases",
+   "Postgres tuning that actually mattered",
    "shared_buffers and work_mem got all the attention, but the fix was a missing index " \
    "on a foreign key and a connection pooler. Measure before turning knobs."],
-  ["post_k8s_regret",    "We moved off Kubernetes",
+  ["post_k8s_regret", "operations",
+   "We moved off Kubernetes",
    "Three engineers cannot run a control plane and a product. Boring virtual machines " \
    "with a deploy script recovered a week per month of maintenance time."],
-  ["post_oncall",        "Making on-call humane",
+  ["post_oncall", "operations",
+   "Making on-call humane",
    "Every page must be actionable. We deleted two thirds of our alerts, and mean time to " \
    "recovery went down, because the remaining pages were read instead of dismissed."],
-  ["post_graph_model",   "Modelling a social graph without a graph database",
+  ["post_graph_model", "databases",
+   "Modelling a social graph without a graph database",
    "Adjacency lists in a relational table carried us to a million edges. Traversal depth, " \
    "not edge count, is what eventually pushed us to a real graph engine."],
-  ["post_timeseries",    "Downsampling telemetry",
+  ["post_timeseries", "databases",
+   "Downsampling telemetry",
    "Raw samples at one second, five-minute rollups after a week, hourly after a month. " \
    "Storage dropped 90% and no dashboard noticed."],
-  ["post_search_ux",     "Full-text search is a UX problem",
+  ["post_search_ux", "search",
+   "Full-text search is a UX problem",
    "Stemming and fuzzy matching fixed the recall complaints. Ranking fixed the rest: " \
    "users read three results, so result four might as well not exist."],
-  ["post_migrations",    "Zero-downtime migrations, honestly",
+  ["post_migrations", "databases",
+   "Zero-downtime migrations, honestly",
    "Expand, backfill, contract. The backfill is the dangerous part — batch it, throttle " \
    "it, and make it resumable, because it will be interrupted."],
-  ["post_caching",       "Cache invalidation, the easy half",
+  ["post_caching", "frontend",
+   "Cache invalidation, the easy half",
    "Key by content hash and the invalidation problem mostly evaporates. What remains is " \
    "deciding how stale is acceptable, which is a product question."],
-  ["post_costs",         "Where the cloud bill actually goes",
+  ["post_costs", "operations",
+   "Where the cloud bill actually goes",
    "Egress and idle capacity, in that order. Compute was a third of the bill and the only " \
    "line item anyone had optimised."],
-  ["post_rails_scale",   "Rails at a few thousand requests per second",
+  ["post_rails_scale", "databases",
+   "Rails at a few thousand requests per second",
    "The framework was never the bottleneck. Database round trips per request was the " \
    "number that mattered, and it fell by half after one afternoon with the query log."]
 ].freeze
 
 clear_collection(Post)
-FORUM.each { |id, title, body| Post.create!(id: id, title: title, body: body) }
+FORUM.each { |id, topic, title, body| Post.create!(id: id, topic: topic, title: title, body: body) }
 
-puts "==> locations (document_strict + Ruby haversine) — edge sites"
+puts "==> locations (document_strict + ST_Distance) — edge sites"
 SITES = {
   "site_kul" => ["Kuala Lumpur",   3.1390,  101.6869],
   "site_sin" => ["Singapore",      1.3521,  103.8198],
@@ -207,17 +235,20 @@ end
 puts "==> embeddings (vector engine, dim 3) — semantic catalog"
 Embedding::SAMPLES.each do |s|
   conn.execute("DELETE FROM embeddings WHERE id = #{conn.quote(s[:id])}") rescue nil
-  Embedding.insert_vector(id: s[:id], title: s[:title], vec: s[:vec])
+  Embedding.insert_vector(id: s[:id], title: s[:title], topic: s[:topic], vec: s[:vec])
 end
 
-puts "==> kv_sessions — session and config state"
+puts "==> kv_sessions — sessions with a TTL, a counter and config state"
 KvSession.all.each { |row| KvSession.kv_delete(row.key) }
+# Sessions expire on their own: NodeDB drops the key when the TTL runs out.
 {
-  "session:u42"        => '{"user_id":42,"email":"alice@example.com","role":"admin"}',
-  "session:u77"        => '{"user_id":77,"email":"bob@example.com","role":"member"}',
+  "session:u42" => '{"user_id":42,"email":"alice@example.com","role":"admin"}',
+  "session:u77" => '{"user_id":77,"email":"bob@example.com","role":"member"}'
+}.each { |key, value| KvSession.kv_set(key, value, ttl: 86_400) }
+# The counter is plain decimal text, the form KV_INCR reads and writes.
+KvSession.kv_set(KvSession::COUNTER_KEY, "1287")
+{
   "feature:flags"      => '{"new_ui":true,"beta_search":true,"legacy_export":false}',
-  "ratelimit:api:u42"  => '{"window":"2026-07-28T12:00Z","count":143,"limit":1000}',
-  "ratelimit:api:u77"  => '{"window":"2026-07-28T12:00Z","count":12,"limit":1000}',
   "cache:pricing:v3"   => '{"starter":0,"team":49,"scale":199}',
   "job:nightly_rollup" => '{"last_run":"2026-07-28T03:00Z","status":"ok","duration_s":412}',
   "banner:maintenance" => '{"active":false,"message":""}'
@@ -290,7 +321,7 @@ puts "  social_nodes  : #{SocialNode.count} " \
      "(#{FOLLOWS.size} follow edges)"
 puts "  metrics       : #{conn.select_value('SELECT count(*) FROM metrics')} " \
      "(#{metric_rows.size} seeded across #{HOSTS.size} hosts)"
-puts "  embeddings    : #{Embedding::SAMPLES.size} seeded (schemaless; not scan-countable)"
+puts "  embeddings    : #{Embedding::SAMPLES.size} seeded across #{Embedding::TOPICS.size} topics"
 puts "  kv_sessions   : #{conn.execute('SELECT key FROM kv_sessions').to_a.size}"
 puts "  stored_files  : #{StoredFile.count}"
 puts "  audit_logs    : #{AuditLog.count} " \

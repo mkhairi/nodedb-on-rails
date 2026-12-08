@@ -50,6 +50,9 @@ Rails.application.routes.draw do
   resources :kv_sessions, only: %i[index create destroy], param: :key do
     collection do
       get :inspect_key
+      post :hit        # KV_INCR page-view counter
+      post :rate_check # RATE_CHECK against a per-user budget
+      post :rate_reset
     end
   end
 

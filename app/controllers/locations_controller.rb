@@ -1,8 +1,14 @@
 class LocationsController < ApplicationController
   before_action :set_location, only: %i[show destroy]
 
+  # A user in Jakarta by default: which edge sites are closest?
   def index
-    @locations = Location.all.to_a
+    @locations   = Location.all.to_a
+    @lat         = latitude(-6.2088)
+    @lon         = longitude(106.8456)
+    @limit       = (params[:limit].presence || 3).to_i.clamp(1, 10)
+    @nearest_sql = Location.nearest_sql(lat: @lat, lon: @lon, limit: @limit)
+    @nearest     = Location.distance_rows(@nearest_sql)
   end
 
   def show; end
@@ -31,15 +37,16 @@ class LocationsController < ApplicationController
   end
 
   # `locations` stores plain lat/lon floats, not a geometry column, so
-  # radius search runs haversine in Ruby over the AR-loaded collection.
+  # the radius filter measures ST_Distance from ST_Point(lon, lat).
   def near
-    @lat    = (params[:lat].presence || 40.7128).to_f
-    @lon    = (params[:lon].presence || -74.0060).to_f
-    @meters = (params[:meters].presence || 5_000_000).to_f
-    @hits = Location.all.map do |loc|
-      d = haversine(@lat, @lon, loc.lat, loc.lon)
-      OpenStruct.new(id: loc.id, name: loc.name, lat: loc.lat, lon: loc.lon, distance_m: d)
-    end.select { |h| h.distance_m <= @meters }.sort_by(&:distance_m)
+    @lat    = latitude(40.7128)
+    @lon    = longitude(-74.0060)
+    # Half the equator covers every point; the cap also stops Infinity.
+    @meters = (params[:meters].presence || 5_000_000).to_f.clamp(0.0, 40_000_000.0)
+    @within_sql = Location.within_sql(lat: @lat, lon: @lon, meters: @meters)
+    @hits = Location.distance_rows(@within_sql).map do |row|
+      OpenStruct.new(id: row["id"], name: row["name"], lat: row["lat"], lon: row["lon"], distance_m: row["dist_m"])
+    end
   end
 
   private
@@ -48,17 +55,16 @@ class LocationsController < ApplicationController
     @location = Location.find(params[:id])
   end
 
-  def location_params
-    params.expect(location: %i[name lat lon])
+  # Clamped to valid coordinates before they reach the SQL.
+  def latitude(default)
+    (params[:lat].presence || default).to_f.clamp(-90.0, 90.0)
   end
 
-  def haversine(lat1, lon1, lat2, lon2)
-    r = 6_371_000.0
-    to_rad = ->(d) { d * Math::PI / 180.0 }
-    dlat = to_rad.(lat2 - lat1)
-    dlon = to_rad.(lon2 - lon1)
-    a = Math.sin(dlat / 2)**2 +
-        Math.cos(to_rad.(lat1)) * Math.cos(to_rad.(lat2)) * Math.sin(dlon / 2)**2
-    2 * r * Math.asin(Math.sqrt(a))
+  def longitude(default)
+    (params[:lon].presence || default).to_f.clamp(-180.0, 180.0)
+  end
+
+  def location_params
+    params.expect(location: %i[name lat lon])
   end
 end

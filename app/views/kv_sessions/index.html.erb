@@ -5,6 +5,54 @@
   </div>
 </div>
 
+<%= render "shared/use_case",
+      title: "sessions, counters and API rate limits",
+      scenario: "A web app keeps login sessions that expire on their own, counts page views without a read-modify-write race, and limits each user to #{KvSession::RATE_LIMIT} API calls per #{KvSession::RATE_WINDOW} seconds. All three are single statements against the KV engine.",
+      features: ["kv engine", "TTL at write time", "KV_INCR", "RATE_CHECK", "RATE_REMAINING"],
+      queries: [
+        ["Session with a TTL (kv_set with ttl:)", "INSERT INTO kv_sessions (key, value, ttl) VALUES ('session:u42', '...', 900) ON CONFLICT (key) DO UPDATE SET value = '...'"],
+        ["Count a page view", KvSession.incr_sql(KvSession::COUNTER_KEY)],
+        ["Spend one API call", KvSession.rate_check_sql(@rate_user)],
+        ["Read the budget", KvSession.rate_remaining_sql(@rate_user)]
+      ] %>
+
+<div class="grid gap-4 mt-4 lg:grid-cols-2">
+  <div class="card h-full" id="counter">
+    <header><h2>Page-view counter</h2></header>
+    <section>
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <div class="text-3xl font-semibold"><%= number_with_delimiter(@counter) %></div>
+          <div class="text-sm text-muted-foreground"><code><%= KvSession::COUNTER_KEY %></code></div>
+        </div>
+        <%= button_to "Count a view", hit_kv_sessions_path, class: "btn", data: { variant: "outline" } %>
+      </div>
+    </section>
+  </div>
+
+  <div class="card h-full" id="rate-limit">
+    <header><h2>API rate limit for <code><%= @rate_user %></code></h2></header>
+    <section>
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <div class="text-3xl font-semibold"><%= @rate["remaining"] %> <span class="text-base font-normal text-muted-foreground">of <%= @rate["max_count"] %> calls left</span></div>
+          <div class="text-sm text-muted-foreground">
+            <% if @rate["resets_in_ms"].to_i.positive? %>
+              window resets in <%= (@rate["resets_in_ms"].to_i / 1000.0).ceil %> s
+            <% else %>
+              no call in the current window
+            <% end %>
+          </div>
+        </div>
+        <div class="flex gap-2">
+          <%= button_to "Call the API", rate_check_kv_sessions_path(user: @rate_user), class: "btn", data: { variant: "outline" } %>
+          <%= button_to "Reset", rate_reset_kv_sessions_path(user: @rate_user), class: "btn", data: { variant: "ghost" } %>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
 <div class="grid gap-4 mt-4 md:grid-cols-12">
   <div class="md:col-span-7">
     <div class="card h-full">
@@ -15,9 +63,13 @@
             <%= f.label :key %>
             <%= f.text_field :key, placeholder: "session_abc", class: "input" %>
           </div>
-          <div role="group" class="field col-span-6">
+          <div role="group" class="field col-span-4">
             <%= f.label :value %>
             <%= f.text_field :value, placeholder: "token-xyz", class: "input" %>
+          </div>
+          <div role="group" class="field col-span-2">
+            <%= f.label :ttl, "TTL (s)" %>
+            <%= f.number_field :ttl, min: 1, placeholder: "none", class: "input" %>
           </div>
           <div class="col-span-2 flex items-end">
             <%= f.submit "Save", class: "btn w-full" %>

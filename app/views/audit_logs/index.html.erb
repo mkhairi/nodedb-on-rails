@@ -16,6 +16,92 @@
   </div>
 </div>
 
+<%= render "shared/use_case",
+      title: "deploy trail that keeps its corrections",
+      scenario: "A platform team logs every deploy, rollback and flag change. An entry is sometimes corrected later, and an auditor needs both answers: what the log says now, and what it said on the day. The collection is bitemporal, so an UPDATE adds a version and the old one stays readable.",
+      features: ["BITEMPORAL collection", "AS OF SYSTEM TIME <ms>", "AS OF SYSTEM TIME NULL", "_ts_system", "plain ActiveRecord writes"],
+      queries: [
+        ["Every version of one entry (AuditLog.history)", @history_sql],
+        ["The log as it stood at one commit (AuditLog.as_of)", @as_of_sql]
+      ] %>
+
+<div class="mt-4 grid gap-4 lg:grid-cols-2">
+  <div class="card h-full" id="trail">
+    <header>
+      <h2>One entry through time</h2>
+      <div class="card-action text-muted-foreground text-sm">oldest corrected entries first</div>
+    </header>
+    <section>
+      <% if @corrected.any? %>
+        <div class="flex flex-wrap gap-2">
+          <% @corrected.each do |id, versions| %>
+            <%= link_to audit_logs_path(history: id), class: "btn", data: { variant: (@history_id == id ? "secondary" : "outline"), size: "sm" } do %>
+              <%= versions.first["actor"] %> · <%= versions.first["action"] %>
+            <% end %>
+          <% end %>
+        </div>
+      <% end %>
+      <% if @trail.any? %>
+        <div class="table-container mt-4">
+          <table class="table">
+            <thead><tr><th>Committed (UTC)</th><th>Context</th><th></th></tr></thead>
+            <tbody>
+              <% @trail.each_with_index do |v, i| %>
+                <tr>
+                  <td class="text-sm"><code><%= Time.at(v["_ts_system"].to_i / 1000.0).utc.strftime("%Y-%m-%d %H:%M:%S.%L") %></code></td>
+                  <td class="text-sm">
+                    <code><%= v["context"] %></code>
+                    <% if i == @trail.size - 1 %><span class="badge ml-1 text-green-600" data-variant="outline">current</span><% end %>
+                  </td>
+                  <td class="text-end"><%= link_to "Log as of", audit_logs_path(history: @history_id, as_of: v["_ts_system"]), class: "btn", data: { variant: "ghost", size: "sm" } %></td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      <% elsif params[:history].present? %>
+        <p class="text-muted-foreground mt-4 mb-0" id="trail-missing">No entry with the id <code><%= params[:history] %></code>.</p>
+      <% else %>
+        <p class="text-muted-foreground mb-0">No entry has more than one version yet. Run <code>bin/rails runner db/seeds.rb</code> on a fresh data directory.</p>
+      <% end %>
+    </section>
+  </div>
+
+  <div class="card h-full" id="as-of">
+    <header>
+      <h2>The log as of a commit</h2>
+      <% if @as_of_ms %>
+        <div class="card-action text-muted-foreground text-sm">
+          <code><%= Time.at(@as_of_ms / 1000.0).utc.strftime("%Y-%m-%d %H:%M:%S.%L") %></code> · <%= pluralize(@as_of_rows.size, "row") %> at that time
+        </div>
+      <% end %>
+    </header>
+    <section>
+      <% if @as_of_ms %>
+        <div class="table-container" style="max-height: 320px; overflow-y: auto;">
+          <table class="table">
+            <thead><tr><th>Actor</th><th>Action</th><th>Context</th></tr></thead>
+            <tbody>
+              <% @as_of_rows.each do |row| %>
+                <tr>
+                  <td><%= row["actor"] %></td>
+                  <td><span class="badge text-blue-600" data-variant="outline"><%= row["action"] %></span></td>
+                  <td class="text-muted-foreground text-sm"><code><%= row["context"] %></code></td>
+                </tr>
+              <% end %>
+              <% if @as_of_rows.empty? %>
+                <tr><td colspan="3" class="text-muted-foreground text-center">The log was empty at that time.</td></tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      <% else %>
+        <p class="text-muted-foreground mb-0">Pick a commit from an entry's trail.</p>
+      <% end %>
+    </section>
+  </div>
+</div>
+
 <%= form_with url: audit_logs_path, method: :post, local: true, class: "card mt-4" do |f| %>
   <section>
     <div class="grid gap-2 md:grid-cols-4">

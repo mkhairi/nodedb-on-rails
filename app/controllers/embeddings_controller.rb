@@ -2,17 +2,21 @@ class EmbeddingsController < ApplicationController
   def index
     @catalog = Embedding::SAMPLES
     @results = []
+    load_use_case
   end
 
   def search
     @catalog = Embedding::SAMPLES
     @vector  = parse_vec(params[:q])
-    @results = @vector ? annotate(Embedding.search_vector(:embedding, @vector, limit: 5)) : []
+    @results = @vector ? neighbours(@vector) : []
+    load_use_case
     render :index
   rescue => e
     @error   = e.message
     @catalog = Embedding::SAMPLES
     @results = []
+    @topic_counts ||= {}
+    @by_topic     ||= []
     render :index
   end
 
@@ -25,6 +29,7 @@ class EmbeddingsController < ApplicationController
     Embedding.insert_vector(
       id:    "user_#{SecureRandom.hex(4)}",
       title: params[:title].presence || "untitled",
+      topic: params[:topic].presence,
       vec:   vec
     )
     redirect_to embeddings_path, notice: "Embedding added (searchable; not in the seed catalog)."
@@ -34,13 +39,21 @@ class EmbeddingsController < ApplicationController
 
   private
 
-  # NodeDB vector search returns {surrogate, distance}; surrogate is the
-  # insertion-order index, so map it back to the seed catalog for a
-  # human-readable title where possible.
-  def annotate(results)
-    results.map do |r|
-      sample = Embedding::SAMPLES[r["surrogate"].to_i]
-      r.merge("title" => sample&.dig(:title))
+  # Topic is an undeclared field of the schemaless documents. The panel
+  # shows the example SQL until a topic is picked.
+  def load_use_case
+    @topic        = params[:topic].presence
+    @topic_counts = Embedding.topic_counts
+    @by_topic_sql = Embedding.by_topic_sql(@topic || Embedding::TOPICS.first)
+    @by_topic     = @topic ? Embedding.connection.select_all(@by_topic_sql).to_a : []
+  end
+
+  # SEARCH returns the document fields with the surrogate and the
+  # distance, so the title comes from the row itself.
+  def neighbours(vector)
+    sql = NodeDB::SQL::Vector.search(table: Embedding.table_name, column: "embedding", embedding: vector, limit: 5)
+    Embedding.connection.select_all(sql).map do |row|
+      { "surrogate" => row["_surrogate"], "title" => row["title"], "distance" => row["distance"]&.to_f }
     end
   end
 

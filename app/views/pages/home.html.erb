@@ -31,14 +31,14 @@
 
 <div class="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
   <% [
-    ["Articles",          articles_path,     "ti-files",           "document_strict CRUD — plain ActiveRecord over a strict document collection"],
-    ["Posts (FTS)",       posts_path,        "ti-search",          "full-text search with CREATE FULLTEXT INDEX, ranked + fuzzy queries"],
-    ["Locations & Map",   locations_path,    "ti-map-pin",         "spatial writes via geometry constructors, haversine radius reads"],
-    ["Social Graph",      social_nodes_path, "ti-affiliate",       "graph edges, traversal, PageRank over the edge store"],
-    ["Timeseries",        metrics_path,      "ti-chart-line",      "TIME_KEY collections, time_bucket aggregates, realtime system-gauge charts"],
-    ["Vector search",     embeddings_path,   "ti-vector-triangle", "SEARCH ... USING VECTOR nearest-neighbour with projected distance"],
-    ["KV Store",          kv_sessions_path,  "ti-key",             "key-value engine with TTLs — set / get / exists / delete"],
-    ["Audit (bitemporal)", audit_logs_path,  "ti-clock-hour-3",    "every committed version retained; AS OF SYSTEM TIME time travel"],
+    ["Articles",          articles_path,     "ti-files",           "knowledge base with an editorial workflow: document_strict CRUD, status counts, ALTER COLLECTION ADD COLUMN"],
+    ["Posts (FTS)",       posts_path,        "ti-search",          "forum search: CREATE FULLTEXT INDEX, BM25-ranked and fuzzy queries, topic facets"],
+    ["Locations & Map",   locations_path,    "ti-map-pin",         "edge sites: nearest-site ranking and radius search with ST_Distance"],
+    ["Social Graph",      social_nodes_path, "ti-affiliate",       "team follow graph: shortest path, mutual follows, traversal, PageRank"],
+    ["Timeseries",        metrics_path,      "ti-chart-line",      "host monitoring: time_bucket rollups with min / avg / max, realtime system-gauge charts"],
+    ["Vector search",     embeddings_path,   "ti-vector-triangle", "article catalog: SEARCH ... USING VECTOR nearest-neighbour, undeclared topic field"],
+    ["KV Store",          kv_sessions_path,  "ti-key",             "sessions with a TTL, an atomic KV_INCR counter, RATE_CHECK rate limits"],
+    ["Audit (bitemporal)", audit_logs_path,  "ti-clock-hour-3",    "deploy trail with corrections: every version retained, AS OF SYSTEM TIME reads"],
     ["Tenants",           tenants_path,      "ti-building-community", "server-side isolation: tenant-bound users, per-connection scoping"],
     ["Server info",       server_info_path,  "ti-server",          "connection, migrations, collections, operational SHOW commands"]
   ].each do |label, path, icon, blurb| %>

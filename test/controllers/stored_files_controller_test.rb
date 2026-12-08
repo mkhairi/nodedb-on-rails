@@ -14,6 +14,24 @@ class StoredFilesControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "GET /stored_files renders the use-case panel and storage per type" do
+    2.times do |i|
+      post stored_files_path, params: {
+        file: Rack::Test::UploadedFile.new(StringIO.new("x" * (10 + i)), "text/x-usage-test",
+                                           original_filename: "usage-#{i}.txt")
+      }
+    end
+
+    row = StoredFile.usage.find { |r| r["content_type"] == "text/x-usage-test" }
+    assert_equal [2, 21], [row["files"].to_i, row["bytes"].to_i]
+
+    get stored_files_path
+    assert_response :success
+    assert_select "#use-case pre code", minimum: 2
+    assert_includes response.body, StoredFile::USAGE_SQL
+    assert_select "#usage code", text: "text/x-usage-test"
+  end
+
   test "upload, download, delete round-trip through the kv engine" do
     binary = (0..255).to_a.pack("C*") * 40 # 10 KB of every byte value
 

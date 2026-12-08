@@ -38,6 +38,7 @@ class FeatureSmoke
       section_idiomatic_where
       section_natural_key_pk
       section_bitemporal_audit
+      section_stored_files
       section_tenants
     ]
   end
@@ -73,6 +74,19 @@ class FeatureSmoke
     rescue => e
       puts "  setup #{const}: #{e.message[0, 120]}"
     end
+    migrate_columns
+  end
+
+  # Column migrations: the collection exists already, so check the column.
+  def migrate_columns
+    [["011_add_workflow_to_articles.rb", "AddWorkflowToArticles"],
+     ["012_add_topic_to_posts.rb",       "AddTopicToPosts"]].each do |file, const|
+      load Rails.root.join("db/migrate/#{file}")
+      Object.const_get(const).new.migrate(:up)
+    rescue => e
+      puts "  setup #{const}: #{e.message[0, 120]}"
+    end
+    [Article, Post].each(&:reset_column_information)
   end
 
   def teardown
@@ -126,6 +140,14 @@ class FeatureSmoke
     record("document.find_by_id", (found.title == "smoke_create" ? :ok : :fail), found.title.inspect)
     a.update!(title: "smoke_update")
     record("document.update", (Article.find(a.id).title == "smoke_update" ? :ok : :fail))
+    record("document.status_default", (Article.find(a.id).status == "draft" ? :ok : :fail), Article.find(a.id).status.inspect)
+    a.update!(status: "review", section: "smoke")
+    hits = Article.workflow(status: "review", section: "smoke").map(&:id)
+    record("document.workflow_filter", (hits == [a.id] ? :ok : :fail), "rows=#{hits.size}")
+    counts = Article.status_counts
+    record("document.status_counts", (counts["review"].to_i >= 1 && counts.values.sum == Article.count ? :ok : :fail), counts.inspect)
+    fields = Article.schema_rows.map { |r| r["field"] }
+    record("document.describe", ((%w[id title body status section] - fields).empty? ? :ok : :fail), fields.inspect)
     a.destroy
     record("document.destroy", (Article.where(id: a.id).to_a.empty? ? :ok : :fail))
   end
@@ -139,6 +161,29 @@ class FeatureSmoke
     record("kv.exists?", (KvSession.kv_exists?(key) ? :ok : :fail))
     KvSession.kv_delete(key)
     record("kv.delete", (KvSession.kv_exists?(key) ? :fail : :ok))
+
+    KvSession.kv_set(key, "expiring", ttl: 1)
+    seen = KvSession.kv_get(key)
+    # Query cache off: expiry is not a write, so a cached read goes stale.
+    expired = @conn.uncached do
+      deadline = Time.now + 10
+      sleep 0.25 while KvSession.kv_exists?(key) && Time.now < deadline
+      !KvSession.kv_exists?(key)
+    end
+    record("kv.ttl_expiry", (seen == "expiring" && expired ? :ok : :fail), "before=#{seen.inspect}")
+
+    counter = "smoke_counter_#{SecureRandom.hex(4)}"
+    values = [KvSession.incr!(counter), KvSession.incr!(counter), KvSession.incr!(counter, 5)]
+    record("kv.incr", (values == [1, 2, 7] ? :ok : :fail), values.inspect)
+    KvSession.kv_delete(counter)
+
+    user = "smoke_#{SecureRandom.hex(4)}"
+    allowed = Array.new(KvSession::RATE_LIMIT + 1) { KvSession.rate_check!(user)["allowed"] }
+    budget  = KvSession.rate_remaining(user)
+    record("kv.rate_gate",
+           (allowed == [true] * KvSession::RATE_LIMIT + [false] && budget["remaining"] == 0 ? :ok : :fail),
+           "allowed=#{allowed.count(true)} remaining=#{budget['remaining']}")
+    KvSession.rate_reset!(user)
   end
 
   def section_timeseries_engine
@@ -155,6 +200,15 @@ class FeatureSmoke
     bucket_sql = NodeDB::SQL::Timeseries.time_bucket("1 minute", as: :bucket)
     rows = @conn.execute("SELECT #{bucket_sql}, host FROM metrics WHERE host = 'web-01' GROUP BY bucket, host").to_a rescue (record("timeseries.time_bucket", :error, "#{$!.class}: #{$!.message[0,120]}"); nil)
     record("timeseries.time_bucket", rows&.any? ? :ok : :fail, "rows=#{rows&.size}") if rows
+
+    rollup = @conn.select_all(Metric.rollup_sql(bucket: "1 hour", since: now - 3600)).to_a
+    web = rollup.select { |r| r["host"] == "web-01" }
+    ok = web.any? && web.all? { |r| r["min_v"].to_f <= r["avg_v"].to_f && r["avg_v"].to_f <= r["max_v"].to_f } &&
+         web.all? { |r| Metric.time_from(r["bucket"]).is_a?(Time) }
+    record("timeseries.rollup", (ok ? :ok : :fail), "buckets=#{web.size}")
+    summary = @conn.select_all(Metric.host_summary_sql(since: now - 3600)).to_a.find { |r| r["host"] == "web-01" }
+    record("timeseries.host_summary", (summary && summary["max_v"].to_f >= 1.7 && summary["n"].to_i >= 2 ? :ok : :fail),
+           summary.inspect[0, 100])
   end
 
   def section_graph_engine
@@ -173,6 +227,13 @@ class FeatureSmoke
 
     nodes2 = SocialNode.graph_traverse(from: "alice", depth: 2)
     record("graph.traverse_d2", (nodes2.include?("carol") ? :ok : :fail), nodes2.inspect)
+
+    path = SocialNode.shortest_path("alice", "carol")
+    record("graph.shortest_path", (path.first == "alice" && path.last == "carol" && path.size.between?(2, 3) ? :ok : :fail), path.inspect)
+
+    SocialNode.graph_insert_edge(from: "alice", to: "carol", type: "follows")
+    mutual = SocialNode.mutual_follows("alice", "bob")
+    record("graph.mutual_follows", (mutual.include?("carol") ? :ok : :fail), mutual.inspect)
 
     pr = SocialNode.graph_algo(:pagerank, damping: 0.85, iterations: 10, tolerance: 1e-4)
     record("graph.pagerank", (pr.length > 0 ? :ok : :fail), "rows=#{pr.length}")
@@ -214,7 +275,7 @@ class FeatureSmoke
       record("natural_pk.dup_rejected", :ok)
     end
   ensure
-    @conn.drop_collection(coll, if_exists: true) rescue nil
+    @conn.execute("DROP COLLECTION #{coll} PURGE") rescue nil
   end
 
   # BITEMPORAL collection: plain AR writes (txn-safe on current
@@ -235,6 +296,36 @@ class FeatureSmoke
     versions = AuditLog.versions.select { |v| v["actor"] == marker }
     record("bitemporal.versions", (versions.size >= 2 && versions.all? { |v| v.key?("_ts_system") } ? :ok : :fail),
            "versions=#{versions.size}")
+
+    entry = current.first
+    entry.update!(context: '{"corrected":true}')
+    trail = AuditLog.trail(entry.id)
+    record("bitemporal.trail", (trail.map { |v| v["context"] } == ["{}", '{"corrected":true}'] ? :ok : :fail),
+           "versions=#{trail.size}")
+    seen = trail.map { |v| AuditLog.rows_as_of(v["_ts_system"].to_i).find { |row| row["id"] == entry.id }&.fetch("context") }
+    record("bitemporal.as_of", (seen == ["{}", '{"corrected":true}'] ? :ok : :fail), seen.inspect)
+  end
+
+  # File store: metadata in document_strict, body in kv. The usage
+  # query sums the metadata by content type.
+  def section_stored_files
+    puts
+    puts "=== Stored files ==="
+    load Rails.root.join("db/migrate/010_create_stored_files.rb")
+    CreateStoredFiles.new.migrate(:up) unless @conn.collections.include?("stored_files")
+
+    type  = "text/x-smoke-#{SecureRandom.hex(3)}"
+    files = %w[aaaa bbbbbb].map do |body|
+      record = StoredFile.create!(filename: "smoke.txt", content_type: type, byte_size: body.bytesize,
+                                  uploaded_at: Time.current.utc.iso8601)
+      FileBlob.write(record.id, body)
+      record
+    end
+    record("files.roundtrip", (files.map(&:body) == %w[aaaa bbbbbb] ? :ok : :fail))
+    row = StoredFile.usage.find { |r| r["content_type"] == type }
+    record("files.usage_by_type", (row && [row["files"].to_i, row["bytes"].to_i] == [2, 10] ? :ok : :fail), row.inspect[0, 100])
+  ensure
+    files.to_a.each(&:purge!)
   end
 
   # Multi-tenancy: CREATE TENANT + tenant-bound user; the tenant
@@ -267,14 +358,12 @@ class FeatureSmoke
            "requests=#{counters&.fetch('total_requests', nil)}")
   end
 
-  # Sample app uses document_strict for locations: the spatial engine's
-  # geometry WRITE path works on current upstream (ST_MakePoint /
-  # ST_GeomFromText store GeoJSON), but read-side accessors (ST_X,
-  # ST_DWithin, ST_AsText) are still broken — so distance stays in Ruby.
-  # The geometry probe below tracks the upstream write-path fix.
+  # Sample app uses document_strict for locations, with lat/lon floats.
+  # Distances come from ST_Distance over ST_Point(lon, lat). The geometry
+  # probe below tracks the spatial engine's write path.
   def section_spatial_engine
     puts
-    puts "=== Spatial engine (document_strict + Ruby haversine) ==="
+    puts "=== Spatial engine (document_strict + ST_Distance) ==="
     begin
       coll = "smoke_geom_#{SecureRandom.hex(3)}"
       @conn.execute("CREATE COLLECTION #{coll} (id INT PRIMARY KEY, geom GEOMETRY, label TEXT) ENGINE = spatial")
@@ -285,7 +374,7 @@ class FeatureSmoke
     rescue => e
       record("spatial.geometry_write", :error, "#{e.class}: #{e.message[0, 120]}")
     ensure
-      @conn.drop_collection(coll, if_exists: true) rescue nil
+      @conn.execute("DROP COLLECTION #{coll} PURGE") rescue nil
     end
     begin
       @conn.execute("DELETE FROM locations WHERE id IN ('smk_nyc','smk_bos','smk_lax')") rescue nil
@@ -305,15 +394,34 @@ class FeatureSmoke
     record("spatial.roundtrip",
            (rows.size == 3 && rows.all? { |r| r["lat"].to_f != 0.0 } ? :ok : :fail),
            "rows=#{rows.size}, sample lat=#{rows.first&.dig("lat")}")
+
+    nearest = Location.distance_rows(Location.nearest_sql(lat: 40.7128, lon: -74.006, limit: 1)).first
+    record("spatial.nearest", (nearest && nearest["id"] == "smk_nyc" && nearest["dist_m"] < 1.0 ? :ok : :fail),
+           "#{nearest&.fetch('id')} #{nearest&.fetch('dist_m')}")
+    ids = Location.distance_rows(Location.within_sql(lat: 40.7128, lon: -74.006, meters: 400_000)).map { |r| r["id"] }
+    record("spatial.radius", (ids.include?("smk_bos") && !ids.include?("smk_lax") ? :ok : :fail), ids.inspect[0, 80])
   end
 
   def section_fts_engine
     puts
     puts "=== Full-text search engine ==="
     Post.where(title: ["fts_post_a", "fts_post_b"]).each(&:destroy) rescue nil
-    Post.create!(title: "fts_post_a", body: "neural networks and deep learning fundamentals")
-    Post.create!(title: "fts_post_b", body: "ruby on rails active record postgres adapter")
+    Post.create!(title: "fts_post_a", topic: "smoke_ml", body: "neural networks and deep learning fundamentals")
+    Post.create!(title: "fts_post_b", topic: "smoke_rails", body: "ruby on rails active record postgres adapter")
     record("fts.insert", :ok)
+
+    begin
+      rows = Post.ranked_search("neural networks")
+      scores = rows.map { |r| r["score"].to_f }
+      record("fts.ranked", (scores.any? && scores.first.positive? && scores == scores.sort.reverse ? :ok : :fail),
+             "rows=#{rows.size} top=#{scores.first}")
+      rows = Post.ranked_search("neural networks", topic: "smoke_ml")
+      record("fts.topic_filter", (rows.map { |r| r["title"] } == ["fts_post_a"] ? :ok : :fail), "rows=#{rows.size}")
+      facets = Post.topic_facets
+      record("fts.topic_facets", (facets["smoke_ml"] == 1 && facets["smoke_rails"] == 1 ? :ok : :fail), facets.inspect[0, 80])
+    rescue => e
+      record("fts.ranked", :error, "#{e.class}: #{e.message[0, 200]}")
+    end
 
     begin
       hits = Post.fts_search("neural networks", limit: 5)
@@ -348,6 +456,16 @@ class FeatureSmoke
       return
     end
 
+    begin
+      rows = @conn.select_all("SELECT title, COUNT(*) AS n FROM #{coll} GROUP BY title ORDER BY title").to_a
+      record("vector.undeclared_field_group", (rows.map { |r| r["title"] } == ["Deep Learning", "Intro to AI"] ? :ok : :fail),
+             "rows=#{rows.size}")
+      rows = @conn.select_all("SELECT id FROM #{coll} WHERE title = 'Deep Learning'").to_a
+      record("vector.undeclared_field_filter", (rows.map { |r| r["id"] } == ["a2"] ? :ok : :fail), "rows=#{rows.size}")
+    rescue => e
+      record("vector.undeclared_field_group", :error, "#{e.class}: #{e.message[0, 200]}")
+    end
+
     klass = Class.new(ApplicationRecord) do
       include NodeDB::Vector
       vector_column :embedding, dim: 3
@@ -361,7 +479,7 @@ class FeatureSmoke
     rescue => e
       record("vector.search", :error, "#{e.class}: #{e.message[0, 200]}")
     ensure
-      @conn.drop_collection(coll, if_exists: true) rescue nil
+      @conn.execute("DROP COLLECTION #{coll} PURGE") rescue nil
     end
   end
 end
