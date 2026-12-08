@@ -47,9 +47,19 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     [strong, weak, other].compact.each(&:destroy)
   end
 
-  test "GET /posts/search with fuzzy returns 200" do
-    get search_posts_path, params: { q: "databse", fuzzy: "1" }
+  test "GET /posts/search with fuzzy shows hits without a score column" do
+    marker = "zq#{SecureRandom.hex(4)}"
+    post_record = Post.create!(title: "#{marker} fuzzy", topic: "t_#{marker}", body: "#{marker}xyzw is in the body")
+
+    get search_posts_path, params: { q: "#{marker}xyzv", fuzzy: "1" }
     assert_response :success
+    assert_includes response.body, post_record.title
+    assert_select "th", text: "BM25 score", count: 0
+
+    get search_posts_path, params: { q: "#{marker}xyzw" }
+    assert_select "th", text: "BM25 score", count: 1
+  ensure
+    post_record&.destroy
   end
 
   test "GET /posts/search without a query renders empty-state" do
