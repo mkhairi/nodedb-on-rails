@@ -24,7 +24,7 @@ class KvSessionsControllerTest < ActionDispatch::IntegrationTest
     assert_match(/expires in 1 seconds/, flash[:notice])
 
     # Poll with the query cache off: expiry is not a write, so a cached
-    # read would keep answering that the key exists.
+    # read keeps answering that the key exists.
     KvSession.connection.uncached do
       deadline = Time.now + 10
       sleep 0.25 while KvSession.kv_exists?(key) && Time.now < deadline

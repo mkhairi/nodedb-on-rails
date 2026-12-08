@@ -10,7 +10,7 @@ class KvSession < ApplicationRecord
   RATE_WINDOW = 60 # seconds
 
   # The statements below change state on every call, so they go through
-  # `execute`. `select_value` would answer a repeat from the query cache
+  # `execute`. `select_value` answers a repeat from the query cache
   # without reaching NodeDB.
 
   def self.incr_sql(key, by = 1)
