@@ -2,7 +2,7 @@
 
 > ## ⚠️ ALPHA DEMO — DO NOT USE IN PRODUCTION
 >
-> Depends on `activerecord-nodedb-adapter` (**`0.1.0.alpha.15`**) and
+> Depends on `activerecord-nodedb-adapter` (**`0.1.0.alpha.18`**) and
 > `nodedb-ruby` (**`0.1.0.alpha.12`**), both **experimental and never
 > tested in production**. This app exists solely as an end-to-end smoke
 > test for the adapter stack.
@@ -42,11 +42,12 @@ over both the pgwire and native transports.
 | Layer    | Version |
 | -------- | ------- |
 | Ruby     | 4.0.1 (mise-managed) |
-| Rails    | 8.1.3 |
-| Puma     | 8.0.1 |
-| Adapter  | `activerecord-nodedb-adapter` 0.1.0.alpha.15 |
+| Rails    | 8.1.4.1 |
+| Puma     | 8.1.4 |
+| Adapter  | `activerecord-nodedb-adapter` 0.1.0.alpha.18 |
 | Core lib | `nodedb-ruby` 0.1.0.alpha.12 |
 | NodeDB   | **0.7.0-dev, upstream `main` at `0a23cba1a` or newer** — local source build (`../nodedb`), pgwire `127.0.0.1:6432`, native `:6433` |
+| UI       | Basecoat 1.4.5, Tailwind CSS browser 4.3.5, Tabler Icons 3.56.0, Turbo 8.0.23 (CDN, pinned with SRI) |
 
 ## Layout
 
