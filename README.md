@@ -46,7 +46,7 @@ over both the pgwire and native transports.
 | Puma     | 8.0.1 |
 | Adapter  | `activerecord-nodedb-adapter` 0.1.0.alpha.15 |
 | Core lib | `nodedb-ruby` 0.1.0.alpha.12 |
-| NodeDB   | **0.7.0-dev, upstream `main` at `c8d9071f0` or newer** — local source build (`../nodedb`), pgwire `127.0.0.1:6432`, native `:6433` |
+| NodeDB   | **0.7.0-dev, upstream `main` at `0a23cba1a` or newer** — local source build (`../nodedb`), pgwire `127.0.0.1:6432`, native `:6433` |
 
 ## Layout
 
@@ -68,8 +68,9 @@ nodedb-on-rails/
 
 ## Setup
 
-NodeDB **0.7.0-dev, upstream `main` at `c8d9071f0` or newer**, must be
-running. Builds up to `7d4db168f` have no `current_database()`, so
+NodeDB **0.7.0-dev, upstream `main` at `0a23cba1a` or newer**, must be
+running. Builds before `0a23cba1a` return stale or missing columns from
+prepared statements. Builds up to `7d4db168f` have no `current_database()`, so
 `rails db:migrate` fails on them. A pre-0.4 data directory makes the
 daemon panic at boot.
 The adapter pulls the auto-generated superuser password from
