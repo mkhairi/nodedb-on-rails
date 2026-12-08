@@ -16,11 +16,11 @@
         ["Read the budget", KvSession.rate_remaining_sql(@rate_user)]
       ] %>
 
-<div class="grid gap-4 mt-4 md:grid-cols-2">
+<div class="grid gap-4 mt-4 lg:grid-cols-2">
   <div class="card h-full" id="counter">
     <header><h2>Page-view counter</h2></header>
     <section>
-      <div class="flex items-center justify-between gap-4">
+      <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
           <div class="text-3xl font-semibold"><%= number_with_delimiter(@counter) %></div>
           <div class="text-sm text-muted-foreground"><code><%= KvSession::COUNTER_KEY %></code></div>
@@ -33,7 +33,7 @@
   <div class="card h-full" id="rate-limit">
     <header><h2>API rate limit for <code><%= @rate_user %></code></h2></header>
     <section>
-      <div class="flex items-center justify-between gap-4">
+      <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
           <div class="text-3xl font-semibold"><%= @rate["remaining"] %> <span class="text-base font-normal text-muted-foreground">of <%= @rate["max_count"] %> calls left</span></div>
           <div class="text-sm text-muted-foreground">
