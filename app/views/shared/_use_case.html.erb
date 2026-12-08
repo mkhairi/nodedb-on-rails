@@ -1,0 +1,22 @@
+<%# Use-case panel shown at the top of each engine page.
+    locals: title, scenario, features (Array<String>),
+            queries (Array<[label, code]>) %>
+<div class="card mt-4" id="use-case">
+  <header>
+    <h2><i class="ti ti-bulb mr-2 text-primary"></i>Use case: <%= title %></h2>
+  </header>
+  <section>
+    <p><%= scenario %></p>
+    <div class="mt-3 flex flex-wrap gap-1">
+      <% features.each do |feature| %>
+        <span class="badge" data-variant="secondary"><%= feature %></span>
+      <% end %>
+    </div>
+    <% queries.each do |label, code| %>
+      <div class="mt-4">
+        <div class="text-sm font-medium"><%= label %></div>
+<pre><code><%= code %></code></pre>
+      </div>
+    <% end %>
+  </section>
+</div>

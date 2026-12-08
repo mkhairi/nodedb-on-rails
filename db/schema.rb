@@ -10,11 +10,13 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 10) do
+ActiveRecord::Schema[8.1].define(version: 12) do
   create_document_strict "articles" do |t|
     t.column :id, "TEXT PRIMARY KEY"
     t.column :title, "text"
     t.column :body, "text"
+    t.column :status, "TEXT DEFAULT 'draft'"
+    t.column :section, "TEXT"
   end
 
   create_document_strict "audit_logs", bitemporal: true do |t|
@@ -55,6 +57,7 @@ ActiveRecord::Schema[8.1].define(version: 10) do
     t.column :id, "TEXT PRIMARY KEY"
     t.column :title, "text"
     t.column :body, "text"
+    t.column :topic, "TEXT"
   end
 
   create_collection "social_nodes"

@@ -34,51 +34,66 @@ def clear_collection(model)
   model.pluck(:id).each { |id| model.where(id: id).delete_all }
 end
 
-puts "==> articles (document_strict) — knowledge base"
+puts "==> articles (document_strict) — knowledge base with an editorial workflow"
+# id, status, section, title, body
 KB = [
-  ["kb_quickstart",   "Quickstart: your first deployment",
+  ["kb_quickstart", "published", "getting-started",
+   "Quickstart: your first deployment",
    "Install the CLI, authenticate with a project token, and run `platform deploy`. " \
    "The first deploy provisions a project, a production environment and a default domain."],
-  ["kb_environments", "Environments and promotion",
+  ["kb_environments", "published", "deploy",
+   "Environments and promotion",
    "Every project gets production and preview environments. Preview environments are " \
    "created per pull request and torn down when the branch merges. Promotion copies the " \
    "build artifact rather than rebuilding, so what you tested is what ships."],
-  ["kb_secrets",      "Managing secrets",
+  ["kb_secrets", "published", "security",
+   "Managing secrets",
    "Secrets are encrypted at rest and injected as environment variables at boot. " \
    "Rotating a secret triggers a rolling restart; the old value stays readable to " \
    "running instances until they cycle."],
-  ["kb_regions",      "Choosing a region",
+  ["kb_regions", "published", "deploy",
+   "Choosing a region",
    "Pick the region closest to your database, not your users — the round trip that " \
    "matters is app-to-database. Static assets are served from every edge site regardless."],
-  ["kb_scaling",      "Autoscaling rules",
+  ["kb_scaling", "review", "operations",
+   "Autoscaling rules",
    "Instances scale on request concurrency, not CPU. The default target is 40 concurrent " \
    "requests per instance. Background workers scale on queue depth instead."],
-  ["kb_databases",    "Connecting a database",
+  ["kb_databases", "published", "data",
+   "Connecting a database",
    "Connection strings live in the environment. Use a pooler for serverless workloads: " \
    "each instance holds a small pool, and instance count changes faster than a database " \
    "can accept new backends."],
-  ["kb_logging",      "Structured logging",
+  ["kb_logging", "published", "operations",
+   "Structured logging",
    "Anything written to stdout is captured. Emit JSON objects with a `level` key and the " \
    "log viewer will index the fields for filtering."],
-  ["kb_metrics",      "Metrics and alerts",
+  ["kb_metrics", "review", "operations",
+   "Metrics and alerts",
    "Host and application gauges are retained for 30 days at full resolution. Alerts " \
    "evaluate on a five-minute window to avoid paging on a single slow request."],
-  ["kb_rollbacks",    "Rolling back a bad deploy",
+  ["kb_rollbacks", "published", "deploy",
+   "Rolling back a bad deploy",
    "Every deploy keeps its artifact. `platform rollback` repoints traffic at the previous " \
    "build without a rebuild, so recovery time is a health check, not a CI run."],
-  ["kb_migrations",   "Running database migrations",
+  ["kb_migrations", "draft", "data",
+   "Running database migrations",
    "Run migrations as a release command, before traffic shifts. Keep them backward " \
    "compatible for one deploy so a rollback does not land on a schema it cannot read."],
-  ["kb_webhooks",     "Webhooks and retries",
+  ["kb_webhooks", "draft", "integrations",
+   "Webhooks and retries",
    "Webhook deliveries retry with exponential backoff for 24 hours. Respond 2xx quickly " \
    "and do the work asynchronously — the delivery timeout is 10 seconds."],
-  ["kb_limits",       "Platform limits",
+  ["kb_limits", "published", "getting-started",
+   "Platform limits",
    "Request bodies cap at 100 MB, response streaming has no cap, and a single build may " \
    "run for 45 minutes. Background jobs have no wall-clock limit."]
 ].freeze
 
 clear_collection(Article)
-KB.each { |id, title, body| Article.create!(id: id, title: title, body: body) }
+KB.each do |id, status, section, title, body|
+  Article.create!(id: id, status: status, section: section, title: title, body: body)
+end
 
 puts "==> posts (FTS) — community forum"
 FORUM = [
