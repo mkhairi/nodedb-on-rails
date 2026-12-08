@@ -2,7 +2,11 @@ class ArticlesController < ApplicationController
   before_action :set_article, only: %i[show edit update destroy]
 
   def index
-    @articles = Article.all
+    @status   = params[:status].presence
+    @section  = params[:section].presence
+    @filter   = Article.workflow(status: @status, section: @section)
+    @articles = @filter.to_a
+    load_use_case
   end
 
   def show; end
@@ -42,6 +46,7 @@ class ArticlesController < ApplicationController
     else
       []
     end
+    load_use_case
     render :index
   end
 
@@ -52,6 +57,14 @@ class ArticlesController < ApplicationController
   end
 
   def article_params
-    params.expect(article: %i[title body])
+    params.expect(article: %i[title body status section])
+  end
+
+  # Data behind the use-case panel and the workflow widgets.
+  def load_use_case
+    @filter      ||= Article.workflow
+    @status_counts = Article.status_counts
+    @sections      = Article.distinct.pluck(:section).compact.sort
+    @schema        = Article.schema_rows
   end
 end

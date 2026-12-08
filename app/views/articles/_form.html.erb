@@ -19,6 +19,16 @@
     <%= f.label :body %>
     <%= f.text_area :body, rows: 8, class: "textarea" %>
   </div>
+  <div class="grid gap-4 md:grid-cols-2">
+    <div role="group" class="field">
+      <%= f.label :status %>
+      <%= f.select :status, Article::STATUSES, {}, { class: "select" } %>
+    </div>
+    <div role="group" class="field">
+      <%= f.label :section %>
+      <%= f.text_field :section, class: "input", placeholder: "deploy" %>
+    </div>
+  </div>
   <div class="flex flex-wrap gap-2">
     <%= f.submit class: "btn" %>
     <%= link_to "Cancel", articles_path, class: "btn", data: { variant: "outline" } %>

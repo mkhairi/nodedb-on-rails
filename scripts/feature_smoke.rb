@@ -73,6 +73,19 @@ class FeatureSmoke
     rescue => e
       puts "  setup #{const}: #{e.message[0, 120]}"
     end
+    migrate_columns
+  end
+
+  # Column migrations: the collection exists already, so check the column.
+  def migrate_columns
+    [["011_add_workflow_to_articles.rb", "AddWorkflowToArticles"],
+     ["012_add_topic_to_posts.rb",       "AddTopicToPosts"]].each do |file, const|
+      load Rails.root.join("db/migrate/#{file}")
+      Object.const_get(const).new.migrate(:up)
+    rescue => e
+      puts "  setup #{const}: #{e.message[0, 120]}"
+    end
+    [Article, Post].each(&:reset_column_information)
   end
 
   def teardown
@@ -126,6 +139,14 @@ class FeatureSmoke
     record("document.find_by_id", (found.title == "smoke_create" ? :ok : :fail), found.title.inspect)
     a.update!(title: "smoke_update")
     record("document.update", (Article.find(a.id).title == "smoke_update" ? :ok : :fail))
+    record("document.status_default", (Article.find(a.id).status == "draft" ? :ok : :fail), Article.find(a.id).status.inspect)
+    a.update!(status: "review", section: "smoke")
+    hits = Article.workflow(status: "review", section: "smoke").map(&:id)
+    record("document.workflow_filter", (hits == [a.id] ? :ok : :fail), "rows=#{hits.size}")
+    counts = Article.status_counts
+    record("document.status_counts", (counts["review"].to_i >= 1 && counts.values.sum == Article.count ? :ok : :fail), counts.inspect)
+    fields = Article.schema_rows.map { |r| r["field"] }
+    record("document.describe", ((%w[id title body status section] - fields).empty? ? :ok : :fail), fields.inspect)
     a.destroy
     record("document.destroy", (Article.where(id: a.id).to_a.empty? ? :ok : :fail))
   end
