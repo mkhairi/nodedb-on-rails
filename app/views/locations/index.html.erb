@@ -1,12 +1,62 @@
 <div class="mb-6 flex flex-wrap items-center justify-between gap-4 print:hidden">
   <div>
     <h1 class="text-2xl font-semibold tracking-tight">Locations &amp; Map</h1>
-    <p class="text-muted-foreground"><%= pluralize(@locations.size, "pin") %> · document_strict + Ruby haversine</p>
+    <p class="text-muted-foreground"><%= pluralize(@locations.size, "pin") %> · document_strict + <code>ST_Distance</code></p>
   </div>
   <div class="flex flex-wrap gap-2">
     <%= link_to near_locations_path, class: "btn", data: { variant: "outline" } do %><i class="ti ti-current-location mr-1"></i> Find near<% end %>
     <%= link_to new_location_path, class: "btn" do %><i class="ti ti-plus mr-1"></i> Pin location<% end %>
   </div>
+</div>
+
+<%= render "shared/use_case",
+      title: "route a user to the nearest edge site",
+      scenario: "The platform serves traffic from twelve edge sites. When a user connects, the router needs the closest sites in order, and an operator needs every site inside a service radius. Sites store latitude and longitude as plain floats, and NodeDB measures the geodesic distance in the query.",
+      features: ["document_strict", "ST_Point()", "ST_Distance()", "ORDER BY distance", "radius filter"],
+      queries: [
+        ["Nearest #{@limit} sites", @nearest_sql],
+        ["Sites within 2,000 km (the Find near page)", @within_sql]
+      ] %>
+
+<div class="card mt-4" id="nearest">
+  <header><h2>Nearest sites</h2></header>
+  <section>
+    <%= form_with url: locations_path, method: :get, local: true, class: "grid gap-2 md:grid-cols-4" do |f| %>
+      <div role="group" class="field">
+        <%= f.label :lat, "User lat" %>
+        <%= f.number_field :lat, step: "any", value: @lat, class: "input" %>
+      </div>
+      <div role="group" class="field">
+        <%= f.label :lon, "User lon" %>
+        <%= f.number_field :lon, step: "any", value: @lon, class: "input" %>
+      </div>
+      <div role="group" class="field">
+        <%= f.label :limit, "How many" %>
+        <%= f.number_field :limit, min: 1, max: 10, value: @limit, class: "input" %>
+      </div>
+      <div class="flex items-end">
+        <%= f.submit "Find nearest", class: "btn w-full", data: { variant: "outline" } %>
+      </div>
+    <% end %>
+    <div class="table-container mt-4">
+      <table class="table">
+        <thead><tr><th>#</th><th>Site</th><th>Lat, lon</th><th class="text-end">Distance</th></tr></thead>
+        <tbody>
+          <% @nearest.each_with_index do |row, i| %>
+            <tr>
+              <td class="text-muted-foreground"><%= i + 1 %></td>
+              <td><%= link_to row["name"].presence || "(unnamed)", location_path(row["id"]) %></td>
+              <td><code><%= row["lat"] %>, <%= row["lon"] %></code></td>
+              <td class="text-end"><span class="badge" data-variant="outline"><%= number_with_delimiter((row["dist_m"] / 1000.0).round) %> km</span></td>
+            </tr>
+          <% end %>
+          <% if @nearest.empty? %>
+            <tr><td colspan="4" class="text-muted-foreground text-center">No sites yet.</td></tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </section>
 </div>
 
 <div class="mt-4 grid gap-4 lg:grid-cols-3">

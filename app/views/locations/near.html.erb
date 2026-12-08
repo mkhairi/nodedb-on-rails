@@ -2,6 +2,12 @@
   <h1 class="text-2xl font-semibold tracking-tight">Find near</h1>
 </div>
 
+<%= render "shared/use_case",
+      title: "sites inside a service radius",
+      scenario: "An operator picks a point and a radius. NodeDB returns every edge site inside it, closest first, with the distance in metres.",
+      features: ["ST_Point()", "ST_Distance()", "radius filter"],
+      queries: [["Sites within the radius", @within_sql]] %>
+
 <div class="card mt-4">
   <section>
     <%= form_with url: near_locations_path, method: :get, local: true, class: "grid gap-2 md:grid-cols-4" do |f| %>

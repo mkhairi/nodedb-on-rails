@@ -1,14 +1,45 @@
 require "test_helper"
 
-# Locations sidestep the spatial engine by storing lat/lon FLOAT
-# columns in a document_strict collection and computing haversine in
-# Ruby.
+# Locations store lat/lon FLOAT columns in a document_strict
+# collection. Distances come from ST_Distance over ST_Point(lon, lat).
 class LocationsControllerTest < ActionDispatch::IntegrationTest
   setup { skip_if_daemon_down! }
 
   test "GET /locations returns 200" do
     get locations_path
     assert_response :success
+  end
+
+  test "GET /locations renders the use-case panel and the nearest sites" do
+    get locations_path, params: { lat: 3.139, lon: 101.6869, limit: 2 }
+    assert_response :success
+    assert_select "#use-case pre code", minimum: 2
+    assert_includes response.body, CGI.escapeHTML(Location.nearest_sql(lat: 3.139, lon: 101.6869, limit: 2))
+    assert_operator css_select("#nearest tbody tr").size, :<=, 2
+  end
+
+  test "nearest and radius queries order by geodesic distance" do
+    marker = "geo_#{SecureRandom.hex(4)}"
+    # Three points on the equator in the Pacific, far from every other pin.
+    near = Location.create!(id: "#{marker}_a", name: "#{marker} near", lat: 0.0, lon: -150.0)
+    mid  = Location.create!(id: "#{marker}_b", name: "#{marker} mid",  lat: 0.0, lon: -149.0)
+    far  = Location.create!(id: "#{marker}_c", name: "#{marker} far",  lat: 0.0, lon: -140.0)
+
+    rows = Location.distance_rows(Location.nearest_sql(lat: 0.0, lon: -150.0, limit: 2))
+    assert_equal [near.id, mid.id], rows.map { |r| r["id"] }
+    assert_in_delta 0.0, rows.first["dist_m"], 1.0
+    # One degree of longitude on the equator is about 111.2 km.
+    assert_in_delta 111_200, rows.last["dist_m"], 1_500
+
+    within = Location.distance_rows(Location.within_sql(lat: 0.0, lon: -150.0, meters: 200_000))
+    assert_equal [near.id, mid.id], within.map { |r| r["id"] }
+
+    get near_locations_path, params: { lat: 0.0, lon: -150.0, meters: 200_000 }
+    assert_response :success
+    assert_includes response.body, mid.name
+    refute_includes response.body, far.name
+  ensure
+    [near, mid, far].compact.each(&:destroy)
   end
 
   test "GET /locations/map is a legacy 301 redirect to /locations" do

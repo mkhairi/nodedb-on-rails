@@ -153,7 +153,7 @@ FORUM = [
 clear_collection(Post)
 FORUM.each { |id, topic, title, body| Post.create!(id: id, topic: topic, title: title, body: body) }
 
-puts "==> locations (document_strict + Ruby haversine) — edge sites"
+puts "==> locations (document_strict + ST_Distance) — edge sites"
 SITES = {
   "site_kul" => ["Kuala Lumpur",   3.1390,  101.6869],
   "site_sin" => ["Singapore",      1.3521,  103.8198],
