@@ -19,4 +19,24 @@ class AuditLog < ApplicationRecord
   def self.record!(attrs)
     create!(attrs)
   end
+
+  # The statements behind AuditLog.as_of(time) and AuditLog.history(id),
+  # built here so the page prints the SQL it runs.
+  def self.as_of_sql(ms)
+    "SELECT * FROM #{table_name} AS OF SYSTEM TIME #{Integer(ms)}"
+  end
+
+  def self.history_sql(id)
+    "SELECT * FROM #{table_name} AS OF SYSTEM TIME NULL WHERE #{primary_key} = #{connection.quote(id)}"
+  end
+
+  # Rows as they stood at a system time, oldest entry first.
+  def self.rows_as_of(ms)
+    connection.select_all(as_of_sql(ms)).to_a.sort_by { |row| row["recorded_at"].to_s }
+  end
+
+  # Every committed version of one entry, oldest first, tombstones hidden.
+  def self.trail(id)
+    NodeDB::Bitemporal.version_rows(connection.select_all(history_sql(id)), include_tombstones: false)
+  end
 end
