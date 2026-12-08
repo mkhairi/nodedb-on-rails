@@ -1,8 +1,9 @@
 class ServerInfoController < ApplicationController
   INTERNAL_COLLECTIONS = %w[schema_migrations ar_internal_metadata].freeze
 
-  # The adapter targets NodeDB 0.7.0-dev at upstream main c8d9071f0 or
-  # newer. Builds up to 7d4db168f have no current_database(), so
+  # The adapter targets NodeDB 0.7.0-dev at upstream main 0a23cba1a or
+  # newer. Builds before it return stale or missing columns from prepared
+  # statements. Builds up to 7d4db168f have no current_database(), so
   # rails db:migrate fails on them. SHOW server_version reports every
   # 0.7.0-dev build as 0.7.0, so this floor cannot tell those builds
   # apart. Nothing enforces it at connect, so the page reports it.
@@ -98,7 +99,7 @@ class ServerInfoController < ApplicationController
 
     # What the adapter stands in for on this build, read live rather
     # than copied from docs.
-    @compensations = compensations(conn)
+    @compensations = compensations
 
     # A restart can leave the data directory replaying its metadata log
     # forever, after which every CREATE / DROP fails with "metadata
@@ -130,17 +131,14 @@ class ServerInfoController < ApplicationController
     nil
   end
 
-  def compensations(conn)
+  def compensations
     [
       { name:   "advisory locks",
         detail: "pg_advisory_* is unimplemented; the migration mutex is a collection",
         value:  ActiveRecord::ConnectionAdapters::NodedbAdapter::ADVISORY_LOCKS_COLLECTION },
       { name:   "schema reflection",
         detail: "DESCRIBE instead of pg_attribute — catalog coverage is per-engine",
-        value:  "DESCRIBE" },
-      { name:   "prepared statements",
-        detail: "off by default: over the extended protocol NodeDB drops undeclared schemaless fields from SELECT * and a prepared statement keeps its old columns after DDL",
-        value:  conn.prepared_statements ? "enabled" : "disabled" }
+        value:  "DESCRIBE" }
     ]
   end
 
