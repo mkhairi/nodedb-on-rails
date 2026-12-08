@@ -11,12 +11,9 @@
 
 <%= render "shared/use_case",
       title: "route a user to the nearest edge site",
-      scenario: "The platform serves traffic from twelve edge sites. When a user connects, the router needs the closest sites in order, and an operator needs every site inside a service radius. Sites store latitude and longitude as plain floats, and NodeDB measures the geodesic distance in the query.",
-      features: ["document_strict", "ST_Point()", "ST_Distance()", "ORDER BY distance", "radius filter"],
-      queries: [
-        ["Nearest #{@limit} sites", @nearest_sql],
-        ["Sites within 2,000 km (the Find near page)", @within_sql]
-      ] %>
+      scenario: "The platform serves traffic from #{pluralize(@locations.size, 'edge site')}. When a user connects, the router needs the closest sites in order, and the Find near page lists every site inside a service radius. Sites store latitude and longitude as plain floats, and NodeDB measures the geodesic distance in the query.",
+      features: ["document_strict", "ST_Point()", "ST_Distance()", "ORDER BY distance"],
+      queries: [["Nearest #{@limit} sites", @nearest_sql]] %>
 
 <div class="card mt-4" id="nearest">
   <header><h2>Nearest sites</h2></header>

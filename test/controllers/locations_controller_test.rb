@@ -13,7 +13,7 @@ class LocationsControllerTest < ActionDispatch::IntegrationTest
   test "GET /locations renders the use-case panel and the nearest sites" do
     get locations_path, params: { lat: 3.139, lon: 101.6869, limit: 2 }
     assert_response :success
-    assert_select "#use-case pre code", minimum: 2
+    assert_select "#use-case pre code", minimum: 1
     assert_includes response.body, CGI.escapeHTML(Location.nearest_sql(lat: 3.139, lon: 101.6869, limit: 2))
     assert_operator css_select("#nearest tbody tr").size, :<=, 2
   end
@@ -40,6 +40,22 @@ class LocationsControllerTest < ActionDispatch::IntegrationTest
     refute_includes response.body, far.name
   ensure
     [near, mid, far].compact.each(&:destroy)
+  end
+
+  test "out-of-range coordinates and an infinite radius are clamped" do
+    get locations_path, params: { lat: 9999, lon: -9999 }
+    assert_response :success
+    assert_includes response.body, CGI.escapeHTML(Location.nearest_sql(lat: 90.0, lon: -180.0, limit: 3))
+
+    get near_locations_path, params: { lat: -9999, lon: 9999, meters: "1e999" }
+    assert_response :success
+    assert_includes response.body, CGI.escapeHTML(Location.within_sql(lat: -90.0, lon: 180.0, meters: 40_000_000.0))
+    refute_match(/Infinity/, response.body)
+  end
+
+  test "a row without a distance is left out, not shown as zero" do
+    sql = "SELECT id, name, lat, lon, NULL AS dist_m FROM locations LIMIT 1"
+    assert_empty Location.distance_rows(sql)
   end
 
   test "GET /locations/map is a legacy 301 redirect to /locations" do

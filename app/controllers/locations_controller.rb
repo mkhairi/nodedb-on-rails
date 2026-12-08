@@ -4,12 +4,11 @@ class LocationsController < ApplicationController
   # A user in Jakarta by default: which edge sites are closest?
   def index
     @locations   = Location.all.to_a
-    @lat         = (params[:lat].presence || -6.2088).to_f
-    @lon         = (params[:lon].presence || 106.8456).to_f
+    @lat         = latitude(-6.2088)
+    @lon         = longitude(106.8456)
     @limit       = (params[:limit].presence || 3).to_i.clamp(1, 10)
     @nearest_sql = Location.nearest_sql(lat: @lat, lon: @lon, limit: @limit)
     @nearest     = Location.distance_rows(@nearest_sql)
-    @within_sql  = Location.within_sql(lat: @lat, lon: @lon, meters: 2_000_000)
   end
 
   def show; end
@@ -40,9 +39,10 @@ class LocationsController < ApplicationController
   # `locations` stores plain lat/lon floats, not a geometry column, so
   # the radius filter measures ST_Distance from ST_Point(lon, lat).
   def near
-    @lat    = (params[:lat].presence || 40.7128).to_f
-    @lon    = (params[:lon].presence || -74.0060).to_f
-    @meters = (params[:meters].presence || 5_000_000).to_f
+    @lat    = latitude(40.7128)
+    @lon    = longitude(-74.0060)
+    # Half the equator covers every point; the cap also stops Infinity.
+    @meters = (params[:meters].presence || 5_000_000).to_f.clamp(0.0, 40_000_000.0)
     @within_sql = Location.within_sql(lat: @lat, lon: @lon, meters: @meters)
     @hits = Location.distance_rows(@within_sql).map do |row|
       OpenStruct.new(id: row["id"], name: row["name"], lat: row["lat"], lon: row["lon"], distance_m: row["dist_m"])
@@ -53,6 +53,15 @@ class LocationsController < ApplicationController
 
   def set_location
     @location = Location.find(params[:id])
+  end
+
+  # Clamped to valid coordinates before they reach the SQL.
+  def latitude(default)
+    (params[:lat].presence || default).to_f.clamp(-90.0, 90.0)
+  end
+
+  def longitude(default)
+    (params[:lon].presence || default).to_f.clamp(-180.0, 180.0)
   end
 
   def location_params

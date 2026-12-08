@@ -31,7 +31,10 @@ class Location < ApplicationRecord
   end
 
   # Rows as hashes with a Float `dist_m` (pgwire returns it as text).
+  # A row with no distance is left out: NULL is not zero metres.
   def self.distance_rows(sql)
-    connection.select_all(sql).map { |row| row.merge("dist_m" => row["dist_m"].to_f) }
+    connection.select_all(sql).filter_map do |row|
+      row.merge("dist_m" => row["dist_m"].to_f) unless row["dist_m"].nil?
+    end
   end
 end
