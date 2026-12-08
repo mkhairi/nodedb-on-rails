@@ -275,7 +275,7 @@ class FeatureSmoke
       record("natural_pk.dup_rejected", :ok)
     end
   ensure
-    @conn.drop_collection(coll, if_exists: true) rescue nil
+    @conn.execute("DROP COLLECTION #{coll} PURGE") rescue nil
   end
 
   # BITEMPORAL collection: plain AR writes (txn-safe on current
@@ -374,7 +374,7 @@ class FeatureSmoke
     rescue => e
       record("spatial.geometry_write", :error, "#{e.class}: #{e.message[0, 120]}")
     ensure
-      @conn.drop_collection(coll, if_exists: true) rescue nil
+      @conn.execute("DROP COLLECTION #{coll} PURGE") rescue nil
     end
     begin
       @conn.execute("DELETE FROM locations WHERE id IN ('smk_nyc','smk_bos','smk_lax')") rescue nil
@@ -479,7 +479,7 @@ class FeatureSmoke
     rescue => e
       record("vector.search", :error, "#{e.class}: #{e.message[0, 200]}")
     ensure
-      @conn.drop_collection(coll, if_exists: true) rescue nil
+      @conn.execute("DROP COLLECTION #{coll} PURGE") rescue nil
     end
   end
 end
