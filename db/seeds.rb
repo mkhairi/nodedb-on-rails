@@ -96,49 +96,62 @@ KB.each do |id, status, section, title, body|
 end
 
 puts "==> posts (FTS) — community forum"
+# id, topic, title, body
 FORUM = [
-  ["post_vector_search", "Vector search on a budget",
+  ["post_vector_search", "search",
+   "Vector search on a budget",
    "We replaced a managed vector service with an approximate nearest neighbour index " \
    "next to our primary data. Recall stayed above 95% and the cosine similarity numbers " \
    "matched within noise. The win was operational: one system to back up, not two."],
-  ["post_hotwire",       "Hotwire in production, one year on",
+  ["post_hotwire", "frontend",
+   "Hotwire in production, one year on",
    "Turbo Drive and Stimulus carried the whole application. No build step, no hydration " \
    "bugs, and the JavaScript bundle never grew past 40 KB. Turbo Streams over WebSocket " \
    "handle the live pages."],
-  ["post_pg_tuning",     "Postgres tuning that actually mattered",
+  ["post_pg_tuning", "databases",
+   "Postgres tuning that actually mattered",
    "shared_buffers and work_mem got all the attention, but the fix was a missing index " \
    "on a foreign key and a connection pooler. Measure before turning knobs."],
-  ["post_k8s_regret",    "We moved off Kubernetes",
+  ["post_k8s_regret", "operations",
+   "We moved off Kubernetes",
    "Three engineers cannot run a control plane and a product. Boring virtual machines " \
    "with a deploy script recovered a week per month of maintenance time."],
-  ["post_oncall",        "Making on-call humane",
+  ["post_oncall", "operations",
+   "Making on-call humane",
    "Every page must be actionable. We deleted two thirds of our alerts, and mean time to " \
    "recovery went down, because the remaining pages were read instead of dismissed."],
-  ["post_graph_model",   "Modelling a social graph without a graph database",
+  ["post_graph_model", "databases",
+   "Modelling a social graph without a graph database",
    "Adjacency lists in a relational table carried us to a million edges. Traversal depth, " \
    "not edge count, is what eventually pushed us to a real graph engine."],
-  ["post_timeseries",    "Downsampling telemetry",
+  ["post_timeseries", "databases",
+   "Downsampling telemetry",
    "Raw samples at one second, five-minute rollups after a week, hourly after a month. " \
    "Storage dropped 90% and no dashboard noticed."],
-  ["post_search_ux",     "Full-text search is a UX problem",
+  ["post_search_ux", "search",
+   "Full-text search is a UX problem",
    "Stemming and fuzzy matching fixed the recall complaints. Ranking fixed the rest: " \
    "users read three results, so result four might as well not exist."],
-  ["post_migrations",    "Zero-downtime migrations, honestly",
+  ["post_migrations", "databases",
+   "Zero-downtime migrations, honestly",
    "Expand, backfill, contract. The backfill is the dangerous part — batch it, throttle " \
    "it, and make it resumable, because it will be interrupted."],
-  ["post_caching",       "Cache invalidation, the easy half",
+  ["post_caching", "frontend",
+   "Cache invalidation, the easy half",
    "Key by content hash and the invalidation problem mostly evaporates. What remains is " \
    "deciding how stale is acceptable, which is a product question."],
-  ["post_costs",         "Where the cloud bill actually goes",
+  ["post_costs", "operations",
+   "Where the cloud bill actually goes",
    "Egress and idle capacity, in that order. Compute was a third of the bill and the only " \
    "line item anyone had optimised."],
-  ["post_rails_scale",   "Rails at a few thousand requests per second",
+  ["post_rails_scale", "databases",
+   "Rails at a few thousand requests per second",
    "The framework was never the bottleneck. Database round trips per request was the " \
    "number that mattered, and it fell by half after one afternoon with the query log."]
 ].freeze
 
 clear_collection(Post)
-FORUM.each { |id, title, body| Post.create!(id: id, title: title, body: body) }
+FORUM.each { |id, topic, title, body| Post.create!(id: id, topic: topic, title: title, body: body) }
 
 puts "==> locations (document_strict + Ruby haversine) — edge sites"
 SITES = {

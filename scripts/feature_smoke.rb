@@ -332,9 +332,22 @@ class FeatureSmoke
     puts
     puts "=== Full-text search engine ==="
     Post.where(title: ["fts_post_a", "fts_post_b"]).each(&:destroy) rescue nil
-    Post.create!(title: "fts_post_a", body: "neural networks and deep learning fundamentals")
-    Post.create!(title: "fts_post_b", body: "ruby on rails active record postgres adapter")
+    Post.create!(title: "fts_post_a", topic: "smoke_ml", body: "neural networks and deep learning fundamentals")
+    Post.create!(title: "fts_post_b", topic: "smoke_rails", body: "ruby on rails active record postgres adapter")
     record("fts.insert", :ok)
+
+    begin
+      rows = Post.ranked_search("neural networks")
+      scores = rows.map { |r| r["score"].to_f }
+      record("fts.ranked", (scores.any? && scores.first.positive? && scores == scores.sort.reverse ? :ok : :fail),
+             "rows=#{rows.size} top=#{scores.first}")
+      rows = Post.ranked_search("neural networks", topic: "smoke_ml")
+      record("fts.topic_filter", (rows.map { |r| r["title"] } == ["fts_post_a"] ? :ok : :fail), "rows=#{rows.size}")
+      facets = Post.topic_facets
+      record("fts.topic_facets", (facets["smoke_ml"] == 1 && facets["smoke_rails"] == 1 ? :ok : :fail), facets.inspect[0, 80])
+    rescue => e
+      record("fts.ranked", :error, "#{e.class}: #{e.message[0, 200]}")
+    end
 
     begin
       hits = Post.fts_search("neural networks", limit: 5)
