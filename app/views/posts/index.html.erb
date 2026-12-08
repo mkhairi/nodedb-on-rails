@@ -12,7 +12,7 @@
 
 <%= render "shared/use_case",
       title: "community forum search",
-      scenario: "Members of a developer forum search a year of posts. Results come back ranked by BM25 relevance, a fuzzy option forgives typos, and each post has one topic that works as a facet and as a filter.",
+      scenario: "Members of a developer forum search a year of posts. An exact search ranks the results by BM25 relevance. A fuzzy option forgives typos but returns no score. Each post has one topic that works as a facet and as a filter.",
       features: ["CREATE FULLTEXT INDEX", "text_match()", "bm25_score()", "fuzzy => true", "GROUP BY facets"],
       queries: [
         ["Ranked search#{' (example terms)' if @query.blank?}", @search_sql],
@@ -51,14 +51,14 @@
       <% else %>
         <div class="table-container">
           <table class="table">
-            <thead><tr><th>Title</th><th>Topic</th><th>Body</th><th class="text-end">BM25 score</th></tr></thead>
+            <thead><tr><th>Title</th><th>Topic</th><th>Body</th><% unless @fuzzy %><th class="text-end">BM25 score</th><% end %></tr></thead>
             <tbody>
             <% @hits.each do |h| %>
               <tr>
                 <td><%= link_to h["title"], post_path(h["id"]) %></td>
                 <td><span class="badge" data-variant="outline"><%= h["topic"] %></span></td>
                 <td class="text-muted-foreground"><%= truncate(h["body"].to_s, length: 80) %></td>
-                <td class="text-end"><code><%= h["score"].to_f.round(3) %></code></td>
+                <% unless @fuzzy %><td class="text-end"><code><%= h["score"].to_f.round(3) %></code></td><% end %>
               </tr>
             <% end %>
             </tbody>
