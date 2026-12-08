@@ -313,6 +313,6 @@ were run on `0a23cba1a` (2026-12-08), the last two on 2026-07-05:
 - `scripts/feature_smoke.rb` — **55/55** over pgwire, **54/55** over native
   (every engine end-to-end, including the tenants isolation proof; the
   native miss is `spatial.geometry_write`, a geometry decode gap)
-- `rake test:both_transports` — **75 runs, 0 failures** on both legs
+- `rake test:both_transports` — **80 runs, 0 failures** on both legs
 - Adapter RSpec suite — **92 examples, 0 failures**
 - CRUD walkthrough — all 7 REST verbs pass against a live NodeDB build
