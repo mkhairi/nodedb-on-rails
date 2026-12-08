@@ -8,7 +8,7 @@ class EmbeddingsController < ApplicationController
   def search
     @catalog = Embedding::SAMPLES
     @vector  = parse_vec(params[:q])
-    @results = @vector ? annotate(Embedding.search_vector(:embedding, @vector, limit: 5)) : []
+    @results = @vector ? neighbours(@vector) : []
     load_use_case
     render :index
   rescue => e
@@ -48,13 +48,12 @@ class EmbeddingsController < ApplicationController
     @by_topic     = @topic ? Embedding.connection.select_all(@by_topic_sql).to_a : []
   end
 
-  # NodeDB vector search returns {surrogate, distance}; surrogate is the
-  # insertion-order index, so map it back to the seed catalog for a
-  # human-readable title where possible.
-  def annotate(results)
-    results.map do |r|
-      sample = Embedding::SAMPLES[r["surrogate"].to_i]
-      r.merge("title" => sample&.dig(:title))
+  # SEARCH returns the document fields with the surrogate and the
+  # distance, so the title comes from the row itself.
+  def neighbours(vector)
+    sql = NodeDB::SQL::Vector.search(table: Embedding.table_name, column: "embedding", embedding: vector, limit: 5)
+    Embedding.connection.select_all(sql).map do |row|
+      { "surrogate" => row["_surrogate"], "title" => row["title"], "distance" => row["distance"]&.to_f }
     end
   end
 
