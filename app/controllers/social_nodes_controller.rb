@@ -4,6 +4,16 @@ class SocialNodesController < ApplicationController
     @from  = params[:from].presence
     @depth = (params[:depth].presence || 2).to_i
     @reachable = SocialNode.graph_traverse(from: @from, depth: @depth) if @from
+
+    @person_a = params[:a].presence
+    @person_b = params[:b].presence
+    # The panel shows example ids until two people are picked.
+    @path_sql   = SocialNode.path_sql(@person_a || "alice", @person_b || "lena")
+    @mutual_sql = SocialNode.mutual_sql(@person_a || "alice", @person_b || "bob")
+    return unless @person_a && @person_b
+
+    @path   = SocialNode.shortest_path(@person_a, @person_b)
+    @mutual = SocialNode.mutual_follows(@person_a, @person_b)
   end
 
   def new

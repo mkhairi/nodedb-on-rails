@@ -10,6 +10,63 @@
   </div>
 </div>
 
+<%= render "shared/use_case",
+      title: "team follow graph",
+      scenario: "People on a platform team follow each other. The edges live in the graph overlay of a document collection, so the same rows are documents and graph nodes. The page answers two questions: how one person reaches another, and who two people both follow.",
+      features: ["GRAPH INSERT EDGE", "GRAPH PATH", "MATCH pattern", "GRAPH TRAVERSE", "GRAPH ALGO PAGERANK"],
+      queries: [
+        ["Shortest path#{' (example ids)' unless @path}", @path_sql],
+        ["Mutual follows#{' (example ids)' unless @mutual}", @mutual_sql]
+      ] %>
+
+<div class="card mt-4" id="connections">
+  <header><h2>How are two people connected?</h2></header>
+  <section>
+    <%= form_with url: social_nodes_path, method: :get, local: true, html: { class: "grid gap-2 md:grid-cols-3" } do |f| %>
+      <div role="group" class="field">
+        <%= f.label :a, "Person A" %>
+        <%= f.select :a, @nodes.map { |n| ["#{n.name} (#{n.id})", n.id] }, { selected: @person_a || "alice" }, { class: "select" } %>
+      </div>
+      <div role="group" class="field">
+        <%= f.label :b, "Person B" %>
+        <%= f.select :b, @nodes.map { |n| ["#{n.name} (#{n.id})", n.id] }, { selected: @person_b || "lena" }, { class: "select" } %>
+      </div>
+      <div class="flex items-end">
+        <%= f.submit "Connect the dots", class: "btn w-full", data: { variant: "outline" } %>
+      </div>
+    <% end %>
+
+    <% if @path %>
+      <hr class="my-4">
+      <div class="grid gap-4 md:grid-cols-2">
+        <div id="path">
+          <p class="mb-2 text-sm text-muted-foreground">Shortest path of follows, <%= @person_a %> to <%= @person_b %></p>
+          <% if @path.empty? %>
+            <span class="badge" data-variant="outline">no path within 6 hops</span>
+          <% else %>
+            <div class="flex flex-wrap items-center gap-1">
+              <% @path.each_with_index do |id, i| %>
+                <% if i.positive? %><i class="ti ti-arrow-right text-muted-foreground"></i><% end %>
+                <span class="badge" data-variant="secondary"><%= id %></span>
+              <% end %>
+            </div>
+          <% end %>
+        </div>
+        <div id="mutual">
+          <p class="mb-2 text-sm text-muted-foreground">Followed by both</p>
+          <% if @mutual.empty? %>
+            <span class="badge" data-variant="outline">nobody</span>
+          <% else %>
+            <div class="flex flex-wrap gap-1">
+              <% @mutual.each do |id| %><span class="badge" data-variant="secondary"><%= id %></span><% end %>
+            </div>
+          <% end %>
+        </div>
+      </div>
+    <% end %>
+  </section>
+</div>
+
 <div class="mt-4 grid gap-4 md:grid-cols-2">
   <div class="card h-full">
     <header>
