@@ -295,14 +295,12 @@ class FeatureSmoke
            "requests=#{counters&.fetch('total_requests', nil)}")
   end
 
-  # Sample app uses document_strict for locations: the spatial engine's
-  # geometry WRITE path works on current upstream (ST_MakePoint /
-  # ST_GeomFromText store GeoJSON), but read-side accessors (ST_X,
-  # ST_DWithin, ST_AsText) are still broken — so distance stays in Ruby.
-  # The geometry probe below tracks the upstream write-path fix.
+  # Sample app uses document_strict for locations, with lat/lon floats.
+  # Distances come from ST_Distance over ST_Point(lon, lat). The geometry
+  # probe below tracks the spatial engine's write path.
   def section_spatial_engine
     puts
-    puts "=== Spatial engine (document_strict + Ruby haversine) ==="
+    puts "=== Spatial engine (document_strict + ST_Distance) ==="
     begin
       coll = "smoke_geom_#{SecureRandom.hex(3)}"
       @conn.execute("CREATE COLLECTION #{coll} (id INT PRIMARY KEY, geom GEOMETRY, label TEXT) ENGINE = spatial")
@@ -333,6 +331,12 @@ class FeatureSmoke
     record("spatial.roundtrip",
            (rows.size == 3 && rows.all? { |r| r["lat"].to_f != 0.0 } ? :ok : :fail),
            "rows=#{rows.size}, sample lat=#{rows.first&.dig("lat")}")
+
+    nearest = Location.distance_rows(Location.nearest_sql(lat: 40.7128, lon: -74.006, limit: 1)).first
+    record("spatial.nearest", (nearest && nearest["id"] == "smk_nyc" && nearest["dist_m"] < 1.0 ? :ok : :fail),
+           "#{nearest&.fetch('id')} #{nearest&.fetch('dist_m')}")
+    ids = Location.distance_rows(Location.within_sql(lat: 40.7128, lon: -74.006, meters: 400_000)).map { |r| r["id"] }
+    record("spatial.radius", (ids.include?("smk_bos") && !ids.include?("smk_lax") ? :ok : :fail), ids.inspect[0, 80])
   end
 
   def section_fts_engine
