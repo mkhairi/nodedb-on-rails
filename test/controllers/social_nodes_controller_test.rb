@@ -105,4 +105,33 @@ class SocialNodesControllerTest < ActionDispatch::IntegrationTest
     get social_nodes_path, params: { from: "alice", depth: 2 }
     assert_response :success
   end
+
+  test "GET /social_nodes/graph.json returns nodes, ranks and follow edges" do
+    get graph_social_nodes_path(format: :json)
+    assert_response :success
+    body = response.parsed_body
+    ids  = body["nodes"].map { |n| n["id"] }
+    assert_operator body["links"].size, :>, 0
+    body["links"].each { |l| assert_includes ids, l["source"]; assert_includes ids, l["target"] }
+    assert body["nodes"].any? { |n| n["rank"].to_f > 0 }
+  end
+
+  test "GET /social_nodes/graph renders the 3D graph mount" do
+    get graph_social_nodes_path
+    assert_response :success
+    assert_select "#graph3d[data-graph-url][data-recommend-url]"
+  end
+
+  test "GET /social_nodes/recommend.json ranks nodes for the seed" do
+    seed = SocialNode.follow_edges.first&.first
+    skip "no follow edges seeded" unless seed
+    get graph_social_nodes_path(format: :json)
+    global = response.parsed_body["nodes"].find { |n| n["id"] == seed }["rank"].to_f
+
+    get recommend_social_nodes_path(format: :json), params: { seed: seed }
+    assert_response :success
+    assert_equal seed, response.parsed_body["seed"]
+    # Personalization moves rank toward the seed.
+    assert_operator response.parsed_body["ranks"][seed].to_f, :>, global
+  end
 end

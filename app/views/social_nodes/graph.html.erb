@@ -51,6 +51,145 @@
   </div>
 <% end %>
 
+<div class="card mt-4">
+  <header>
+    <h2>Follow graph in 3D</h2>
+    <p id="graph3d-status" class="text-sm text-muted-foreground">
+      Node size and colour show the global PageRank. Click a person to rerun PageRank personalized to them.
+    </p>
+  </header>
+  <section class="p-0">
+    <div class="relative">
+      <div id="graph3d" class="h-[520px] w-full overflow-hidden"
+           data-graph-url="<%= graph_social_nodes_path(format: :json) %>"
+           data-recommend-url="<%= recommend_social_nodes_path(format: :json) %>"></div>
+      <button type="button" id="graph3d-reset" class="btn absolute right-3 top-3" data-variant="secondary" hidden>
+        <i class="ti ti-refresh mr-1"></i> Global PageRank
+      </button>
+    </div>
+  </section>
+</div>
+
+<script id="force-graph-cdn"
+        src="https://cdn.jsdelivr.net/npm/3d-force-graph@1.80.3/dist/3d-force-graph.min.js"
+        integrity="sha384-OBdwl5jfJ4mWfhK8CZ/4kcZ3HjfDy0xpNfoOOjWyKysRqQegTQkzYyNyFZXH26ya"
+        crossorigin="anonymous"></script>
+<script>
+  (() => {
+    const el = document.getElementById("graph3d");
+    const status = document.getElementById("graph3d-status");
+    const reset = document.getElementById("graph3d-reset");
+    let graph, timer, resizer, seed = null, signature = "", fitted = false, alive = true;
+
+    const json = async url => {
+      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error || res.status);
+      return body;
+    };
+    const label = n => n.name || n.id;
+    // nodeLabel renders HTML, and names come from the node form.
+    const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+    // Size and colour follow `score`: the global rank, or the rank
+    // personalized to `seed`.
+    const paint = () => {
+      const nodes = graph.graphData().nodes;
+      const max = Math.max(...nodes.map(n => n.score || 0), 1e-9);
+      nodes.forEach(n => { n.norm = (n.score || 0) / max; });
+      graph.nodeVal(n => 1 + 24 * n.norm)
+           .nodeColor(n => n.id === seed ? "#10b981" : `hsl(${220 - 180 * n.norm}, 85%, ${45 + 15 * n.norm}%)`);
+    };
+
+    // Polled every 5 s: a new node or edge redraws the graph and keeps
+    // the positions of the nodes already placed.
+    const load = async () => {
+      const data = await json(el.dataset.graphUrl);
+      if (!alive) return;
+      const sig = data.nodes.map(n => n.id).sort().join() + "|" +
+                  data.links.map(l => `${l.source}>${l.target}`).sort().join();
+      if (sig === signature) return;
+      signature = sig;
+      const old = Object.fromEntries(graph.graphData().nodes.map(n => [n.id, n]));
+      data.nodes.forEach(n => {
+        const prev = old[n.id];
+        if (prev) Object.assign(n, { x: prev.x, y: prev.y, z: prev.z });
+        n.score = seed ? (prev ? prev.score : 0) : n.rank;
+      });
+      graph.graphData(data);
+      paint();
+      if (!seed) status.textContent = `${data.nodes.length} people, ${data.links.length} follows. ` +
+        "Node size and colour show the global PageRank. Click a person to personalize it.";
+    };
+
+    const personalize = async node => {
+      const prev = seed;
+      seed = node.id;
+      status.textContent = `Running personalized PageRank from ${label(node)}...`;
+      try {
+        const body = await json(`${el.dataset.recommendUrl}?seed=${encodeURIComponent(node.id)}`);
+        // A later click, a reset or a page swap wins over this response.
+        if (!alive || seed !== node.id) return;
+        const nodes = graph.graphData().nodes;
+        nodes.forEach(n => { n.score = body.ranks[n.id] || 0; });
+        paint();
+        const top = nodes.filter(n => n.id !== seed && n.score > 0)
+                         .sort((a, b) => b.score - a.score).slice(0, 3).map(label);
+        status.textContent = `PageRank personalized to ${label(node)}. Closest: ${top.join(", ") || "nobody"}.`;
+        reset.hidden = false;
+      } catch (e) {
+        if (!alive || seed !== node.id) return;
+        seed = prev;
+        status.textContent = "PageRank error: " + e.message;
+      }
+    };
+
+    reset.addEventListener("click", () => {
+      seed = null;
+      reset.hidden = true;
+      graph.graphData().nodes.forEach(n => { n.score = n.rank; });
+      paint();
+      status.textContent = "Global PageRank. Click a person to personalize it.";
+    });
+
+    const start = () => {
+      try {
+        graph = new ForceGraph3D(el)
+          .width(el.clientWidth).height(el.clientHeight)
+          .backgroundColor("#0f172a")
+          .nodeLabel(n => `${esc(label(n))} · ${(n.score || 0).toFixed(4)}`)
+          .nodeOpacity(0.95)
+          .linkColor(() => "rgba(148,163,184,0.55)")
+          .linkDirectionalArrowLength(4).linkDirectionalArrowRelPos(1)
+          .linkDirectionalParticles(1).linkDirectionalParticleSpeed(0.006)
+          .onNodeClick(personalize)
+          .cooldownTicks(120)
+          .onEngineStop(() => { if (!fitted) { fitted = true; graph.zoomToFit(400, 40); } });
+      } catch (e) {
+        status.textContent = "The 3D view needs WebGL: " + e.message;
+        return;
+      }
+      // People with no follows drift off screen under unbounded repulsion.
+      graph.d3Force("charge").distanceMax(90);
+      const showError = e => { status.textContent = "Graph error: " + e.message; };
+      load().catch(showError);
+      timer = setInterval(() => load().catch(showError), 5000);
+      resizer = new ResizeObserver(() => graph.width(el.clientWidth));
+      resizer.observe(el);
+      // Stop polling and free the WebGL context when Turbo swaps the page.
+      document.addEventListener("turbo:before-render", () => {
+        alive = false;
+        clearInterval(timer);
+        resizer.disconnect();
+        graph._destructor();
+      }, { once: true });
+    };
+
+    if (window.ForceGraph3D) start();
+    else document.getElementById("force-graph-cdn").addEventListener("load", start, { once: true });
+  })();
+</script>
+
 <% sorted = @nodes.sort_by { |n| -(@pagerank[n.id] || 0.0) } %>
 <% max = sorted.map { |n| @pagerank[n.id] || 0.0 }.max || 1.0 %>
 <% max = 1.0 if max.zero? %>

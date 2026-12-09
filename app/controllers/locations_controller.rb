@@ -49,6 +49,14 @@ class LocationsController < ApplicationController
     @hits = Location.distance_rows(@within_sql).map do |row|
       Hit.new(id: row["id"], name: row["name"], lat: row["lat"], lon: row["lon"], distance_m: row["dist_m"])
     end
+    respond_to do |format|
+      format.html
+      format.json { render json: { lat: @lat, lon: @lon, meters: @meters, hits: @hits.map(&:to_h) } }
+    end
+  rescue => e
+    raise unless request.format.json?
+
+    render json: { error: e.message }, status: :service_unavailable
   end
 
   private

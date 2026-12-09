@@ -44,6 +44,21 @@ class Embedding < ApplicationRecord
     "SELECT id, title, topic FROM #{table_name} WHERE topic = #{connection.quote(topic)} ORDER BY id"
   end
 
+  POINTS_SQL = "SELECT id, title, topic, embedding FROM embeddings".freeze
+
+  # Every stored vector, for the 3D view. pgwire renders a vector as
+  # "[x,y,z]" text. The native transport returns an Array.
+  def self.points
+    connection.select_all(POINTS_SQL).map do |row|
+      { id: row["id"], title: row["title"], topic: row["topic"], vec: parse_vector(row["embedding"]) }
+    end
+  end
+
+  def self.parse_vector(value)
+    list = value.is_a?(String) ? JSON.parse(value.tr("{}", "[]")) : Array(value)
+    list.map(&:to_f)
+  end
+
   # Insert one row via a raw ARRAY[...] literal (the form NodeDB's
   # schemaless collection + vector index accept).
   def self.insert_vector(id:, title:, vec:, topic: nil)
