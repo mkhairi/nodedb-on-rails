@@ -1,4 +1,6 @@
 class LocationsController < ApplicationController
+  Hit = Data.define(:id, :name, :lat, :lon, :distance_m)
+
   before_action :set_location, only: %i[show destroy]
 
   # A user in Jakarta by default: which edge sites are closest?
@@ -45,7 +47,7 @@ class LocationsController < ApplicationController
     @meters = (params[:meters].presence || 5_000_000).to_f.clamp(0.0, 40_000_000.0)
     @within_sql = Location.within_sql(lat: @lat, lon: @lon, meters: @meters)
     @hits = Location.distance_rows(@within_sql).map do |row|
-      OpenStruct.new(id: row["id"], name: row["name"], lat: row["lat"], lon: row["lon"], distance_m: row["dist_m"])
+      Hit.new(id: row["id"], name: row["name"], lat: row["lat"], lon: row["lon"], distance_m: row["dist_m"])
     end
   end
 

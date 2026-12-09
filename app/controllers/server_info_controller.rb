@@ -1,5 +1,6 @@
 class ServerInfoController < ApplicationController
   INTERNAL_COLLECTIONS = %w[schema_migrations ar_internal_metadata].freeze
+  CollectionRow = Data.define(:name, :engine, :owner, :created_at, :column_count, :columns, :row_count)
 
   # The adapter targets NodeDB 0.7.0-dev at upstream main 0a23cba1a or
   # newer. Builds before it return stale or missing columns from prepared
@@ -63,7 +64,7 @@ class ServerInfoController < ApplicationController
       engine   = describe.find { |r| r["field"] == "__storage" }&.fetch("type") || "schemaless"
       cols     = describe.reject { |r| r["field"].to_s.start_with?("__") }
       count    = safe_count(conn, name)
-      OpenStruct.new(
+      CollectionRow.new(
         name:        name,
         engine:      engine,
         owner:       row["owner"],
