@@ -2,10 +2,11 @@ class ServerInfoController < ApplicationController
   INTERNAL_COLLECTIONS = %w[schema_migrations ar_internal_metadata].freeze
   CollectionRow = Data.define(:name, :engine, :owner, :created_at, :column_count, :columns, :row_count)
 
-  # The adapter targets NodeDB 0.7.0-dev at upstream main 0a23cba1a or
-  # newer. Builds before it return stale or missing columns from prepared
-  # statements. Builds up to 7d4db168f have no current_database(), so
-  # rails db:migrate fails on them. SHOW server_version reports every
+  # The adapter targets NodeDB 0.7.0-dev at upstream main 05905cb68 or
+  # newer. Builds before it ignore the vector index metric. Builds before
+  # 0a23cba1a return stale or missing columns from prepared statements.
+  # Builds up to 7d4db168f have no current_database(), so rails
+  # db:migrate fails on them. SHOW server_version reports every
   # 0.7.0-dev build as 0.7.0, so this floor cannot tell those builds
   # apart. Nothing enforces it at connect, so the page reports it.
   MINIMUM_NODEDB_VERSION = Gem::Version.new("0.7.0")

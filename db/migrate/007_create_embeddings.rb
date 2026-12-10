@@ -1,10 +1,10 @@
 class CreateEmbeddings < ActiveRecord::Migration[8.0]
   # Vector engine demo. A schemaless document collection + a vector index
-  # on `embedding` (dim 3, hand-typeable) declared METRIC cosine. On
-  # build 0a23cba1a a cosine index ranks by squared L2 distance. This
-  # mirrors the feature_smoke recipe: `SEARCH … USING VECTOR()` returns
-  # id, surrogate, distance and the document fields. The UI lists a
-  # fixed seed catalog next to the search.
+  # on `embedding` (dim 3, hand-typeable) declared METRIC cosine. Upstream
+  # 05905cb68 and later rank and report by cosine distance. Older builds
+  # used squared L2. This mirrors the feature_smoke recipe:
+  # `SEARCH … USING VECTOR()` returns id, surrogate, distance and the
+  # document fields. The UI lists a fixed seed catalog next to the search.
   def up
     create_collection :embeddings
     create_vector_index "idx_embeddings_emb",
