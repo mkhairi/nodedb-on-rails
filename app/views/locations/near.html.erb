@@ -56,3 +56,79 @@
     <section class="border-t py-8 text-center text-muted-foreground">No matches in that radius.</section>
   <% end %>
 </div>
+
+<div class="card mt-4">
+  <header>
+    <h2>Radius map</h2>
+    <p id="near-status" class="text-sm text-muted-foreground">
+      Click the map to move the center and rerun the radius query. The form takes the new center. Press Search to refresh the table.
+    </p>
+  </header>
+  <section class="p-0">
+    <div id="near-map" class="h-[460px] w-full"
+         data-url="<%= near_locations_path(format: :json) %>"
+         data-lat="<%= @lat %>" data-lon="<%= @lon %>" data-meters="<%= @meters %>"></div>
+  </section>
+</div>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H"
+      crossorigin="anonymous" />
+<script id="leaflet-cdn" src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH"
+        crossorigin="anonymous"></script>
+<script>
+  (() => {
+    const el = document.getElementById("near-map");
+    const status = document.getElementById("near-status");
+    const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    const km = m => (m / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 }) + " km";
+
+    const start = () => {
+      // Turbo reruns the CDN script on each visit and replaces the global.
+      const L = window.L;
+      const map = L.map(el).setView([+el.dataset.lat, +el.dataset.lon], 4);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        maxZoom: 19
+      }).addTo(map);
+      const layer = L.layerGroup().addTo(map);
+      let meters = +el.dataset.meters, first = true, seq = 0;
+
+      // Draws the radius, the center and one line per hit, from the same
+      // SQL the table above runs.
+      const run = async (lat, lon) => {
+        const mine = ++seq;
+        status.textContent = `Querying sites within ${km(meters)} of ${lat.toFixed(3)}, ${lon.toFixed(3)}...`;
+        try {
+          const res = await fetch(`${el.dataset.url}?lat=${lat}&lon=${lon}&meters=${meters}`, { headers: { Accept: "application/json" } });
+          const body = await res.json();
+          // A slower, older response never overwrites a newer click.
+          if (mine !== seq) return;
+          if (!res.ok) throw new Error(body.error || res.status);
+          layer.clearLayers();
+          const circle = L.circle([body.lat, body.lon], { radius: body.meters, color: "#2563eb", weight: 1, fillOpacity: 0.08 }).addTo(layer);
+          L.circleMarker([body.lat, body.lon], { radius: 6, color: "#f59e0b", fillOpacity: 1 }).addTo(layer).bindTooltip("center");
+          body.hits.forEach(h => {
+            L.polyline([[body.lat, body.lon], [h.lat, h.lon]], { color: "#10b981", weight: 1, dashArray: "4 4" }).addTo(layer);
+            L.circleMarker([h.lat, h.lon], { radius: 7, color: "#059669", fillOpacity: 0.9 }).addTo(layer)
+             .bindTooltip(`${esc(h.name || "(unnamed)")} · ${km(h.distance_m)}`);
+          });
+          if (first) { map.fitBounds(circle.getBounds(), { padding: [20, 20], animate: false }); first = false; }
+          ["lat", "lon"].forEach(k => { const input = document.getElementById(k); if (input) input.value = body[k]; });
+          status.textContent = `${body.hits.length} sites within ${km(body.meters)}. Click the map to move the center.`;
+        } catch (e) {
+          if (mine === seq) status.textContent = "Radius query error: " + e.message;
+        }
+      };
+
+      map.on("click", e => { const p = e.latlng.wrap(); run(p.lat, p.lng); });
+      run(+el.dataset.lat, +el.dataset.lon);
+      // Bumping seq drops a response that lands after the map is gone.
+      document.addEventListener("turbo:before-render", () => { seq++; map.remove(); }, { once: true });
+    };
+
+    if (window.L) start();
+    else document.getElementById("leaflet-cdn").addEventListener("load", start, { once: true });
+  })();
+</script>

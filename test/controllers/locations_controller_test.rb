@@ -67,4 +67,20 @@ class LocationsControllerTest < ActionDispatch::IntegrationTest
     get near_locations_path, params: { lat: 40.7128, lon: -74.0060, radius_km: 100 }
     assert_response :success
   end
+
+  test "GET /locations/near.json returns the center, radius and hits" do
+    get near_locations_path(format: :json), params: { lat: 40.7128, lon: -74.006, meters: 500_000 }
+    assert_response :success
+    body = response.parsed_body
+    assert_equal [40.7128, -74.006, 500_000.0], body.values_at("lat", "lon", "meters")
+    assert_operator body["hits"].size, :>, 0
+    assert body["hits"].all? { |h| h["distance_m"] <= 500_000 }
+    assert_equal body["hits"].map { |h| h["distance_m"] }.sort, body["hits"].map { |h| h["distance_m"] }
+  end
+
+  test "GET /locations/near renders the radius map mount" do
+    get near_locations_path
+    assert_response :success
+    assert_select "#near-map[data-url][data-meters]"
+  end
 end

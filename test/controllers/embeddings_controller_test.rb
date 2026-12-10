@@ -66,4 +66,32 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
     get search_embeddings_path, params: { q: "rails" }
     assert_response :success
   end
+
+  test "GET /embeddings.json returns every vector as floats" do
+    get embeddings_path(format: :json)
+    assert_response :success
+    point = response.parsed_body["points"].find { |p| p["id"] == "seed_e01" }
+    assert_equal [0.92, 0.08, 0.15], point["vec"]
+    assert_equal "systems", point["topic"]
+  end
+
+  test "parse_vector reads pgwire text and native arrays" do
+    assert_equal [0.92, 0.08, 0.15], Embedding.parse_vector("[0.92,0.08,0.15]")
+    assert_equal [0.1, 0.2, 0.3], Embedding.parse_vector("{0.1,0.2,0.3}")
+    assert_equal [1.0, 2.0, 3.0], Embedding.parse_vector([1, 2, 3])
+  end
+
+  test "GET /embeddings/search.json returns the nearest ids" do
+    get search_embeddings_path(format: :json), params: { q: "0.9,0.1,0.1" }
+    assert_response :success
+    ids = response.parsed_body["results"].map { |r| r["id"] }
+    assert_includes ids.first(3), "seed_e01"
+  end
+
+  test "GET /embeddings renders the 3D vector mount" do
+    get embeddings_path
+    assert_response :success
+    assert_select "#vector3d[data-points-url][data-search-url]"
+    assert_select "input[data-axis]", count: 3
+  end
 end

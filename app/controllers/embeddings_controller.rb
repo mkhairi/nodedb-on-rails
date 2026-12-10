@@ -1,17 +1,35 @@
 class EmbeddingsController < ApplicationController
   def index
-    @catalog = Embedding::SAMPLES
-    @results = []
-    load_use_case
+    respond_to do |format|
+      format.html do
+        @catalog = Embedding::SAMPLES
+        @results = []
+        load_use_case
+      end
+      format.json { render json: { points: Embedding.points } }
+    end
+  rescue => e
+    raise unless request.format.json?
+
+    render json: { error: e.message }, status: :service_unavailable
   end
 
   def search
     @catalog = Embedding::SAMPLES
     @vector  = parse_vec(params[:q])
     @results = @vector ? neighbours(@vector) : []
-    load_use_case
-    render :index
+    respond_to do |format|
+      format.html do
+        load_use_case
+        render :index
+      end
+      format.json { render json: { vector: @vector, results: @results } }
+    end
+  rescue ActionController::UnknownFormat
+    raise
   rescue => e
+    return render(json: { error: e.message }, status: :service_unavailable) if request.format.json?
+
     @error   = e.message
     @catalog = Embedding::SAMPLES
     @results = []
@@ -53,7 +71,7 @@ class EmbeddingsController < ApplicationController
   def neighbours(vector)
     sql = NodeDB::SQL::Vector.search(table: Embedding.table_name, column: "embedding", embedding: vector, limit: 5)
     Embedding.connection.select_all(sql).map do |row|
-      { "surrogate" => row["_surrogate"], "title" => row["title"], "distance" => row["distance"]&.to_f }
+      { "id" => row["id"], "surrogate" => row["_surrogate"], "title" => row["title"], "distance" => row["distance"]&.to_f }
     end
   end
 

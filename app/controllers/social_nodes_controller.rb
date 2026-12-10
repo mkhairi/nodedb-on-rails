@@ -51,16 +51,18 @@ class SocialNodesController < ApplicationController
 
   def graph
     @nodes = SocialNode.all.to_a
-    pr = SocialNode.graph_algo(:pagerank, damping: 0.85, iterations: 20, tolerance: 1e-4)
-    @pagerank = pr.each_with_object(Hash.new(0.0)) do |r, h|
-      key = r["node_id"] || r["id"] || r["node"]
-      val = (r["rank"] || r["score"] || r["pagerank"]).to_f
-      h[key] = val if val > h[key]
+    @pagerank = rank_map(SocialNode.graph_algo(:pagerank, damping: 0.85, iterations: 20, tolerance: 1e-4))
+    respond_to do |format|
+      format.html do
+        # Persistent O(1) edge-store counters via SHOW GRAPH STATS.
+        @stats = SocialNode.graph_stats.first
+        @stats_labels = parse_label_breakdown(@stats)
+      end
+      format.json { render json: graph_payload(@nodes, @pagerank) }
     end
-    # Persistent O(1) edge-store counters via SHOW GRAPH STATS.
-    @stats = SocialNode.graph_stats.first
-    @stats_labels = parse_label_breakdown(@stats)
   rescue => e
+    return render(json: { error: e.message }, status: :service_unavailable) if request.format.json?
+
     @error = e.message
     @nodes ||= []
     @pagerank = {}
@@ -79,22 +81,23 @@ class SocialNodesController < ApplicationController
     @nodes = SocialNode.all.to_a
     @ranks =
       if @seed
-        pr = SocialNode.graph_algo(
+        rank_map(SocialNode.graph_algo(
           :pagerank,
           damping:         0.85,
           iterations:      20,
           tolerance:       1e-4,
           personalization: { @seed => 1.0 }
-        )
-        pr.each_with_object(Hash.new(0.0)) do |r, h|
-          key = r["node_id"] || r["id"] || r["node"]
-          val = (r["rank"] || r["score"] || r["pagerank"]).to_f
-          h[key] = val if val > h[key]
-        end
+        ))
       else
         {}
       end
+    respond_to do |format|
+      format.html
+      format.json { render json: { seed: @seed, ranks: @ranks } }
+    end
   rescue => e
+    return render(json: { error: e.message }, status: :service_unavailable) if request.format.json?
+
     @error = e.message
     @ranks = {}
   end
@@ -108,6 +111,28 @@ class SocialNodesController < ApplicationController
 
   def node_params
     params.expect(social_node: %i[id name])
+  end
+
+  # GRAPH ALGO PAGERANK rows as { node id => rank }, keeping the highest
+  # rank when a node repeats.
+  def rank_map(rows)
+    rows.each_with_object(Hash.new(0.0)) do |r, h|
+      key = r["node_id"] || r["id"] || r["node"]
+      val = (r["rank"] || r["score"] || r["pagerank"]).to_f
+      h[key] = val if val > h[key]
+    end
+  end
+
+  # Nodes and follow edges for the 3D graph. An edge can name an id with
+  # no document, so those ids join the node list too.
+  def graph_payload(nodes, ranks)
+    names = nodes.to_h { |n| [n.id, n.name] }
+    edges = SocialNode.follow_edges
+    ids   = (names.keys + edges.flatten).uniq
+    {
+      nodes: ids.map { |id| { id: id, name: names[id] || id, rank: ranks[id] } },
+      links: edges.map { |from, to| { source: from, target: to } }
+    }
   end
 
   def parse_label_breakdown(stats_row)

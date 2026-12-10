@@ -72,6 +72,130 @@
   </div>
 <% end %>
 
+<div class="card mt-4">
+  <header>
+    <h2>Vector space in 3D</h2>
+    <p class="text-sm text-muted-foreground">
+      Each document sits at its embedding on the systems, ml and product axes. Move the sliders:
+      every change runs <code>SEARCH ... USING VECTOR</code> and links the query to its 5 nearest neighbours.
+    </p>
+  </header>
+  <section class="grid gap-4 lg:grid-cols-3">
+    <div class="min-w-0 lg:col-span-2">
+      <div id="vector3d" class="h-[460px] w-full overflow-hidden rounded-md"
+           data-points-url="<%= embeddings_path(format: :json) %>"
+           data-search-url="<%= search_embeddings_path(format: :json) %>"></div>
+    </div>
+    <div class="grid min-w-0 content-start gap-3">
+      <% %w[systems ml product].each_with_index do |axis, i| %>
+        <div role="group" class="field">
+          <label for="vector3d-<%= axis %>"><%= axis %> <code data-axis-value="<%= i %>"><%= (@vector || [0.9, 0.1, 0.1])[i] %></code></label>
+          <input type="range" id="vector3d-<%= axis %>" data-axis="<%= i %>" min="0" max="1" step="0.01" value="<%= (@vector || [0.9, 0.1, 0.1])[i] %>" class="w-full">
+        </div>
+      <% end %>
+      <p id="vector3d-status" class="text-sm text-muted-foreground">Loading vectors...</p>
+      <ol id="vector3d-hits" class="grid gap-1 text-sm"></ol>
+    </div>
+  </section>
+</div>
+
+<script id="force-graph-cdn"
+        src="https://cdn.jsdelivr.net/npm/3d-force-graph@1.80.3/dist/3d-force-graph.min.js"
+        integrity="sha384-OBdwl5jfJ4mWfhK8CZ/4kcZ3HjfDy0xpNfoOOjWyKysRqQegTQkzYyNyFZXH26ya"
+        crossorigin="anonymous"></script>
+<script>
+  (() => {
+    const el = document.getElementById("vector3d");
+    const status = document.getElementById("vector3d-status");
+    const hits = document.getElementById("vector3d-hits");
+    const sliders = [...document.querySelectorAll("input[data-axis]")];
+    const S = 100; // scene units per embedding unit
+    const COLORS = { systems: "#60a5fa", ml: "#a78bfa", product: "#34d399" };
+    const pin = (n, [x, y, z]) => Object.assign(n, { x: x * S, y: y * S, z: z * S, fx: x * S, fy: y * S, fz: z * S });
+    let graph, resizer, nodes = [], axes = [], debounce, seq = 0, alive = true;
+
+    const json = async url => {
+      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error || res.status);
+      return body;
+    };
+    const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    const query = () => sliders.map(s => +s.value);
+
+    const search = async () => {
+      const mine = ++seq;
+      const q = query();
+      sliders.forEach((s, i) => { document.querySelector(`[data-axis-value="${i}"]`).textContent = s.value; });
+      pin(nodes.find(n => n.id === "__query"), q);
+      try {
+        const body = await json(`${el.dataset.searchUrl}?q=${q.map(v => v.toFixed(2)).join(",")}`);
+        // A slower, older response never overwrites a newer one.
+        if (!alive || mine !== seq) return;
+        const known = new Set(nodes.map(n => n.id));
+        const links = body.results.filter(r => known.has(r.id))
+                                  .map(r => ({ source: "__query", target: r.id, hit: true }));
+        graph.graphData({ nodes, links: axes.concat(links) });
+        hits.innerHTML = body.results.map(r =>
+          `<li class="flex justify-between gap-2"><span>${esc(r.title)}</span>` +
+          `<span class="badge" data-variant="outline">${r.distance == null ? "n/a" : r.distance.toFixed(4)}</span></li>`).join("");
+        status.textContent = `Query [${q.map(v => v.toFixed(2)).join(", ")}]: ${body.results.length} nearest neighbours.`;
+      } catch (e) {
+        if (alive && mine === seq) status.textContent = "Search error: " + e.message;
+      }
+    };
+
+    const start = async () => {
+      try {
+        graph = new ForceGraph3D(el)
+          .width(el.clientWidth).height(el.clientHeight)
+          .backgroundColor("#0f172a")
+          .nodeLabel(n => n.title ? `${esc(n.title)} (${esc(n.topic || "untagged")})` : esc(n.name))
+          .nodeColor(n => n.color)
+          .nodeVal(n => n.val)
+          .linkColor(l => l.hit ? "#f59e0b" : "rgba(148,163,184,0.6)")
+          .linkWidth(l => l.hit ? 1.5 : 0.4)
+          .linkDirectionalParticles(l => l.hit ? 2 : 0)
+          .linkDirectionalParticleSpeed(0.01);
+      } catch (e) {
+        status.textContent = "The 3D view needs WebGL: " + e.message;
+        return;
+      }
+      resizer = new ResizeObserver(() => graph.width(el.clientWidth));
+      resizer.observe(el);
+      // alive = false drops any response that lands after teardown.
+      document.addEventListener("turbo:before-render", () => {
+        alive = false;
+        clearTimeout(debounce);
+        resizer.disconnect();
+        graph._destructor();
+      }, { once: true });
+
+      try {
+        const { points } = await json(el.dataset.pointsUrl);
+        if (!alive) return;
+        nodes = points.filter(p => p.vec.length === 3).map(p => pin({ ...p, val: 3, color: COLORS[p.topic] || "#94a3b8" }, p.vec));
+        const marks = [["__origin", "origin", [0, 0, 0]], ["__x", "systems axis", [1.1, 0, 0]],
+                       ["__y", "ml axis", [0, 1.1, 0]], ["__z", "product axis", [0, 0, 1.1]]];
+        marks.forEach(([id, name, at]) => nodes.push(pin({ id, name, val: 0.5, color: "#475569" }, at)));
+        nodes.push(pin({ id: "__query", name: "query", val: 8, color: "#f8fafc" }, query()));
+        axes = ["__x", "__y", "__z"].map(id => ({ source: "__origin", target: id }));
+        await search();
+        graph.cameraPosition({ x: 170, y: 130, z: 210 }, { x: 45, y: 45, z: 45 });
+        sliders.forEach(s => s.addEventListener("input", () => {
+          clearTimeout(debounce);
+          debounce = setTimeout(search, 150);
+        }));
+      } catch (e) {
+        status.textContent = "Vector load error: " + e.message;
+      }
+    };
+
+    if (window.ForceGraph3D) start();
+    else document.getElementById("force-graph-cdn").addEventListener("load", start, { once: true });
+  })();
+</script>
+
 <div class="grid gap-4 mt-4 lg:grid-cols-2">
   <div>
     <div class="card h-full">

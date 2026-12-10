@@ -23,6 +23,15 @@ class SocialNode < ApplicationRecord
     payload.is_a?(String) ? JSON.parse(payload) : payload
   end
 
+  # Every follow edge as [from, to], for the 3D graph. The IN clause keeps
+  # MATCH on this collection's edges.
+  FOLLOW_EDGES_SQL = "MATCH (a)-[:follows]->(b) IN social_nodes RETURN a, b".freeze
+
+  def self.follow_edges
+    rows = NodeDB::Graph.silence_libpq_noise { connection.select_all(FOLLOW_EDGES_SQL) }
+    rows.map { |row| [row["a"], row["b"]] }.uniq
+  end
+
   # People both `a` and `b` follow, as a Cypher-style pattern. Without
   # the IN clause MATCH reads the edges of every collection.
   def self.mutual_sql(a, b)
