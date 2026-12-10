@@ -51,13 +51,19 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
     conn  = ActiveRecord::Base.connection
     id    = "emb_title_#{SecureRandom.hex(4)}"
     title = "title of #{id}"
-    # Far from the seed vectors, so this row is the nearest neighbour.
+    # No seed vector points this way, so this row is the nearest by cosine.
     Embedding.insert_vector(id: id, title: title, vec: [-40.0, -40.0, -40.0])
 
-    get search_embeddings_path, params: { q: "-40, -40, -40" }
+    # Same direction, other length: cosine distance 0, squared L2 4563.
+    get search_embeddings_path, params: { q: "-1, -1, -1" }
     assert_response :success
     assert_includes response.body, title
-    assert_match(/squared L2/, response.body)
+    assert_match(/cosine distance/, response.body)
+
+    get search_embeddings_path(format: :json), params: { q: "-1, -1, -1" }
+    hit = response.parsed_body["results"].find { |r| r["id"] == id }
+    assert hit, "search JSON has no row #{id}"
+    assert_in_delta 0.0, hit["distance"], 0.001
   ensure
     conn.execute("DELETE FROM embeddings WHERE id = #{conn.quote(id)}") rescue nil
   end
