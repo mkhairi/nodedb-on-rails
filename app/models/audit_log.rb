@@ -21,7 +21,9 @@ class AuditLog < ApplicationRecord
   end
 
   # The statements behind AuditLog.as_of(time) and AuditLog.history(id),
-  # built here so the page prints the SQL it runs.
+  # built here so the page prints them. AuditLog.history runs a named
+  # column list in place of `*`, so native keeps the _ts_* columns
+  # (BUG-094). Revisit when upstream fixes it.
   def self.as_of_sql(ms)
     "SELECT * FROM #{table_name} AS OF SYSTEM TIME #{Integer(ms)}"
   end
@@ -37,6 +39,6 @@ class AuditLog < ApplicationRecord
 
   # Every committed version of one entry, oldest first, tombstones hidden.
   def self.trail(id)
-    NodeDB::Bitemporal.version_rows(connection.select_all(history_sql(id)), include_tombstones: false)
+    history(id)
   end
 end
