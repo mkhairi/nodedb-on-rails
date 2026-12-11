@@ -27,7 +27,6 @@ Rails.application.routes.draw do
   resources :social_nodes, only: %i[index show new create destroy] do
     collection do
       post :edge
-      get  :traverse
       get  :graph
       get  :recommend
     end

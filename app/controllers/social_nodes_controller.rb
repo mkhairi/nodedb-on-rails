@@ -43,12 +43,6 @@ class SocialNodesController < ApplicationController
                 notice: "Edge #{params[:from]} -[#{params[:edge_type]}]-> #{params[:to]} created."
   end
 
-  def traverse
-    @from  = params[:from].to_s
-    @depth = (params[:depth].presence || 2).to_i
-    @nodes = SocialNode.graph_traverse(from: @from, depth: @depth)
-  end
-
   def graph
     @nodes = SocialNode.all.to_a
     @pagerank = rank_map(SocialNode.graph_algo(:pagerank, damping: 0.85, iterations: 20, tolerance: 1e-4))

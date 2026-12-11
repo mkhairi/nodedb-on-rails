@@ -94,14 +94,6 @@ class SocialNodesControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
-  test "GET /social_nodes/traverse from a known seed returns 200" do
-    # Note: traverse currently has no HTML view (returns 406). The index
-    # view consumes the same data via the `from`/`depth` query params.
-    skip "traverse action has no dedicated HTML template — index handles it inline"
-    get traverse_social_nodes_path, params: { from: "alice", depth: 2 }
-    assert_response :success
-  end
-
   test "GET /social_nodes?from=alice&depth=2 renders the inline reachable list" do
     get social_nodes_path, params: { from: "alice", depth: 2 }
     assert_response :success
