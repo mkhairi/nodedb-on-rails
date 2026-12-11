@@ -72,6 +72,7 @@ Rails.application.routes.draw do
   resources :embeddings, only: %i[index create] do
     collection do
       get :search
+      get :hybrid # BM25 + vector ranks fused with rrf_score
     end
   end
 end

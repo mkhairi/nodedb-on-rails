@@ -38,6 +38,30 @@ class EmbeddingsController < ApplicationController
     render :index
   end
 
+  # One fused query, plus the two single-signal rankings it combines. The
+  # defaults give a result on the first GET. A topic outside
+  # Embedding::TOPICS is ignored.
+  def hybrid
+    @text   = params[:q].presence || "logging recovery"
+    @vector = parse_vec(params[:vec].presence || "0.2, 0.9, 0.2")
+    @topic  = params[:topic] if Embedding::TOPICS.include?(params[:topic])
+    @fused, @text_hits, @vector_hits = [], [], []
+    unless @vector
+      @error = "Vector needs 3 comma-separated numbers, e.g. 0.2, 0.9, 0.2"
+      return
+    end
+
+    @fused_sql   = Embedding.hybrid_sql(vector: @vector, text: @text, topic: @topic)
+    @text_sql    = Embedding.text_sql(text: @text)
+    @vector_sql  = Embedding.vector_sql(vector: @vector)
+    @fused       = Embedding.hybrid(vector: @vector, text: @text, topic: @topic)
+    @text_hits   = Embedding.text_ranking(text: @text)
+    @vector_hits = Embedding.vector_ranking(vector: @vector)
+  rescue => e
+    @error = e.message
+    @fused, @text_hits, @vector_hits = [], [], []
+  end
+
   def create
     vec = parse_vec(params[:embedding])
     unless vec

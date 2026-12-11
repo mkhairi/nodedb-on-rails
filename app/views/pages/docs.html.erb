@@ -17,7 +17,7 @@
           <% [
             %w[Setup setup], %w[Transports transports], %w[Documents documents],
             ["Full-text search", "fts"], %w[Spatial spatial], %w[Graph graph],
-            %w[Timeseries timeseries], %w[Columnar columnar], %w[Vector vector], ["Key-value", "kv"],
+            %w[Timeseries timeseries], %w[Columnar columnar], %w[Vector vector], ["Hybrid search", "hybrid"], ["Key-value", "kv"],
             %w[Bitemporal bitemporal], %w[Tenants tenants],
             ["Adapter features", "adapter"], ["Operating notes", "operating-notes"]
           ].each do |label, anchor| %>
@@ -221,6 +221,33 @@ Embedding.search_vector(:embedding, [0.1, 0.2, 0.3], limit: 5)
         <p class="text-muted-foreground text-sm mb-0"><code>SEARCH</code> can't nest in
         subqueries and rejects quoted identifiers; <code>id</code> is the
         document id only on vector-engine collections.</p>
+      </section>
+    </div>
+
+    <div class="card mt-4" id="hybrid">
+      <header><h2>Hybrid search — <%= link_to "Embeddings", hybrid_embeddings_path %></h2></header>
+      <section>
+        <p>Hybrid search ranks the same rows with two signals and fuses the
+        ranks in one query. <code>bm25_score</code> scores a text column,
+        <code>vector_distance</code> scores a vector column, and
+        <code>rrf_score</code> combines the two ranks with reciprocal rank
+        fusion. The collection needs a fulltext index on the text column and
+        a vector index on the vector column.</p>
+<pre><code>create_fulltext_index "embeddings_title_ft", on: :embeddings, column: :title
+
+Embedding.hybrid_sql(vector: [0.2, 0.9, 0.2], text: "logging recovery", topic: "systems")
+# SELECT id, title, topic, rrf_score(vector_distance(embedding, ARRAY[0.2, 0.9, 0.2]), bm25_score(title, 'logging recovery'), 60, 60) AS score
+# FROM embeddings WHERE topic = 'systems' ORDER BY score DESC LIMIT 5</code></pre>
+        <p>Use case: article search that reads words and meaning. A row that
+        ranks well on both signals tops the list. A row with no text match
+        still appears, ranked on its vector alone. A <code>WHERE</code> on an
+        undeclared field such as <code>topic</code> narrows the fused list.</p>
+        <p class="text-muted-foreground text-sm mb-0">Quirks:
+        <code>CREATE FULLTEXT INDEX</code> does not index rows that exist
+        already, so only rows inserted after the index are text-searchable.
+        <code>db/seeds.rb</code> deletes and re-inserts the samples to cover
+        them. <code>LIMIT</code> is required. Scores arrive as strings on
+        pgwire, so the model casts them with <code>to_f</code>.</p>
       </section>
     </div>
 

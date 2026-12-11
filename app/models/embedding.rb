@@ -69,4 +69,47 @@ class Embedding < ApplicationRecord
       "#{conn.quote(id)}, #{conn.quote(title)}#{topic_value}, ARRAY[#{vec.map(&:to_f).join(', ')}])"
     )
   end
+
+  # Hybrid search ranks `title` with BM25 and `embedding` by vector
+  # distance, then fuses the two ranks with rrf_score in one query. A row
+  # with no text match still appears, ranked on its vector alone. LIMIT is
+  # required. Only rows inserted after the fulltext index exists are
+  # text-searchable.
+  HYBRID_LIMIT = 5
+
+  def self.hybrid_sql(vector:, text:, topic: nil)
+    filter = topic ? " WHERE topic = #{connection.quote(topic)}" : ""
+    "SELECT id, title, topic, " \
+    "rrf_score(vector_distance(embedding, ARRAY[#{vector.map(&:to_f).join(', ')}]), " \
+    "bm25_score(title, #{connection.quote(text)}), 60, 60) AS score " \
+    "FROM #{table_name}#{filter} ORDER BY score DESC LIMIT #{HYBRID_LIMIT}"
+  end
+
+  # The text signal alone.
+  def self.text_sql(text:)
+    quoted = connection.quote(text)
+    "SELECT id, title, bm25_score(title, #{quoted}) AS score FROM #{table_name} " \
+    "WHERE text_match(title, #{quoted}) ORDER BY score DESC LIMIT #{HYBRID_LIMIT}"
+  end
+
+  # The vector signal alone, nearest first.
+  def self.vector_sql(vector:)
+    "SELECT id, title, vector_distance(embedding, ARRAY[#{vector.map(&:to_f).join(', ')}]) AS distance " \
+    "FROM #{table_name} ORDER BY distance LIMIT #{HYBRID_LIMIT}"
+  end
+
+  # `score` and `distance` arrive as a String on pgwire and a Float on
+  # native, so the three readers cast them.
+  def self.hybrid(vector:, text:, topic: nil)
+    connection.select_all(hybrid_sql(vector: vector, text: text, topic: topic))
+              .map { |row| row.merge("score" => row["score"].to_f) }
+  end
+
+  def self.text_ranking(text:)
+    connection.select_all(text_sql(text: text)).map { |row| row.merge("score" => row["score"].to_f) }
+  end
+
+  def self.vector_ranking(vector:)
+    connection.select_all(vector_sql(vector: vector)).map { |row| row.merge("distance" => row["distance"].to_f) }
+  end
 end
