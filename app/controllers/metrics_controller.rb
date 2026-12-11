@@ -1,6 +1,6 @@
 class MetricsController < ApplicationController
   def index
-    @metrics = Metric.all.to_a.sort_by { |m| m.ts.to_s }.reverse.first(50)
+    @metrics = Metric.order(timestamp: :desc).limit(50).to_a
     @buckets = bucketed_averages
     load_use_case
   rescue => e
