@@ -112,10 +112,19 @@
     // Under Turbo Drive body swaps the external script above loads async,
     // so wait for it instead of assuming ApexCharts is already defined.
     function start() {
+    const dark = () => document.documentElement.classList.contains("dark");
+    const look = () => ({
+      theme:   { mode: dark() ? "dark" : "light" },
+      chart:   { background: "transparent", foreColor: dark() ? "#a1a1aa" : "#52525b" },
+      grid:    { borderColor: dark() ? "rgba(255,255,255,0.12)" : "#e5e7eb" },
+      tooltip: { theme: dark() ? "dark" : "light" }
+    });
     const mk = (el, name, color, suffix) => new ApexCharts(
       document.querySelector(el), {
+        // look() supplies theme and grid; chart and tooltip merge below.
+        ...look(),
         chart: { type: "area", height: 220, animations: { enabled: true, dynamicAnimation: { speed: 800 } },
-                 toolbar: { show: false }, zoom: { enabled: false } },
+                 toolbar: { show: false }, zoom: { enabled: false }, ...look().chart },
         series: [{ name: name, data: [] }],
         stroke: { curve: "smooth", width: 2 },
         fill: { type: "gradient", gradient: { opacityFrom: 0.35, opacityTo: 0.05 } },
@@ -124,7 +133,7 @@
         title: { text: name, style: { fontSize: "13px" } },
         xaxis: { type: "datetime", labels: { datetimeUTC: false } },
         yaxis: { labels: { formatter: v => v == null ? "" : v.toFixed(1) + suffix }, min: 0 },
-        tooltip: { x: { format: "HH:mm:ss" } }
+        tooltip: { x: { format: "HH:mm:ss" }, ...look().tooltip }
       });
 
     const panels = {
@@ -133,6 +142,9 @@
       "sys.disk_pct": { label: "Disk / used (%)",  chart: mk("#chart-disk", "Disk / used (%)",  "#f76707", "%") }
     };
     Object.values(panels).forEach(p => p.chart.render());
+
+    const onTheme = () => Object.values(panels).forEach(p => p.chart.updateOptions(look()));
+    document.addEventListener("themechange", onTheme);
 
     const status = document.getElementById("live-status");
     async function tick() {
@@ -153,8 +165,12 @@
     tick();
     const timer = setInterval(tick, 3000);
     // Stop polling when Turbo swaps the page out, or the loop keeps
-    // fetching /metrics/live forever after navigating away.
-    document.addEventListener("turbo:before-render", () => clearInterval(timer), { once: true });
+    // fetching /metrics/live forever after navigating away. Drop the
+    // theme listener too, so none outlives its page.
+    document.addEventListener("turbo:before-render", () => {
+      clearInterval(timer);
+      document.removeEventListener("themechange", onTheme);
+    }, { once: true });
     }
 
     if (window.ApexCharts) start();
