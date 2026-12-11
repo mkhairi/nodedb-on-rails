@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 12) do
+ActiveRecord::Schema[8.1].define(version: 13) do
   create_document_strict "articles" do |t|
     t.column :id, "TEXT PRIMARY KEY"
     t.column :title, "text"
@@ -51,6 +51,15 @@ ActiveRecord::Schema[8.1].define(version: 12) do
     t.column :timestamp, "TIMESTAMP TIME_KEY"
     t.column :host, "text"
     t.column :value, "float"
+  end
+
+  create_columnar "page_views" do |t|
+    t.column :id, "TEXT PRIMARY KEY"
+    t.column :path, "text"
+    t.column :country, "text"
+    t.column :device, "text"
+    t.column :latency_ms, "float"
+    t.column :bytes, "integer"
   end
 
   create_document_strict "posts" do |t|

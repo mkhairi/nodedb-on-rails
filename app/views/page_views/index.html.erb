@@ -1,0 +1,120 @@
+<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+  <div>
+    <h1 class="text-2xl font-semibold tracking-tight">Columnar</h1>
+    <div class="text-muted-foreground"><%= pluralize(@total, "page view") %> · NodeDB columnar engine (<code>page_views</code>)</div>
+  </div>
+</div>
+
+<% if @error %>
+  <div class="alert mt-4" role="alert">
+    <i class="ti ti-alert-circle"></i>
+    <h2><%= @error %></h2>
+  </div>
+<% end %>
+
+<% if @path_sql %>
+  <%= render "shared/use_case",
+        title: "web analytics rollup",
+        scenario: "A product team logs one row per page view: path, country, device, load time and bytes sent. Nobody reads single rows, so the page asks aggregate questions such as views per country and latency per path. Columnar storage reads only the columns a query names, so each scan skips the rest.",
+        features: ["columnar engine", "GROUP BY", "COUNT / SUM / AVG", "MIN / MAX", "filtered scan"],
+        queries: [
+          ["Views, latency and bytes per country and device", PageView::BY_COUNTRY_DEVICE_SQL],
+          [(@country ? "Latency per path, #{@country} only" : "Latency per path"), @path_sql],
+          ["Slow views, a filtered scan", PageView::SLOW_SQL]
+        ] %>
+
+  <div class="grid gap-4 mt-4 lg:grid-cols-2">
+    <div class="card h-full" id="by-country">
+      <header>
+        <h2>Per country and device</h2>
+        <div class="card-action text-muted-foreground text-sm"><%= number_with_delimiter(@slow_views) %> slower than <%= PageView::SLOW_MS %> ms</div>
+      </header>
+      <section>
+        <div class="table-container">
+          <table class="table">
+            <thead><tr><th>Country</th><th>Device</th><th class="text-end">Views</th><th class="text-end">Avg latency (ms)</th><th class="text-end">Total bytes</th></tr></thead>
+            <tbody>
+              <% @by_country.each do |row| %>
+                <tr>
+                  <td><span class="badge text-blue-600" data-variant="outline"><%= row[:country] %></span></td>
+                  <td><%= row[:device] %></td>
+                  <td class="text-end"><%= number_with_delimiter(row[:views]) %></td>
+                  <td class="text-end"><code><%= row[:avg_ms].round(1) %></code></td>
+                  <td class="text-end"><%= number_to_human_size(row[:bytes]) %></td>
+                </tr>
+              <% end %>
+              <% if @by_country.empty? %>
+                <tr><td colspan="5" class="text-muted-foreground">No page views yet. Run <code>bin/rails runner db/seeds.rb</code>.</td></tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <div class="card h-full" id="by-path">
+      <header><h2>Latency per path</h2></header>
+      <section>
+        <div class="flex flex-wrap gap-2">
+          <%= link_to "All", page_views_path, class: "btn", data: { variant: (@country ? "outline" : "secondary"), size: "sm" } %>
+          <% PageView::COUNTRIES.each do |country| %>
+            <%= link_to country, page_views_path(country: country), class: "btn", data: { variant: (@country == country ? "secondary" : "outline"), size: "sm" } %>
+          <% end %>
+        </div>
+        <div class="table-container mt-3">
+          <table class="table">
+            <thead><tr><th>Path</th><th class="text-end">Views</th><th class="text-end">Min (ms)</th><th class="text-end">Avg (ms)</th><th class="text-end">Max (ms)</th></tr></thead>
+            <tbody>
+              <% @path_stats.each do |row| %>
+                <tr>
+                  <td><code><%= row[:path] %></code></td>
+                  <td class="text-end"><%= number_with_delimiter(row[:views]) %></td>
+                  <td class="text-end"><code><%= row[:min_ms].round(1) %></code></td>
+                  <td class="text-end"><code><%= row[:avg_ms].round(1) %></code></td>
+                  <td class="text-end"><code><%= row[:max_ms].round(1) %></code></td>
+                </tr>
+              <% end %>
+              <% if @path_stats.empty? %>
+                <tr><td colspan="5" class="text-muted-foreground">No page views<%= " from #{@country}" if @country %> yet.</td></tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+<% end %>
+
+<div class="card mt-4" id="record">
+  <header><h2>Record a page view</h2></header>
+  <section>
+    <%= form_with scope: :page_view, url: page_views_path, method: :post, local: true, class: "grid gap-2 sm:grid-cols-2 lg:grid-cols-6" do |f| %>
+      <div role="group" class="field">
+        <%= f.label :path %>
+        <%= f.text_field :path, value: "/pricing", class: "input" %>
+      </div>
+      <div role="group" class="field">
+        <%= f.label :country %>
+        <%= f.select :country, PageView::COUNTRIES, {}, { class: "select" } %>
+      </div>
+      <div role="group" class="field">
+        <%= f.label :device %>
+        <%= f.select :device, PageView::DEVICES, {}, { class: "select" } %>
+      </div>
+      <div role="group" class="field">
+        <%= f.label :latency_ms, "Latency (ms)" %>
+        <%= f.number_field :latency_ms, value: 120, min: 0, step: "any", class: "input" %>
+      </div>
+      <div role="group" class="field">
+        <%= f.label :bytes, "Bytes" %>
+        <%= f.number_field :bytes, value: 48_000, min: 0, step: 1, class: "input" %>
+      </div>
+      <div class="flex items-end">
+        <%= f.submit "Record", class: "btn w-full" %>
+      </div>
+    <% end %>
+    <p class="text-muted-foreground text-sm mt-2 mb-0">
+      The id is a generated UUID. A columnar INSERT must carry one.
+    </p>
+  </section>
+</div>

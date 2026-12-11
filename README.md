@@ -32,6 +32,7 @@ over both the pgwire and native transports.
 | `/locations` (+ map) | Use case: route a user to the nearest edge site. Nearest-N and radius search with `ST_Distance` over `ST_Point(lon, lat)` |
 | `/social_nodes` | graph — edges, traversal, PageRank (`NodeDB::Graph`). Use case: a team follow graph with `GRAPH PATH` and a `MATCH` pattern for mutual follows |
 | `/metrics` | timeseries + `time_bucket` aggregates (`NodeDB::Timeseries`) + realtime ApexCharts system gauges (CPU load, process RSS, disk) fed by live INSERT + range-read ticks. Use case: host monitoring rollups with min / avg / max per bucket |
+| `/page_views` | columnar engine. Use case: a web analytics rollup with `GROUP BY`, `COUNT` / `SUM` / `AVG`, `MIN` / `MAX` and a filtered scan |
 | `/embeddings` | vector search (`NodeDB::Vector`). Use case: an article catalog with an undeclared `topic` field on a schemaless collection |
 | `/kv_sessions` | KV engine (`NodeDB::KV`). Use case: sessions with a TTL, a `KV_INCR` counter and `RATE_CHECK` rate limits |
 | `/audit_logs` | bitemporal collection — plain AR writes + `NodeDB::Bitemporal` time-travel reads. Use case: a deploy trail that keeps its corrections, read `AS OF SYSTEM TIME` |
@@ -64,12 +65,12 @@ nodedb-on-rails/
 │   ├── routes.rb                  # one resource per engine demo (see table above)
 │   └── database.yml               # adapter: nodedb; transport/port/db via NODEDB_* env
 ├── app/
-│   ├── controllers/               # articles, posts, locations, social_nodes, metrics,
+│   ├── controllers/               # articles, posts, locations, social_nodes, metrics, page_views,
 │   │                              # embeddings, kv_sessions, audit_logs, tenants, server_info
 │   ├── models/                    # one model per engine + Tenant/TenantSession pair
 │   └── views/                     # Tabler-based pages, one folder per demo
-├── db/migrate/                    # 001-012 — engine-aware create_* helpers per collection, then column additions
-├── scripts/feature_smoke.rb       # 55-check end-to-end engine smoke (both transports)
+├── db/migrate/                    # 001-013 — engine-aware create_* helpers per collection, plus column additions
+├── scripts/feature_smoke.rb       # 58-check end-to-end engine smoke (both transports)
 └── lib/tasks/test_both_transports.rake
 ```
 
@@ -126,8 +127,8 @@ NODEDB_TRANSPORT=native bundle exec rails server -p 3737 -b 127.0.0.1
 ```
 
 The native transport matches pgwire on current upstream except for the
-known decode gaps (retested 2026-12-08): `feature_smoke` passes 55/55
-on pgwire and 54/55 on native, where `spatial.geometry_write` fails on
+known decode gaps (retested 2026-12-11): `feature_smoke` passes 58/58
+on pgwire and 57/58 on native, where `spatial.geometry_write` fails on
 the native geometry decode gap. The minitest suite is green on both legs
 (`rake test:both_transports`). pgwire remains the documented primary
 transport — the hand-rolled native client will be replaced by
@@ -309,11 +310,11 @@ use of this demo are summarised under *Operating notes* above.
 ## Test results
 
 Verified against upstream `main`, both transports. The first two lines
-were run on `0a23cba1a` (2026-12-08), the last two on 2026-07-05:
+were run on `05905cb68` (2026-12-11), the last two on 2026-07-05:
 
-- `scripts/feature_smoke.rb` — **55/55** over pgwire, **54/55** over native
+- `scripts/feature_smoke.rb` — **58/58** over pgwire, **57/58** over native
   (every engine end-to-end, including the tenants isolation proof; the
   native miss is `spatial.geometry_write`, a geometry decode gap)
-- `rake test:both_transports` — **80 runs, 0 failures** on both legs
+- `rake test:both_transports` — **100 runs, 0 failures, 0 skips** on both legs
 - Adapter RSpec suite — **92 examples, 0 failures**
 - CRUD walkthrough — all 7 REST verbs pass against a live NodeDB build

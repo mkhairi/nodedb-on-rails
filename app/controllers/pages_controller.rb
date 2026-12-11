@@ -11,6 +11,7 @@ class PagesController < ApplicationController
     "locations" => -> { Location.count },
     "social"    => -> { SocialNode.count },
     "metrics"   => -> { Metric.count },
+    "columnar"  => -> { PageView.count },
     "vectors"   => -> { Embedding.count },
     "kv"        => -> { KvSession.count },
     "audit"     => -> { AuditLog.count },

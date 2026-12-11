@@ -17,7 +17,7 @@
           <% [
             %w[Setup setup], %w[Transports transports], %w[Documents documents],
             ["Full-text search", "fts"], %w[Spatial spatial], %w[Graph graph],
-            %w[Timeseries timeseries], %w[Vector vector], ["Key-value", "kv"],
+            %w[Timeseries timeseries], %w[Columnar columnar], %w[Vector vector], ["Key-value", "kv"],
             %w[Bitemporal bitemporal], %w[Tenants tenants],
             ["Adapter features", "adapter"], ["Operating notes", "operating-notes"]
           ].each do |label, anchor| %>
@@ -168,8 +168,45 @@ Metric.since(1.hour.ago).where(host: "sys.cpu_load")</code></pre>
       </section>
     </div>
 
+    <div class="card mt-4" id="columnar">
+      <header><h2>Columnar — <%= link_to "Page views", page_views_path %></h2></header>
+      <section>
+        <p>Columnar collections store each column apart, so an aggregate reads
+        only the columns it names. Models are plain ActiveRecord. Every INSERT
+        must carry <code>id</code>, so the app sets a UUID.</p>
+<pre><code>create_columnar :page_views do |t|
+  t.column :id,         "TEXT PRIMARY KEY"
+  t.column :path,       :text
+  t.column :country,    :text
+  t.column :device,     :text
+  t.column :latency_ms, :float
+  t.column :bytes,      :integer
+end
+
+class PageView &lt; ApplicationRecord
+  validates :path, :country, :device, presence: true
+end
+
+PageView.create!(id: SecureRandom.uuid, path: "/pricing", country: "MY",
+                 device: "mobile", latency_ms: 42.5, bytes: 2048)</code></pre>
+        <p>Use case: a web analytics rollup. The page asks aggregate questions
+        over one row per page view. It groups by country and device, then by
+        path. A filtered scan counts the slow views.</p>
+<pre><code>PageView.by_country_device
+# SELECT country, device, COUNT(*), AVG(latency_ms), SUM(bytes) FROM page_views GROUP BY country, device
+PageView.path_stats(country: "MY")
+# SELECT path, COUNT(*), MIN(latency_ms), AVG(latency_ms), MAX(latency_ms) FROM page_views WHERE country = 'MY' GROUP BY path</code></pre>
+        <p class="text-muted-foreground text-sm mb-0">Quirks: aggregates arrive
+        as strings, so the model casts them with <code>to_i</code> and
+        <code>to_f</code>. NodeDB rejects <code>RETURNING</code> inside a
+        transaction, so <code>create!</code> and <code>insert_all</code> ask for
+        nothing back. Bulk writes run <code>insert_all</code> inside
+        <code>PageView.transaction</code>.</p>
+      </section>
+    </div>
+
     <div class="card mt-4" id="vector">
-      <header><h2>Vector — <%= link_to "Embeddings", embeddings_path %></h2></header>
+      <header><h2>Vector —<%= link_to "Embeddings", embeddings_path %></h2></header>
       <section>
 <pre><code>class Embedding &lt; ApplicationRecord
   include NodeDB::Vector
