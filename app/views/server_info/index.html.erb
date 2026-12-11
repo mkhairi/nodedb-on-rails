@@ -73,6 +73,11 @@
   </div>
 </div>
 
+<details class="group mt-6" open>
+  <summary class="flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
+    <i class="ti ti-chevron-right text-muted-foreground transition-transform group-open:rotate-90"></i>
+    <h2 class="text-xl font-semibold tracking-tight">Connection + runtime</h2>
+  </summary>
 <div class="mt-4 grid gap-4 lg:grid-cols-2">
   <div class="card">
     <header><h2><i class="ti ti-plug-connected mr-1"></i> NodeDB server</h2></header>
@@ -146,7 +151,13 @@
     </section>
   </div>
 </div>
+</details>
 
+<details id="adapter-health" class="group mt-6" <%= "open" if @ddl_probe %>>
+  <summary class="flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
+    <i class="ti ti-chevron-right text-muted-foreground transition-transform group-open:rotate-90"></i>
+    <h2 class="text-xl font-semibold tracking-tight">Adapter health</h2>
+  </summary>
 <div class="mt-4 grid gap-4 lg:grid-cols-2">
   <div class="card h-full">
     <header>
@@ -195,7 +206,7 @@
           <code>metadata propose timed out</code>. The probe creates and drops
           a throwaway collection, so it only runs on request.
         </p>
-        <a class="btn mt-3" data-variant="outline" href="<%= server_info_path(ddl_probe: 1) %>">
+        <a class="btn mt-3" data-variant="outline" href="<%= server_info_path(ddl_probe: 1, anchor: "adapter-health") %>">
           <i class="ti ti-player-play mr-1"></i> Run DDL probe
         </a>
       <% elsif @ddl_probe[:ok] %>
@@ -222,14 +233,22 @@
         </p>
       <% end %>
       <% if @ddl_probe %>
-        <a class="btn mt-3" data-variant="outline" href="<%= server_info_path(ddl_probe: 1) %>">
+        <a class="btn mt-3" data-variant="outline" href="<%= server_info_path(ddl_probe: 1, anchor: "adapter-health") %>">
           <i class="ti ti-refresh mr-1"></i> Re-run probe
         </a>
       <% end %>
     </section>
   </div>
 </div>
+</details>
 
+<details class="group mt-6" open>
+  <summary class="flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
+    <i class="ti ti-chevron-right text-muted-foreground transition-transform group-open:rotate-90"></i>
+    <h2 class="text-xl font-semibold tracking-tight">Schema</h2>
+    <span class="badge" data-variant="secondary"><%= @collections.size %> collections</span>
+  </summary>
+<div>
 <div class="card mt-4">
   <header>
     <h2><i class="ti ti-git-commit mr-1"></i> Migrations</h2>
@@ -298,10 +317,16 @@
     for Rails migration tracking.
   </footer>
 </div>
+</div>
+</details>
 
-<h2 class="mt-6 text-xl font-semibold tracking-tight">
-  Tenancy + auth
-</h2>
+<details class="group mt-6">
+  <summary class="flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
+    <i class="ti ti-chevron-right text-muted-foreground transition-transform group-open:rotate-90"></i>
+    <h2 class="text-xl font-semibold tracking-tight">Tenancy + auth</h2>
+    <span class="badge" data-variant="secondary"><%= @ops_tenants.size %> tenants</span>
+  </summary>
+<div class="mt-2">
 <div class="text-muted-foreground">
   Server-side isolation state: bare <code>SHOW TENANTS</code> /
   <code>SHOW USERS</code> (superuser session) plus the
@@ -457,10 +482,15 @@
     </div>
   <% end %>
 </div>
+</div>
+</details>
 
-<h2 class="mt-6 text-xl font-semibold tracking-tight">
-  Operations
-</h2>
+<details class="group mt-6">
+  <summary class="flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
+    <i class="ti ti-chevron-right text-muted-foreground transition-transform group-open:rotate-90"></i>
+    <h2 class="text-xl font-semibold tracking-tight">Operations</h2>
+  </summary>
+<div class="mt-2">
 <div class="text-muted-foreground">
   Surfaced by <code>connection.show_stats</code>,
   <code>show_metrics</code>, <code>show_memory</code>, and
@@ -621,3 +651,5 @@
     </div>
   </div>
 </div>
+</div>
+</details>
