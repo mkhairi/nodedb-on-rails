@@ -162,8 +162,10 @@
               <% [
                 ["articles",  articles_path,      "ti-files",            "Articles"],
                 ["posts",     posts_path,         "ti-search",           "Posts (FTS)"],
-                ["locations", locations_path,     "ti-map-pin",          "Locations & Map"],
-                ["social",    social_nodes_path,  "ti-affiliate",        "Social Graph"],
+                ["locations", locations_path,     "ti-map-pin",          "Locations & Map",
+                  [["Radius map", near_locations_path]]],
+                ["social",    social_nodes_path,  "ti-affiliate",        "Social Graph",
+                  [["3D graph", graph_social_nodes_path], ["Recommendations", recommend_social_nodes_path]]],
                 ["metrics",   metrics_path,       "ti-chart-line",       "Timeseries"],
                 ["vectors",   embeddings_path,    "ti-vector-triangle",  "Vector search"],
                 ["kv",        kv_sessions_path,   "ti-key",              "KV Store"],
@@ -171,12 +173,22 @@
                 ["audit",     audit_logs_path,    "ti-clock-hour-3",     "Audit (bitemporal)"],
                 ["tenants",   tenants_path,       "ti-building-community", "Tenants"],
                 ["info",      server_info_path,   "ti-server",           "Server info"]
-              ].each do |slug, path, icon, label| %>
-                <% active = current_page?(path) || (slug == "social" && controller_name == "social_nodes") %>
+              ].each do |slug, path, icon, label, subs| %>
+                <% sub_active = Array(subs).find { |_, sub_path| current_page?(sub_path) } %>
+                <% active = !sub_active && (current_page?(path) || (slug == "social" && controller_name == "social_nodes")) %>
                 <li>
                   <%= link_to path, "aria-current": (active ? "page" : nil) do %>
                     <i class="ti <%= icon %>"></i>
                     <span><%= label %></span>
+                  <% end %>
+                  <% if subs.present? %>
+                    <ul>
+                      <% subs.each do |sub_label, sub_path| %>
+                        <li>
+                          <%= link_to sub_label, sub_path, "aria-current": (current_page?(sub_path) ? "page" : nil) %>
+                        </li>
+                      <% end %>
+                    </ul>
                   <% end %>
                 </li>
               <% end %>
@@ -194,6 +206,11 @@
             </ul>
           </div>
         </section>
+        <footer class="flex-row items-center justify-between border-t">
+          <span class="badge" data-variant="outline" title="NodeDB transport (NODEDB_TRANSPORT)">
+            <i class="ti ti-plug-connected mr-1"></i><%= transport_label %>
+          </span>
+        </footer>
       </nav>
     </aside>
 
@@ -205,6 +222,7 @@
           <i class="ti ti-menu-2"></i>
         </button>
         <span class="font-semibold">NodeDB On Rails</span>
+        <span class="badge ml-auto" data-variant="outline"><%= transport_label %></span>
       </header>
 
       <div class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 lg:px-8">

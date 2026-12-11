@@ -82,5 +82,6 @@ class LocationsControllerTest < ActionDispatch::IntegrationTest
     get near_locations_path
     assert_response :success
     assert_select "#near-map[data-url][data-meters]"
+    assert_select "#sidebar a[aria-current=page]", count: 1, text: /Radius map/
   end
 end

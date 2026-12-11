@@ -85,6 +85,7 @@ class SocialNodesControllerTest < ActionDispatch::IntegrationTest
     get recommend_social_nodes_path
     assert_response :success
     assert_match(/seed node/i, response.body)
+    assert_select "#sidebar a[aria-current=page]", count: 1, text: /Recommendations/
   end
 
   test "GET /social_nodes/recommend with a seed returns 200" do
@@ -120,6 +121,7 @@ class SocialNodesControllerTest < ActionDispatch::IntegrationTest
     get graph_social_nodes_path
     assert_response :success
     assert_select "#graph3d[data-graph-url][data-recommend-url]"
+    assert_select "#sidebar a[aria-current=page]", count: 1, text: /3D graph/
   end
 
   test "GET /social_nodes/recommend.json ranks nodes for the seed" do

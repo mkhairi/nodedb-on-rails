@@ -19,6 +19,12 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_match(/Ruby #{Regexp.escape(RUBY_VERSION)}/, response.body)
   end
 
+  test "GET / shows the active transport badge in the sidebar footer" do
+    get root_path
+    assert_response :success
+    assert_select "#sidebar footer .badge", text: (native? ? "native" : "pgwire")
+  end
+
   test "GET /docs renders every section anchor" do
     get docs_path
     assert_response :success
