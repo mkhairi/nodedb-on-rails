@@ -266,6 +266,11 @@ page_view_rows = page_view_rows.each_with_index.map { |row, i| { id: format("pv_
 clear_collection(PageView)
 page_view_rows.each_slice(60) { |batch| PageView.transaction { PageView.insert_all(batch) } }
 
+puts "==> elevation (array) — terrain survey grid"
+# Migration 015 creates the array. An insert at existing coordinates overwrites
+# the cell, so a re-seed rewrites the same cells. Column lon 29 stays empty.
+ElevationGrid.seed!
+
 puts "==> embeddings (vector engine, dim 3) — semantic catalog"
 Embedding::SAMPLES.each do |s|
   conn.execute("DELETE FROM embeddings WHERE id = #{conn.quote(s[:id])}") rescue nil
@@ -357,6 +362,8 @@ puts "  metrics       : #{conn.select_value('SELECT count(*) FROM metrics')} " \
      "(#{metric_rows.size} seeded across #{HOSTS.size} hosts)"
 puts "  page_views    : #{PageView.count} " \
      "(#{page_view_rows.size} seeded across #{PAGES.size} paths)"
+puts "  elevation     : #{ElevationGrid.cell_count} " \
+     "(#{ElevationGrid.seed_cells.size} seeded cells of #{ElevationGrid::SIZE**2})"
 puts "  embeddings    : #{Embedding::SAMPLES.size} seeded across #{Embedding::TOPICS.size} topics"
 puts "  kv_sessions   : #{conn.execute('SELECT key FROM kv_sessions').to_a.size}"
 puts "  stored_files  : #{StoredFile.count}"

@@ -5,6 +5,7 @@ module ApplicationHelper
     "kv"              => "yellow",
     "spatial"         => "green",
     "columnar"        => "purple",
+    "array"           => "sky",
     "graph"           => "pink",
     "fts"             => "orange",
     "vector"          => "indigo",

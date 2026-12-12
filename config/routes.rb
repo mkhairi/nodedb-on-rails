@@ -68,6 +68,13 @@ Rails.application.routes.draw do
   # Columnar engine demo (PageView model -> page_views collection).
   resources :page_views, only: %i[index create]
 
+  # Array engine demo (ElevationGrid model -> elevation array).
+  resources :elevation_grids, only: %i[index create] do
+    collection do
+      delete :cell, action: :destroy # a cell has no id: lon and lat are params
+    end
+  end
+
   # Vector engine demo (Embedding model -> embeddings collection + vector index).
   resources :embeddings, only: %i[index create] do
     collection do

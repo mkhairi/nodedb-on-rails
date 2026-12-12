@@ -32,6 +32,7 @@ class FeatureSmoke
       section_kv_engine
       section_timeseries_engine
       section_columnar_engine
+      section_array_engine
       section_graph_engine
       section_spatial_engine
       section_fts_engine
@@ -248,6 +249,42 @@ class FeatureSmoke
   ensure
     # One id per statement: NodeDB rejects a multi-key predicate DELETE.
     ids.to_a.each { |id| @conn.execute("DELETE FROM page_views WHERE id = #{@conn.quote(id)}") rescue nil }
+  end
+
+  # Array engine: the adapter has no array helper, so ElevationGrid sends raw
+  # SQL. A throwaway array keeps the demo terrain untouched. Cell B and cell C
+  # share lat 3, so the per-lat mean has a hand-computed value to check.
+  def section_array_engine
+    puts
+    puts "=== Array engine ==="
+    name   = "smoke_arr_#{SecureRandom.hex(3)}"
+    domain = ElevationGrid::DOMAIN
+    ElevationGrid.create!(name: name)
+    ElevationGrid.upsert_cells([[1, 2, 10.0, "ridge"], [1, 3, 20.0, "slope"], [5, 3, 30.0, "plain"]], name: name)
+
+    # The window holds cells A and B. Cell C sits at lon 5, outside it.
+    inside = ElevationGrid.slice(lon: 0..2, lat: domain, name: name)
+    record("array.slice_window", (inside == [[1, 2, 10.0, "ridge"], [1, 3, 20.0, "slope"]] ? :ok : :fail), inside.inspect[0, 100])
+
+    means = ElevationGrid.band_stats(by: "lat", lon: domain, lat: domain, name: name).to_h { |row| [row[:band], row[:mean]] }
+    ok = means.keys == [2, 3] && (means[2] - 10.0).abs < 1e-6 && (means[3] - 25.0).abs < 1e-6
+    record("array.agg_by_dim", (ok ? :ok : :fail), means.inspect)
+
+    # A second write at the coordinates of cell A overwrites it.
+    ElevationGrid.upsert_cells([[1, 2, 12.0, "ridge"]], name: name)
+    count  = ElevationGrid.cell_count(name: name)
+    height = ElevationGrid.slice(lon: 0..2, lat: domain, name: name).find { |lon, lat, *| lon == 1 && lat == 2 }&.at(2)
+    ElevationGrid.delete_cell(1, 3, name: name)
+    after_delete = ElevationGrid.cell_count(name: name)
+    ok = count == 3 && height == 12.0 && after_delete == 2
+    record("array.upsert_delete", (ok ? :ok : :fail), "count=#{count} height=#{height.inspect} after_delete=#{after_delete}")
+
+    listed = @conn.collections.include?(name)
+    ElevationGrid.drop!(name: name)
+    gone = !@conn.collections.include?(name)
+    record("array.drop", (listed && gone ? :ok : :fail), "listed_before=#{listed} gone=#{gone}")
+  ensure
+    ElevationGrid.drop!(name: name) rescue nil
   end
 
   def section_graph_engine
