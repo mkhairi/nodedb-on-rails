@@ -3,6 +3,27 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <script>
+      // Theme: stored choice, else the OS setting. Runs before first paint.
+      (function () {
+        var KEY = "nodedb-theme", root = document.documentElement;
+        function stored() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
+        var mq = window.matchMedia("(prefers-color-scheme: dark)");
+        function apply(mode) {
+          root.classList.toggle("dark", mode === "dark");
+          document.dispatchEvent(new CustomEvent("themechange", { detail: { mode: mode } }));
+        }
+        window.nodedbTheme = {
+          toggle: function () {
+            var next = root.classList.contains("dark") ? "light" : "dark";
+            try { localStorage.setItem(KEY, next); } catch (e) {}
+            apply(next);
+          }
+        };
+        apply(stored() || (mq.matches ? "dark" : "light"));
+        mq.addEventListener("change", function (e) { if (!stored()) apply(e.matches ? "dark" : "light"); });
+      })();
+    </script>
     <title>NodeDB On Rails</title>
     <%= csrf_meta_tags %>
     <link rel="stylesheet"
@@ -24,6 +45,8 @@
             integrity="sha384-30xj23yZCxfjTlTA5+MpucLhQbkG4R+JxcbUo8fIZUp/4rdEHdpkOW1opBs2xd/p"
             crossorigin="anonymous"></script>
     <style type="text/tailwindcss">
+      /* dark: follows the .dark class on <html>, not the OS setting. */
+      @custom-variant dark (&:where(.dark, .dark *));
       /* The Tailwind browser build does not read Basecoat's stylesheet, so
          it knows none of the theme tokens: without this map, utilities
          such as text-muted-foreground or bg-muted generate no CSS. */
@@ -143,6 +166,27 @@
         white-space: pre-wrap;
         overflow-wrap: anywhere;
       }
+
+      /* Badge text colours (the -600 shades) read too dark on a dark card:
+         lighten each from Tailwind's own variable. */
+      html.dark .text-blue-600   { color: color-mix(in oklab, var(--color-blue-600) 55%, white); }
+      html.dark .text-green-600  { color: color-mix(in oklab, var(--color-green-600) 55%, white); }
+      html.dark .text-red-600    { color: color-mix(in oklab, var(--color-red-600) 55%, white); }
+      html.dark .text-orange-600 { color: color-mix(in oklab, var(--color-orange-600) 55%, white); }
+      html.dark .text-purple-600 { color: color-mix(in oklab, var(--color-purple-600) 55%, white); }
+      html.dark .text-indigo-600 { color: color-mix(in oklab, var(--color-indigo-600) 55%, white); }
+      html.dark .text-sky-600    { color: color-mix(in oklab, var(--color-sky-600) 55%, white); }
+      html.dark .text-lime-600   { color: color-mix(in oklab, var(--color-lime-600) 55%, white); }
+      html.dark .text-yellow-600 { color: color-mix(in oklab, var(--color-yellow-600) 55%, white); }
+      html.dark .text-pink-600   { color: color-mix(in oklab, var(--color-pink-600) 55%, white); }
+
+      /* Dark map: invert the light OSM tiles. Markers and popups sit in
+         other panes and keep their colours. */
+      html.dark .leaflet-tile-pane {
+        filter: invert(1) hue-rotate(180deg) brightness(.95) contrast(.9);
+      }
+      /* Leaflet paints a light grey container while tiles load. */
+      html.dark .leaflet-container { background: var(--muted); }
     </style>
   </head>
   <body>
@@ -210,6 +254,12 @@
           <span class="badge" data-variant="outline" title="NodeDB transport (NODEDB_TRANSPORT)">
             <i class="ti ti-plug-connected mr-1"></i><%= transport_label %>
           </span>
+          <button type="button" class="btn" data-variant="ghost" data-size="icon"
+                  aria-label="Toggle dark mode" title="Toggle dark mode"
+                  onclick="window.nodedbTheme.toggle()">
+            <i class="ti ti-moon dark:hidden"></i>
+            <i class="ti ti-sun hidden dark:inline"></i>
+          </button>
         </footer>
       </nav>
     </aside>
@@ -223,6 +273,12 @@
         </button>
         <span class="font-semibold">NodeDB On Rails</span>
         <span class="badge ml-auto" data-variant="outline"><%= transport_label %></span>
+        <button type="button" class="btn" data-variant="ghost" data-size="icon"
+                aria-label="Toggle dark mode" title="Toggle dark mode"
+                onclick="window.nodedbTheme.toggle()">
+          <i class="ti ti-moon dark:hidden"></i>
+          <i class="ti ti-sun hidden dark:inline"></i>
+        </button>
       </header>
 
       <div class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 lg:px-8">

@@ -304,6 +304,9 @@ class FeatureSmoke
            "versions=#{trail.size}")
     seen = trail.map { |v| AuditLog.rows_as_of(v["_ts_system"].to_i).find { |row| row["id"] == entry.id }&.fetch("context") }
     record("bitemporal.as_of", (seen == ["{}", '{"corrected":true}'] ? :ok : :fail), seen.inspect)
+  ensure
+    # Removes the current rows. Earlier versions stay in the history.
+    AuditLog.where(actor: marker).each(&:destroy) if marker
   end
 
   # File store: metadata in document_strict, body in kv. The usage

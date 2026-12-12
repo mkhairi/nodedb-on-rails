@@ -25,6 +25,13 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_select "#sidebar footer .badge", text: (native? ? "native" : "pgwire")
   end
 
+  test "GET / renders the dark mode toggle and the theme script" do
+    get root_path
+    assert_response :success
+    assert_select "button[aria-label='Toggle dark mode']", minimum: 1
+    assert_match(/nodedb-theme/, response.body)
+  end
+
   test "GET / badge matches daemon reachability on a pool with no live connection" do
     ActiveRecord::Base.connection_pool.disconnect!
     get root_path
