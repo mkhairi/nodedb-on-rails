@@ -56,6 +56,8 @@ class EnginesSmokeTest < ActionDispatch::IntegrationTest
     if edge_type
       SocialNode.graph_delete_edge(from: "smoke_root", to: "smoke_leaf", type: edge_type) rescue nil
     end
+    # One id per statement: NodeDB rejects a multi-key predicate DELETE.
+    %w[smoke_root smoke_leaf].each { |id| SocialNode.where(id: id).delete_all }
   end
 
   test "graph_stats returns rows scoped to the social_nodes collection" do

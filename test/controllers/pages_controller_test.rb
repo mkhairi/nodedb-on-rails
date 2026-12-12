@@ -25,6 +25,24 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_select "#sidebar footer .badge", text: (native? ? "native" : "pgwire")
   end
 
+  test "GET / badge matches daemon reachability on a pool with no live connection" do
+    ActiveRecord::Base.connection_pool.disconnect!
+    get root_path
+    assert_response :success
+    up = native? ? nodedb_native_up? : nodedb_pgwire_up?
+    assert_match(up ? /daemon connected/ : /daemon unreachable/, response.body)
+  end
+
+  test "GET / still renders, reading unreachable, when the connection raises" do
+    pool = ActiveRecord::Base.connection_pool
+    pool.define_singleton_method(:with_connection) { |*| raise ActiveRecord::ConnectionNotEstablished, "down" }
+    get root_path
+    assert_response :success
+    assert_match(/daemon unreachable/, response.body)
+  ensure
+    pool.singleton_class.remove_method(:with_connection) if pool
+  end
+
   test "GET /docs renders every section anchor" do
     get docs_path
     assert_response :success
@@ -32,5 +50,23 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
        bitemporal tenants adapter operating-notes].each do |anchor|
       assert_match(/id="#{anchor}"/, response.body)
     end
+  end
+
+  test "GET / still renders when one engine count raises" do
+    Article.define_singleton_method(:count) { |*| raise ActiveRecord::StatementInvalid, "boom" }
+    get root_path
+    assert_response :success
+  ensure
+    Article.singleton_class.send(:remove_method, :count)
+  end
+
+  test "GET / shows row counts and the daemon version when the daemon is up" do
+    up = native? ? nodedb_native_up? : nodedb_pgwire_up?
+    return unless up
+
+    get root_path
+    assert_response :success
+    assert_select ".card .badge", text: /\d rows/
+    assert_match(/NodeDB \d+\.\d+/, response.body)
   end
 end

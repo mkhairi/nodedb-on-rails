@@ -44,6 +44,9 @@ class AuditLogsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#as-of", text: /before #{marker}/
     assert_select "#as-of", text: /after #{marker}/, count: 0
     assert_includes response.body, CGI.escapeHTML(AuditLog.as_of_sql(first_ms))
+  ensure
+    # Bitemporal: earlier versions stay in the version history by design.
+    AuditLog.where(actor: marker).each(&:destroy)
   end
 
   test "GET /audit_logs with an unknown history id says so" do
@@ -69,5 +72,8 @@ class AuditLogsControllerTest < ActionDispatch::IntegrationTest
     versions = AuditLog.versions.select { |v| v["actor"] == marker }
     assert_operator versions.size, :>=, 1
     assert versions.all? { |v| v.key?("_ts_system") }
+  ensure
+    # Bitemporal: earlier versions stay in the version history by design.
+    AuditLog.where(actor: marker).each(&:destroy)
   end
 end

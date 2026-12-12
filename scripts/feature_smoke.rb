@@ -400,6 +400,9 @@ class FeatureSmoke
            "#{nearest&.fetch('id')} #{nearest&.fetch('dist_m')}")
     ids = Location.distance_rows(Location.within_sql(lat: 40.7128, lon: -74.006, meters: 400_000)).map { |r| r["id"] }
     record("spatial.radius", (ids.include?("smk_bos") && !ids.include?("smk_lax") ? :ok : :fail), ids.inspect[0, 80])
+  ensure
+    # One id per statement: NodeDB rejects a multi-key predicate DELETE.
+    %w[smk_nyc smk_bos smk_lax].each { |id| @conn.execute("DELETE FROM locations WHERE id = '#{id}'") rescue nil }
   end
 
   def section_fts_engine
@@ -436,6 +439,9 @@ class FeatureSmoke
     rescue => e
       record("fts.fuzzy", :error, "#{e.class}: #{e.message[0, 200]}")
     end
+  ensure
+    # Destroy deletes one id per statement.
+    Post.where(title: ["fts_post_a", "fts_post_b"]).each(&:destroy) rescue nil
   end
 
   def section_vector_engine
