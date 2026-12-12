@@ -70,7 +70,7 @@ nodedb-on-rails/
 │   ├── models/                    # one model per engine + Tenant/TenantSession pair
 │   └── views/                     # Tabler-based pages, one folder per demo
 ├── db/migrate/                    # 001-013 — engine-aware create_* helpers per collection, plus column additions
-├── scripts/feature_smoke.rb       # 58-check end-to-end engine smoke (both transports)
+├── scripts/feature_smoke.rb       # 60-check end-to-end engine smoke (both transports)
 └── lib/tasks/test_both_transports.rake
 ```
 
@@ -127,8 +127,8 @@ NODEDB_TRANSPORT=native bundle exec rails server -p 3737 -b 127.0.0.1
 ```
 
 The native transport matches pgwire on current upstream except for the
-known decode gaps (retested 2026-12-11): `feature_smoke` passes 58/58
-on pgwire and 57/58 on native, where `spatial.geometry_write` fails on
+known decode gaps (retested 2026-12-11): `feature_smoke` passes 60/60
+on pgwire and 59/60 on native, where `spatial.geometry_write` fails on
 the native geometry decode gap. The minitest suite is green on both legs
 (`rake test:both_transports`). pgwire remains the documented primary
 transport — the hand-rolled native client will be replaced by
@@ -312,9 +312,9 @@ use of this demo are summarised under *Operating notes* above.
 Verified against upstream `main`, both transports. The first two lines
 were run on `05905cb68` (2026-12-11), the last two on 2026-07-05:
 
-- `scripts/feature_smoke.rb` — **58/58** over pgwire, **57/58** over native
+- `scripts/feature_smoke.rb` — **60/60** over pgwire, **59/60** over native
   (every engine end-to-end, including the tenants isolation proof; the
   native miss is `spatial.geometry_write`, a geometry decode gap)
-- `rake test:both_transports` — **100 runs, 0 failures, 0 skips** on both legs
+- `rake test:both_transports` — **105 runs, 0 failures, 0 skips** on both legs
 - Adapter RSpec suite — **92 examples, 0 failures**
 - CRUD walkthrough — all 7 REST verbs pass against a live NodeDB build

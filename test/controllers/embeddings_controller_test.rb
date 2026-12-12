@@ -100,4 +100,60 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#vector3d[data-points-url][data-search-url]"
     assert_select "input[data-axis]", count: 3
   end
+
+  test "GET /embeddings/hybrid renders the form, the three rankings and the use-case panel" do
+    get hybrid_embeddings_path
+    assert_response :success
+    assert_select "form[action='#{hybrid_embeddings_path}'] input[name=q]"
+    assert_select "form[action='#{hybrid_embeddings_path}'] input[name=vec]"
+    assert_select "form[action='#{hybrid_embeddings_path}'] select[name=topic]"
+    assert_select "#fused"
+    assert_select "#text-only"
+    assert_select "#vector-only"
+    assert_select "#use-case pre code", minimum: 3
+    assert_includes response.body, CGI.escapeHTML(Embedding.hybrid_sql(vector: [0.2, 0.9, 0.2], text: "logging recovery"))
+    assert_select "#sidebar a[aria-current=page]", count: 1, text: /Hybrid search/
+    refute_select ".alert"
+  end
+
+  test "GET /embeddings/hybrid ranks a freshly inserted row on both signals" do
+    conn  = ActiveRecord::Base.connection
+    id    = "test_hyb_#{SecureRandom.hex(4)}"
+    title = "zebrafish logging quorum"
+    # The fulltext index exists, so a row inserted now is text-searchable.
+    Embedding.insert_vector(id: id, title: title, topic: "systems", vec: [0.9, 0.1, 0.1])
+
+    get hybrid_embeddings_path, params: { q: "zebrafish", vec: "0.9, 0.1, 0.1" }
+    assert_response :success
+    assert_select "#fused td", text: title
+    assert_select "#text-only td", text: title
+    assert_select "#vector-only td", text: title
+    assert_select "#fused .badge", text: /\Atext #\d+\z/, minimum: 1
+  ensure
+    conn.execute("DELETE FROM embeddings WHERE id = #{conn.quote(id)}") rescue nil
+  end
+
+  test "GET /embeddings/hybrid narrows the fused list to the chosen topic" do
+    get hybrid_embeddings_path, params: { topic: "product" }
+    assert_response :success
+    assert_select "#fused td .badge", text: "product", minimum: 1
+    assert_select "#fused td .badge", text: "systems", count: 0
+    assert_select "select[name=topic] option[selected]", text: "product"
+    assert_includes response.body, CGI.escapeHTML(Embedding.hybrid_sql(vector: [0.2, 0.9, 0.2], text: "logging recovery", topic: "product"))
+  end
+
+  test "GET /embeddings/hybrid ignores a topic outside the known topics" do
+    get hybrid_embeddings_path, params: { topic: "x' OR '1'='1" }
+    assert_response :success
+    refute_includes response.body, "WHERE topic"
+    refute_select ".alert"
+  end
+
+  test "GET /embeddings/hybrid with an unparsable vector shows an error and no results" do
+    get hybrid_embeddings_path, params: { vec: "abc" }
+    assert_response :success
+    assert_select ".alert", text: /Vector needs 3 comma-separated numbers/
+    assert_select "#fused tbody tr", count: 1
+    assert_select "#fused td .badge", count: 0
+  end
 end

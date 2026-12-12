@@ -1,0 +1,149 @@
+<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+  <div>
+    <h1 class="text-2xl font-semibold tracking-tight">Hybrid search</h1>
+    <div class="text-muted-foreground">Full-text and vector ranks fused with reciprocal rank fusion in one query · <code>embeddings</code></div>
+  </div>
+</div>
+
+<% if @fused_sql %>
+  <%= render "shared/use_case",
+        title: "article search that reads words and meaning",
+        scenario: "A docs site ranks articles from two signals. The words a reader types score each title with BM25, and a query vector scores each row by distance. The rrf_score function fuses the two ranks in one query, so a row that ranks well on both signals tops the list. A row with no text match still appears, ranked on its vector alone. The topic is an undeclared field of the same schemaless document, so a plain WHERE narrows the fused list.",
+        features: ["rrf_score", "bm25_score", "vector_distance", "CREATE FULLTEXT INDEX", "CREATE VECTOR INDEX", "schemaless collection"],
+        queries: [
+          ["Fused ranking in one query", @fused_sql],
+          ["Text signal alone, BM25", @text_sql],
+          ["Vector signal alone, nearest first", @vector_sql]
+        ] %>
+<% end %>
+
+<div class="card mt-4" id="hybrid-form">
+  <section>
+    <%= form_with url: hybrid_embeddings_path, method: :get, local: true, class: "grid gap-2 sm:grid-cols-2 lg:grid-cols-4" do |f| %>
+      <div role="group" class="field">
+        <%= f.label :q, "Text (BM25)" %>
+        <%= f.text_field :q, value: @text, class: "input", placeholder: "logging recovery" %>
+      </div>
+      <div role="group" class="field">
+        <%= f.label :vec, "Vector (3 numbers)" %>
+        <%= f.text_field :vec, value: (@vector ? @vector.join(", ") : params[:vec]), class: "input", placeholder: "0.2, 0.9, 0.2" %>
+      </div>
+      <div role="group" class="field">
+        <%= f.label :topic, "Topic" %>
+        <%= f.select :topic, Embedding::TOPICS, { include_blank: "All topics", selected: @topic }, { class: "select" } %>
+      </div>
+      <div class="flex items-end">
+        <%= f.submit "Search", name: nil, class: "btn w-full" %>
+      </div>
+    <% end %>
+  </section>
+</div>
+
+<% if @error %>
+  <div class="alert mt-4" role="alert">
+    <i class="ti ti-alert-circle"></i>
+    <h2><%= @error %></h2>
+  </div>
+<% end %>
+
+<% text_ids   = @text_hits.map { |hit| hit["id"] } %>
+<% vector_ids = @vector_hits.map { |hit| hit["id"] } %>
+<div class="card mt-4" id="fused">
+  <header>
+    <h2>Fused ranking</h2>
+    <div class="card-action text-muted-foreground text-sm">top <%= Embedding::HYBRID_LIMIT %> by <code>rrf_score</code></div>
+  </header>
+  <section>
+    <div class="table-container">
+      <table class="table">
+        <thead><tr><th>#</th><th>Title</th><th>Topic</th><th class="text-end">Score</th><th>Signals</th></tr></thead>
+        <tbody>
+          <% @fused.each_with_index do |row, i| %>
+            <% text_rank   = text_ids.index(row["id"]) %>
+            <% vector_rank = vector_ids.index(row["id"]) %>
+            <tr>
+              <td class="text-muted-foreground"><%= i + 1 %></td>
+              <td><%= row["title"] %></td>
+              <td>
+                <% if row["topic"].present? %>
+                  <span class="badge" data-variant="outline"><%= row["topic"] %></span>
+                <% end %>
+              </td>
+              <td class="text-end"><code><%= number_with_precision(row["score"], precision: 5) %></code></td>
+              <td>
+                <div class="flex flex-wrap gap-1">
+                  <% if text_rank %>
+                    <span class="badge" data-variant="secondary">text #<%= text_rank + 1 %></span>
+                  <% end %>
+                  <% if vector_rank %>
+                    <span class="badge" data-variant="secondary">vector #<%= vector_rank + 1 %></span>
+                  <% end %>
+                </div>
+              </td>
+            </tr>
+          <% end %>
+          <% if @fused.empty? %>
+            <tr><td colspan="5" class="text-muted-foreground">No results. Run <code>bin/rails runner db/seeds.rb</code> to load the sample articles.</td></tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+    <p class="text-muted-foreground text-sm mt-2 mb-0">
+      Each badge shows the row's place in one of the two lists below. A row outside the top <%= Embedding::HYBRID_LIMIT %> of a list shows no badge for it.
+    </p>
+  </section>
+</div>
+
+<div class="grid gap-4 mt-4 lg:grid-cols-2">
+  <div class="card h-full" id="text-only">
+    <header>
+      <h2>Text only</h2>
+      <div class="card-action text-muted-foreground text-sm"><code>bm25_score</code></div>
+    </header>
+    <section>
+      <div class="table-container">
+        <table class="table">
+          <thead><tr><th>#</th><th>Title</th><th class="text-end">Score</th></tr></thead>
+          <tbody>
+            <% @text_hits.each_with_index do |hit, i| %>
+              <tr>
+                <td class="text-muted-foreground"><%= i + 1 %></td>
+                <td><%= hit["title"] %></td>
+                <td class="text-end"><code><%= number_with_precision(hit["score"], precision: 5) %></code></td>
+              </tr>
+            <% end %>
+            <% if @text_hits.empty? %>
+              <tr><td colspan="3" class="text-muted-foreground">No text match. Only rows inserted after the fulltext index exists are text-searchable. Reseeding with <code>bin/rails runner db/seeds.rb</code> re-inserts the samples.</td></tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <div class="card h-full" id="vector-only">
+    <header>
+      <h2>Vector only</h2>
+      <div class="card-action text-muted-foreground text-sm"><code>vector_distance</code></div>
+    </header>
+    <section>
+      <div class="table-container">
+        <table class="table">
+          <thead><tr><th>#</th><th>Title</th><th class="text-end">Distance</th></tr></thead>
+          <tbody>
+            <% @vector_hits.each_with_index do |hit, i| %>
+              <tr>
+                <td class="text-muted-foreground"><%= i + 1 %></td>
+                <td><%= hit["title"] %></td>
+                <td class="text-end"><code><%= number_with_precision(hit["distance"], precision: 5) %></code></td>
+              </tr>
+            <% end %>
+            <% if @vector_hits.empty? %>
+              <tr><td colspan="3" class="text-muted-foreground">No vectors yet. Run <code>bin/rails runner db/seeds.rb</code>.</td></tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>

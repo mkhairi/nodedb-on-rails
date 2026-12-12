@@ -36,6 +36,7 @@ class FeatureSmoke
       section_spatial_engine
       section_fts_engine
       section_vector_engine
+      section_hybrid_search
       section_idiomatic_where
       section_natural_key_pk
       section_bitemporal_audit
@@ -528,6 +529,56 @@ class FeatureSmoke
     ensure
       @conn.execute("DROP COLLECTION #{coll} PURGE") rescue nil
     end
+  end
+
+  # Own temp collection, so the demo data stays untouched. A fulltext index
+  # does not cover rows that exist already, so both indexes come before the
+  # inserts.
+  def section_hybrid_search
+    puts
+    puts "=== Hybrid search (rrf_score over BM25 + vector) ==="
+    coll = "smoke_hyb_#{SecureRandom.hex(3)}"
+    begin
+      @conn.execute("CREATE COLLECTION #{coll}")
+      @conn.execute("CREATE VECTOR INDEX #{coll}_vec ON #{coll} (embedding) METRIC cosine DIM 3")
+      @conn.execute("CREATE FULLTEXT INDEX #{coll}_ft ON #{coll} (title)")
+      @conn.execute(
+        "INSERT INTO #{coll} (id, title, topic, embedding) VALUES " \
+        "('h1', 'write ahead logging in databases', 'systems', ARRAY[0.9, 0.1, 0.1]), " \
+        "('h2', 'logging frameworks for web apps', 'web', ARRAY[0.1, 0.9, 0.1]), " \
+        "('h3', 'storage engines and compaction', 'systems', ARRAY[0.8, 0.2, 0.1]), " \
+        "('h4', 'baking sourdough bread', 'food', ARRAY[0.1, 0.1, 0.9])"
+      )
+    rescue => e
+      detail = "setup: #{e.class}: #{e.message[0, 200]}"
+      record("hybrid.rrf_fusion", :error, detail)
+      record("hybrid.topic_filter", :error, detail)
+      return
+    end
+
+    fused = lambda do |filter = ""|
+      @conn.select_all(
+        "SELECT id, title, topic, rrf_score(vector_distance(embedding, ARRAY[0.9, 0.1, 0.1]), " \
+        "bm25_score(title, 'write ahead logging'), 60, 60) AS score " \
+        "FROM #{coll}#{filter} ORDER BY score DESC LIMIT 5"
+      ).map { |row| row["id"] }
+    end
+
+    begin
+      ids = fused.call
+      record("hybrid.rrf_fusion", (ids.first == "h1" && ids.size == 4 ? :ok : :fail), "ids=#{ids.inspect}")
+    rescue => e
+      record("hybrid.rrf_fusion", :error, "#{e.class}: #{e.message[0, 200]}")
+    end
+
+    begin
+      ids = fused.call(" WHERE topic = 'systems'")
+      record("hybrid.topic_filter", (ids == %w[h1 h3] ? :ok : :fail), "ids=#{ids.inspect}")
+    rescue => e
+      record("hybrid.topic_filter", :error, "#{e.class}: #{e.message[0, 200]}")
+    end
+  ensure
+    @conn.execute("DROP COLLECTION #{coll} PURGE") rescue nil
   end
 end
 
