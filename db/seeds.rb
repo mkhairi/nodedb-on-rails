@@ -3,9 +3,9 @@
 #
 # The fixtures describe one imaginary product — a developer platform
 # with a knowledge base, a community forum, edge sites, a team graph,
-# host telemetry, a semantic-search catalog, session state, uploaded
-# reports and an audit trail — so each engine holds data belonging to
-# the same story rather than an isolated toy row.
+# host telemetry, page-view analytics, a semantic-search catalog, session
+# state, uploaded reports and an audit trail — so each engine holds data
+# belonging to the same story rather than an isolated toy row.
 #
 # Idempotent: every section clears its own prior fixtures before
 # inserting. Safe to re-run.
@@ -232,6 +232,40 @@ metric_rows.each_slice(50) do |slice|
   conn.execute("INSERT INTO metrics (timestamp, host, value) VALUES #{values}")
 end
 
+puts "==> page_views (columnar) — web analytics rollup"
+# path => [typical load time in ms, typical response size in bytes]
+PAGES = {
+  "/"        => [120,  48_000],
+  "/pricing" => [140,  62_000],
+  "/docs"    => [210, 180_000],
+  "/blog"    => [260, 240_000],
+  "/signup"  => [340,  36_000]
+}.freeze
+# Distance from the origin region stretches the load time. Phones get lighter pages.
+COUNTRY_SLOWDOWN = { "MY" => 1.0, "SG" => 0.9, "ID" => 1.4, "US" => 2.2 }.freeze
+DEVICE_SLOWDOWN  = { "desktop" => 1.0, "mobile" => 1.3, "tablet" => 1.1 }.freeze
+DEVICE_WEIGHT    = { "desktop" => 1.0, "mobile" => 0.6, "tablet" => 0.8 }.freeze
+VIEWS_PER_COMBO  = 4
+
+view_rng = Random.new(20_261_211) # fixed seed: same rows on every run
+
+# Every path, country and device combination gets the same number of views.
+page_view_rows = PAGES.flat_map do |path, (base_ms, base_bytes)|
+  PageView::COUNTRIES.product(PageView::DEVICES).flat_map do |country, device|
+    Array.new(VIEWS_PER_COMBO) do
+      latency = base_ms * COUNTRY_SLOWDOWN[country] * DEVICE_SLOWDOWN[device] * view_rng.rand(0.7..1.5)
+      weight  = base_bytes * DEVICE_WEIGHT[device] * view_rng.rand(0.9..1.1)
+      { path: path, country: country, device: device, latency_ms: latency.round(1), bytes: weight.round }
+    end
+  end
+end
+page_view_rows = page_view_rows.each_with_index.map { |row, i| { id: format("pv_%04d", i + 1) }.merge(row) }
+
+# Columnar INSERTs carry `id`, so the rows set it. Batches of 60 keep each
+# statement small.
+clear_collection(PageView)
+page_view_rows.each_slice(60) { |batch| PageView.transaction { PageView.insert_all(batch) } }
+
 puts "==> embeddings (vector engine, dim 3) — semantic catalog"
 Embedding::SAMPLES.each do |s|
   conn.execute("DELETE FROM embeddings WHERE id = #{conn.quote(s[:id])}") rescue nil
@@ -321,6 +355,8 @@ puts "  social_nodes  : #{SocialNode.count} " \
      "(#{FOLLOWS.size} follow edges)"
 puts "  metrics       : #{conn.select_value('SELECT count(*) FROM metrics')} " \
      "(#{metric_rows.size} seeded across #{HOSTS.size} hosts)"
+puts "  page_views    : #{PageView.count} " \
+     "(#{page_view_rows.size} seeded across #{PAGES.size} paths)"
 puts "  embeddings    : #{Embedding::SAMPLES.size} seeded across #{Embedding::TOPICS.size} topics"
 puts "  kv_sessions   : #{conn.execute('SELECT key FROM kv_sessions').to_a.size}"
 puts "  stored_files  : #{StoredFile.count}"

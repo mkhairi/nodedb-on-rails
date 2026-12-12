@@ -31,6 +31,7 @@ class FeatureSmoke
       section_document_crud
       section_kv_engine
       section_timeseries_engine
+      section_columnar_engine
       section_graph_engine
       section_spatial_engine
       section_fts_engine
@@ -209,6 +210,43 @@ class FeatureSmoke
     summary = @conn.select_all(Metric.host_summary_sql(since: now - 3600)).to_a.find { |r| r["host"] == "web-01" }
     record("timeseries.host_summary", (summary && summary["max_v"].to_f >= 1.7 && summary["n"].to_i >= 2 ? :ok : :fail),
            summary.inspect[0, 100])
+  end
+
+  # Columnar engine: every INSERT carries `id`, and aggregates arrive as
+  # strings. A marker path scopes each query to this run's three rows.
+  def section_columnar_engine
+    puts
+    puts "=== Columnar engine ==="
+    run    = SecureRandom.hex(3)
+    marker = "/smoke-#{run}"
+    ids    = %w[a b c].map { |k| "smk_pv_#{run}_#{k}" }
+    load Rails.root.join("db/migrate/013_create_page_views.rb")
+    CreatePageViews.new.migrate(:up) unless @conn.collections.include?("page_views")
+
+    # The last row is slow, so the slow-view scan counts it.
+    slow_ms = PageView::SLOW_MS + 100.0
+    rows = [
+      { country: "MY", device: "desktop", latency_ms: 100.0,   bytes: 1_000 },
+      { country: "MY", device: "mobile",  latency_ms: 300.0,   bytes: 2_000 },
+      { country: "SG", device: "mobile",  latency_ms: slow_ms, bytes: 3_000 }
+    ]
+    ids.zip(rows) { |id, attrs| PageView.create!(attrs.merge(id: id, path: marker)) }
+
+    found = PageView.find(ids.first)
+    ok = found.path == marker && found.country == "MY" && found.latency_ms.to_f == 100.0 && found.bytes.to_i == 1_000
+    record("columnar.insert_read", (ok ? :ok : :fail), found.attributes.inspect[0, 100])
+
+    sums = @conn.select_rows(
+      "SELECT country, SUM(latency_ms) FROM page_views WHERE path = #{@conn.quote(marker)} GROUP BY country"
+    ).to_h { |country, total| [country, total.to_f] }
+    record("columnar.group_sum", (sums == { "MY" => 400.0, "SG" => slow_ms } ? :ok : :fail), sums.inspect)
+
+    marked = @conn.select_value("SELECT COUNT(*) FROM page_views WHERE path = #{@conn.quote(marker)}").to_i
+    slow   = PageView.slow_count
+    record("columnar.filtered_count", (marked == 3 && slow >= 1 ? :ok : :fail), "marker=#{marked} slow=#{slow}")
+  ensure
+    # One id per statement: NodeDB rejects a multi-key predicate DELETE.
+    ids.to_a.each { |id| @conn.execute("DELETE FROM page_views WHERE id = #{@conn.quote(id)}") rescue nil }
   end
 
   def section_graph_engine

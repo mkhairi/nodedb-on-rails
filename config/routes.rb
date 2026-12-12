@@ -65,6 +65,9 @@ Rails.application.routes.draw do
     end
   end
 
+  # Columnar engine demo (PageView model -> page_views collection).
+  resources :page_views, only: %i[index create]
+
   # Vector engine demo (Embedding model -> embeddings collection + vector index).
   resources :embeddings, only: %i[index create] do
     collection do
