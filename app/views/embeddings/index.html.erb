@@ -233,17 +233,17 @@
     <div class="card mt-4">
       <header><h2>Add embedding</h2></header>
       <section>
-        <%= form_with url: embeddings_path, method: :post, local: true, class: "grid grid-cols-12 gap-2" do |f| %>
-          <div class="col-span-4">
+        <%= form_with url: embeddings_path, method: :post, local: true, class: "grid gap-2 sm:grid-cols-2" do |f| %>
+          <div class="sm:col-span-2">
             <%= f.text_field :title, class: "input", placeholder: "title" %>
           </div>
-          <div class="col-span-3">
+          <div>
             <%= f.text_field :topic, class: "input", placeholder: "topic" %>
           </div>
-          <div class="col-span-3">
+          <div>
             <%= f.text_field :embedding, class: "input", placeholder: "0.1, 0.2, 0.3" %>
           </div>
-          <div class="col-span-2">
+          <div class="sm:col-span-2">
             <%= f.submit "Add", class: "btn w-full" %>
           </div>
         <% end %>

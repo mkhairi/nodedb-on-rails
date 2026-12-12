@@ -53,25 +53,25 @@
   </div>
 </div>
 
-<div class="grid gap-4 mt-4 md:grid-cols-12">
-  <div class="md:col-span-7">
+<div class="grid gap-4 mt-4 lg:grid-cols-12">
+  <div class="lg:col-span-7">
     <div class="card h-full">
       <header><h2>Set / overwrite</h2></header>
       <section>
-        <%= form_with url: kv_sessions_path, method: :post, local: true, class: "grid grid-cols-12 gap-2" do |f| %>
-          <div role="group" class="field col-span-4">
+        <%= form_with url: kv_sessions_path, method: :post, local: true, class: "grid gap-2 sm:grid-cols-[1fr_1fr_5rem_auto]" do |f| %>
+          <div role="group" class="field">
             <%= f.label :key %>
             <%= f.text_field :key, placeholder: "session_abc", class: "input" %>
           </div>
-          <div role="group" class="field col-span-4">
+          <div role="group" class="field">
             <%= f.label :value %>
             <%= f.text_field :value, placeholder: "token-xyz", class: "input" %>
           </div>
-          <div role="group" class="field col-span-2">
+          <div role="group" class="field">
             <%= f.label :ttl, "TTL (s)" %>
             <%= f.number_field :ttl, min: 1, placeholder: "none", class: "input" %>
           </div>
-          <div class="col-span-2 flex items-end">
+          <div class="flex items-end">
             <%= f.submit "Save", class: "btn w-full" %>
           </div>
         <% end %>
@@ -79,7 +79,7 @@
     </div>
   </div>
 
-  <div class="md:col-span-5">
+  <div class="lg:col-span-5">
     <div class="card h-full">
       <header><h2>Lookup</h2></header>
       <section>
@@ -117,7 +117,7 @@
           <% @entries.each do |e| %>
             <tr>
               <td><code><%= e.key %></code></td>
-              <td><code><%= e.value %></code></td>
+              <td class="max-w-64 truncate sm:max-w-md" title="<%= e.value %>"><code><%= e.value %></code></td>
               <td class="text-end">
                 <%= button_to kv_session_path(key: e.key), method: :delete, data: { turbo_confirm: "Sure?" }, class: "btn text-destructive", "data-variant": "ghost", "data-size": "icon-sm" do %>
                   <i class="ti ti-trash"></i>

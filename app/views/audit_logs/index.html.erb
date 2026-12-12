@@ -78,7 +78,7 @@
     </header>
     <section>
       <% if @as_of_ms %>
-        <div class="table-container" style="max-height: 320px; overflow-y: auto;">
+        <div class="table-container table-scroll">
           <table class="table">
             <thead><tr><th>Actor</th><th>Action</th><th>Context</th></tr></thead>
             <tbody>
@@ -134,11 +134,11 @@
     <div class="card-action text-muted-foreground text-sm"><%= @logs.size %> rows · plain ActiveRecord</div>
   </header>
   <section>
-    <div class="table-container">
+    <div class="table-container table-scroll">
       <table class="table">
         <thead>
           <tr>
-            <th>Recorded at</th>
+            <th>Recorded at (UTC)</th>
             <th>Actor</th>
             <th>Action</th>
             <th>Target</th>
@@ -149,11 +149,11 @@
         <tbody>
           <% @logs.each do |log| %>
             <tr>
-              <td class="text-muted-foreground text-sm"><%= log.recorded_at %></td>
+              <td class="text-muted-foreground text-sm" title="<%= log.recorded_at %>"><%= log.recorded_at.to_s.sub("T", " ").delete_suffix("Z") %></td>
               <td><%= log.actor %></td>
               <td><span class="badge text-blue-600" data-variant="outline"><%= log.action %></span></td>
               <td><code><%= log.target %></code></td>
-              <td class="text-muted-foreground text-sm"><code><%= log.context %></code></td>
+              <td class="text-muted-foreground max-w-64 truncate text-sm" title="<%= log.context %>"><code><%= log.context %></code></td>
               <td class="text-muted-foreground text-sm"><code><%= log.id %></code></td>
             </tr>
           <% end %>
@@ -176,7 +176,7 @@
     <div class="card-action text-muted-foreground text-sm"><%= @versions.size %> committed versions</div>
   </header>
   <section>
-    <div class="table-container">
+    <div class="table-container table-scroll">
       <table class="table">
         <thead>
           <tr>

@@ -23,6 +23,77 @@
             src="https://cdn.jsdelivr.net/npm/@hotwired/turbo@8.0.23/dist/turbo.es2017-esm.min.js"
             integrity="sha384-30xj23yZCxfjTlTA5+MpucLhQbkG4R+JxcbUo8fIZUp/4rdEHdpkOW1opBs2xd/p"
             crossorigin="anonymous"></script>
+    <style type="text/tailwindcss">
+      /* The Tailwind browser build does not read Basecoat's stylesheet, so
+         it knows none of the theme tokens: without this map, utilities
+         such as text-muted-foreground or bg-muted generate no CSS. */
+      @theme inline {
+        --color-background: var(--background);
+        --color-foreground: var(--foreground);
+        --color-card: var(--card);
+        --color-card-foreground: var(--card-foreground);
+        --color-popover: var(--popover);
+        --color-popover-foreground: var(--popover-foreground);
+        --color-primary: var(--primary);
+        --color-primary-foreground: var(--primary-foreground);
+        --color-secondary: var(--secondary);
+        --color-secondary-foreground: var(--secondary-foreground);
+        --color-muted: var(--muted);
+        --color-muted-foreground: var(--muted-foreground);
+        --color-accent: var(--accent);
+        --color-accent-foreground: var(--accent-foreground);
+        --color-destructive: var(--destructive);
+        --color-border: var(--border);
+        --color-input: var(--input);
+        --color-ring: var(--ring);
+      }
+      @layer base {
+        /* Tailwind's preflight loads after Basecoat and resets every
+           border to currentColor; restore the theme border colour. */
+        *, ::before, ::after, ::backdrop, ::file-selector-button {
+          border-color: var(--color-border);
+        }
+        /* A grid or card child defaults to min-width: auto, so one long
+           <pre> or table widens the whole page on a narrow screen. */
+        main .grid > *, .card, .card > * {
+          min-width: 0;
+        }
+        .table :is(td, th) {
+          font-variant-numeric: tabular-nums;
+        }
+        .table tbody tr:hover {
+          background: color-mix(in oklab, var(--muted) 60%, transparent);
+        }
+        /* Long result sets scroll inside their card under a pinned header. */
+        .table-scroll {
+          max-height: 26rem;
+          overflow-y: auto;
+        }
+        .table-scroll thead th {
+          position: sticky;
+          top: 0;
+          z-index: 1;
+          background: var(--card);
+          box-shadow: inset 0 -1px 0 var(--border);
+        }
+      }
+      @layer components {
+        /* Basecoat gives .select a fixed width; inside a field it fills
+           the column like .input does. */
+        .field > .select {
+          width: 100%;
+        }
+        /* In a narrow card the action sits under the title; beside it,
+           it squeezes the title into one word per line. */
+        @container card-header (max-width: 20rem) {
+          .card > header > .card-action {
+            grid-column-start: 1;
+            grid-row: auto;
+            justify-self: start;
+          }
+        }
+      }
+    </style>
     <style>
       /* Basecoat keys alert icon layout on a direct <svg> child; mirror
          those rules for the Tabler icon font we use instead. */
@@ -60,10 +131,17 @@
         border: 1px solid var(--border);
         border-radius: calc(var(--radius) - 4px);
         padding: calc(var(--spacing) * 0.5) calc(var(--spacing) * 1.5);
-        white-space: nowrap;
+        overflow-wrap: anywhere;
+        box-decoration-break: clone;
+        -webkit-box-decoration-break: clone;
       }
       pre code {
         font-size: inherit;
+      }
+      /* The use-case SQL is one long line per query: wrap it. */
+      #use-case pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
       }
     </style>
   </head>

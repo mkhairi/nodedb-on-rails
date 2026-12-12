@@ -58,7 +58,7 @@
         </div>
       </header>
       <section>
-        <div class="table-container" style="max-height: 320px; overflow-y: auto;">
+        <div class="table-container table-scroll">
           <table class="table">
             <thead><tr><th>Bucket (UTC)</th><th>Host</th><th class="text-end">Min</th><th class="text-end">Avg</th><th class="text-end">Max</th><th class="text-end">Points</th></tr></thead>
             <tbody>
@@ -167,14 +167,14 @@
     <div class="card">
       <header><h2>Record a point</h2></header>
       <section>
-        <%= form_with url: metrics_path, method: :post, local: true, class: "grid grid-cols-12 gap-2" do |f| %>
-          <div class="col-span-5">
+        <%= form_with url: metrics_path, method: :post, local: true, class: "grid gap-2 sm:grid-cols-12" do |f| %>
+          <div class="sm:col-span-5">
             <%= f.text_field :host, value: "web-01", class: "input", placeholder: "host" %>
           </div>
-          <div class="col-span-4">
+          <div class="sm:col-span-4">
             <%= f.text_field :value, value: "0.5", class: "input", placeholder: "value" %>
           </div>
-          <div class="col-span-3">
+          <div class="sm:col-span-3">
             <%= f.submit "Add", class: "btn w-full" %>
           </div>
         <% end %>
@@ -190,9 +190,9 @@
         <h2>Avg value / 1-minute bucket</h2>
       </header>
       <section>
-        <div class="table-container">
+        <div class="table-container table-scroll">
           <table class="table">
-            <thead><tr><th>Bucket</th><th>Host</th><th class="text-end">Avg</th></tr></thead>
+            <thead><tr><th>Bucket (UTC)</th><th>Host</th><th class="text-end">Avg</th></tr></thead>
             <tbody>
               <% if @buckets.empty? %>
                 <tr><td colspan="3" class="text-muted-foreground">
@@ -201,7 +201,7 @@
               <% else %>
                 <% @buckets.each do |b| %>
                   <tr>
-                    <td class="text-sm"><code><%= b["bucket"] %></code></td>
+                    <td class="text-sm"><code><%= Metric.time_from(b["bucket"]).strftime("%Y-%m-%d %H:%M") %></code></td>
                     <td><%= b["host"] %></td>
                     <td class="text-end"><code><%= b["avg_value"] %></code></td>
                   </tr>
@@ -217,16 +217,16 @@
     <div class="card h-full">
       <header><h2>Recent points</h2></header>
       <section>
-        <div class="table-container">
+        <div class="table-container table-scroll">
           <table class="table">
-            <thead><tr><th>Timestamp</th><th>Host</th><th class="text-end">Value</th></tr></thead>
+            <thead><tr><th>Timestamp (UTC)</th><th>Host</th><th class="text-end">Value</th></tr></thead>
             <tbody>
               <% if @metrics.empty? %>
                 <tr><td colspan="3" class="text-muted-foreground">No metrics yet — add one or run <code>bin/rails runner db/seeds.rb</code>.</td></tr>
               <% else %>
                 <% @metrics.each do |m| %>
                   <tr>
-                    <td class="text-sm"><code><%= m.ts %></code></td>
+                    <td class="text-sm"><code><%= Metric.time_from(m.ts).strftime("%Y-%m-%d %H:%M:%S") %></code></td>
                     <td><span class="badge text-blue-600" data-variant="outline"><%= m.host %></span></td>
                     <td class="text-end"><code><%= m.value %></code></td>
                   </tr>
