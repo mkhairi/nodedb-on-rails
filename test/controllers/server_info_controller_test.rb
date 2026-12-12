@@ -73,10 +73,12 @@ class ServerInfoControllerTest < ActionDispatch::IntegrationTest
 
   test "GET /server_info shows the active transport badge" do
     get server_info_path
+    # `dd`: the Transport row. The layout also renders a transport badge
+    # inside `main` (mobile header), which would match a bare `main .badge`.
     if native?
-      assert_match(/native/, response.body)
+      assert_select "main dd .badge", text: /native/
     else
-      assert_match(/pgwire/, response.body)
+      assert_select "main dd .badge", text: /pgwire/
     end
   end
 end
