@@ -12,6 +12,7 @@ class PagesController < ApplicationController
     "social"    => -> { SocialNode.count },
     "metrics"   => -> { Metric.count },
     "columnar"  => -> { PageView.count },
+    "array"     => -> { ElevationGrid.cell_count },
     "vectors"   => -> { Embedding.count },
     "kv"        => -> { KvSession.count },
     "audit"     => -> { AuditLog.count },

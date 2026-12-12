@@ -1,0 +1,235 @@
+<% window_params = { lon_min: @window[:lon].begin, lon_max: @window[:lon].end, lat_min: @window[:lat].begin, lat_max: @window[:lat].end } %>
+<% band_name = @band == "lat" ? "latitude" : "longitude" %>
+<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+  <div>
+    <h1 class="text-2xl font-semibold tracking-tight">Array</h1>
+    <div class="text-muted-foreground"><%= pluralize(@total, "cell") %> · NodeDB array engine (<code>elevation</code>)</div>
+  </div>
+</div>
+
+<% if @error %>
+  <div class="alert mt-4" role="alert">
+    <i class="ti ti-alert-circle"></i>
+    <h2><%= @error %></h2>
+  </div>
+<% end %>
+
+<% if @slice_sql %>
+  <%= render "shared/use_case",
+        title: "terrain survey grid",
+        scenario: "A survey team records the height of a terrain grid, one cell per lon and lat. The team walks transects, so most of the grid stays blank. An array stores only the cells written and reads a window of them in one call. The page reads a window, averages the height per lat or lon, and counts the cells.",
+        features: ["array engine", "ARRAY_SLICE", "ARRAY_AGG", "Hilbert cell order", "upsert by coordinates"],
+        queries: [
+          ["Cells in the window", @slice_sql],
+          ["Mean height per #{band_name}. Count and max run the same call with another reducer.", @band_sql],
+          ["Cells stored", @count_sql]
+        ] %>
+
+  <div class="card mt-4" id="window">
+    <header><h2>Window</h2></header>
+    <section>
+      <%= form_with url: elevation_grids_path, method: :get, local: true, class: "grid gap-2 sm:grid-cols-2 lg:grid-cols-5" do |f| %>
+        <%= hidden_field_tag :band, @band %>
+        <div role="group" class="field">
+          <%= f.label :lon_min, "Lon from" %>
+          <%= f.number_field :lon_min, value: @window[:lon].begin, min: 0, max: ElevationGrid::SIZE - 1, step: 1, class: "input min-h-11" %>
+        </div>
+        <div role="group" class="field">
+          <%= f.label :lon_max, "Lon to" %>
+          <%= f.number_field :lon_max, value: @window[:lon].end, min: 0, max: ElevationGrid::SIZE - 1, step: 1, class: "input min-h-11" %>
+        </div>
+        <div role="group" class="field">
+          <%= f.label :lat_min, "Lat from" %>
+          <%= f.number_field :lat_min, value: @window[:lat].begin, min: 0, max: ElevationGrid::SIZE - 1, step: 1, class: "input min-h-11" %>
+        </div>
+        <div role="group" class="field">
+          <%= f.label :lat_max, "Lat to" %>
+          <%= f.number_field :lat_max, value: @window[:lat].end, min: 0, max: ElevationGrid::SIZE - 1, step: 1, class: "input min-h-11" %>
+        </div>
+        <div class="flex items-end">
+          <%= f.submit "Show window", name: nil, class: "btn w-full min-h-11" %>
+        </div>
+      <% end %>
+      <p class="text-muted-foreground text-sm mt-2 mb-0">
+        <%= pluralize(@cells.size, "cell") %> in this window, <%= number_with_delimiter(@total) %> stored of <%= ElevationGrid::SIZE**2 %>.
+      </p>
+    </section>
+  </div>
+
+  <div class="card mt-4" id="heatmap">
+    <header>
+      <h2>Heatmap</h2>
+      <div class="card-action text-muted-foreground text-sm">lat <%= @window[:lat].end %> on top, height in metres</div>
+    </header>
+    <section>
+      <% if @cells.empty? %>
+        <p class="text-muted-foreground">No cells in this window. Run <code>bin/rails runner db/seeds.rb</code>.</p>
+      <% end %>
+      <div id="heatmap-chart" class="w-full"
+           data-series="<%= @series.to_json %>"
+           data-ranges="<%= ElevationGrid.height_ranges.to_json %>"></div>
+      <p class="text-muted-foreground text-sm mt-2 mb-0">A blank cell is not surveyed.</p>
+    </section>
+  </div>
+<% end %>
+
+<div class="grid gap-4 mt-4 lg:grid-cols-2">
+  <div class="card h-full" id="bands">
+    <header>
+      <h2>Per <%= band_name %></h2>
+      <div class="card-action flex gap-1">
+        <%= link_to "By latitude", elevation_grids_path(window_params.merge(band: "lat")), class: "btn", data: { variant: (@band == "lat" ? "secondary" : "outline"), size: "sm" } %>
+        <%= link_to "By longitude", elevation_grids_path(window_params.merge(band: "lon")), class: "btn", data: { variant: (@band == "lon" ? "secondary" : "outline"), size: "sm" } %>
+      </div>
+    </header>
+    <section>
+      <div class="table-container table-scroll">
+        <table class="table">
+          <thead><tr><th><%= band_name.capitalize %></th><th class="text-end">Cells</th><th class="text-end">Mean height (m)</th><th class="text-end">Max height (m)</th></tr></thead>
+          <tbody>
+            <% @bands.each do |row| %>
+              <tr>
+                <td><code><%= row[:band] %></code></td>
+                <td class="text-end"><%= number_with_delimiter(row[:count]) %></td>
+                <td class="text-end"><code><%= row[:mean].round(1) %></code></td>
+                <td class="text-end"><code><%= row[:max].round(1) %></code></td>
+              </tr>
+            <% end %>
+            <% if @bands.empty? %>
+              <tr><td colspan="4" class="text-muted-foreground">No cells in this window.</td></tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+      <p class="text-muted-foreground text-sm mt-2 mb-0">
+        Three <code>ARRAY_AGG</code> calls (count, mean, max) over this window, merged by <%= @band %>.
+      </p>
+    </section>
+  </div>
+
+  <div class="card h-full" id="survey">
+    <header><h2>Survey a cell</h2></header>
+    <section>
+      <%= form_with url: elevation_grids_path, method: :post, local: true, class: "grid gap-2 sm:grid-cols-2" do |f| %>
+        <div role="group" class="field">
+          <%= f.label :lon, "Lon" %>
+          <%= f.number_field :lon, value: 12, min: 0, max: ElevationGrid::SIZE - 1, step: 1, class: "input min-h-11" %>
+        </div>
+        <div role="group" class="field">
+          <%= f.label :lat, "Lat" %>
+          <%= f.number_field :lat, value: 7, min: 0, max: ElevationGrid::SIZE - 1, step: 1, class: "input min-h-11" %>
+        </div>
+        <div role="group" class="field">
+          <%= f.label :height, "Height (m)" %>
+          <%= f.number_field :height, value: 42.5, min: ElevationGrid::HEIGHT_RANGE.begin.to_i, max: ElevationGrid::HEIGHT_RANGE.end.to_i, step: "any", class: "input min-h-11" %>
+        </div>
+        <div role="group" class="field">
+          <%= f.label :label, "Label" %>
+          <%= f.select :label, ElevationGrid::LABELS, {}, { class: "select min-h-11" } %>
+        </div>
+        <div class="sm:col-span-2">
+          <%= f.submit "Survey", class: "btn w-full min-h-11" %>
+        </div>
+      <% end %>
+      <p class="text-muted-foreground text-sm mt-2 mb-0">
+        A cell at existing coordinates is overwritten. Each write ends with <code>ARRAY_FLUSH</code>.
+      </p>
+
+      <h3 class="mt-4 mb-2 text-sm font-medium">Remove a cell</h3>
+      <%= form_with url: cell_elevation_grids_path, method: :delete, local: true, class: "grid gap-2 sm:grid-cols-3" do |f| %>
+        <div role="group" class="field">
+          <%= f.label :lon, "Lon", for: "remove_lon" %>
+          <%= f.number_field :lon, id: "remove_lon", value: 12, min: 0, max: ElevationGrid::SIZE - 1, step: 1, class: "input min-h-11" %>
+        </div>
+        <div role="group" class="field">
+          <%= f.label :lat, "Lat", for: "remove_lat" %>
+          <%= f.number_field :lat, id: "remove_lat", value: 7, min: 0, max: ElevationGrid::SIZE - 1, step: 1, class: "input min-h-11" %>
+        </div>
+        <div class="flex items-end">
+          <%= f.submit "Remove", class: "btn w-full min-h-11", data: { variant: "outline" } %>
+        </div>
+      <% end %>
+    </section>
+  </div>
+</div>
+
+<script id="apexcharts-cdn"
+        src="https://cdn.jsdelivr.net/npm/apexcharts@5.16.0/dist/apexcharts.min.js"
+        integrity="sha384-ev+0gnMiCR/xVXDO/DIRntnh/SqpByfMpm3uB8SFR/IkPnsSdZHnyi/NDdUZUXOv"
+        crossorigin="anonymous"></script>
+<script>
+  (function () {
+    // Under Turbo Drive body swaps the external script above loads async,
+    // so wait for it instead of assuming ApexCharts is already defined.
+    function start() {
+    const el = document.getElementById("heatmap-chart");
+    if (!el) return;
+    const series = JSON.parse(el.dataset.series);
+    if (!series.length) return;
+
+    const dark = () => document.documentElement.classList.contains("dark");
+    const look = () => ({
+      theme:   { mode: dark() ? "dark" : "light" },
+      chart:   { background: "transparent", foreColor: dark() ? "#a1a1aa" : "#52525b" },
+      grid:    { borderColor: dark() ? "rgba(255,255,255,0.12)" : "#e5e7eb" },
+      tooltip: { theme: dark() ? "dark" : "light" }
+    });
+
+    // One flat colour per label band. The band limits come from ElevationGrid.
+    const colors = { valley: "#60a5fa", plain: "#4ade80", slope: "#fbbf24", ridge: "#f87171" };
+    const ranges = JSON.parse(el.dataset.ranges).map(r => ({ ...r, color: colors[r.name] }));
+
+    // A cell nobody surveyed has y null. A null compares as 0, which sits in
+    // the valley band, so the chart gets a value below every real height and
+    // a range of its own with a faint neutral fill.
+    const EMPTY = -1000000;
+    ranges.push({ from: EMPTY, to: EMPTY, color: "rgba(128, 128, 128, 0.12)", name: "not surveyed" });
+    const cells = series.map(row => ({
+      name: row.name,
+      // x goes in as text. A numeric x makes ApexCharts size each cell for
+      // a domain that starts at 0, so a window that starts higher draws short.
+      data: row.data.map(point => ({ x: String(point.x), y: point.y == null ? EMPTY : point.y }))
+    }));
+
+    const chart = new ApexCharts(el, {
+      // look() supplies theme and grid; chart and tooltip merge below.
+      ...look(),
+      chart: { type: "heatmap", height: Math.max(240, series.length * 16 + 110),
+               toolbar: { show: false }, zoom: { enabled: false }, ...look().chart },
+      series: cells,
+      plotOptions: { heatmap: { radius: 0, enableShades: false, colorScale: { ranges: ranges } } },
+      dataLabels: { enabled: false },
+      stroke: { width: 0 },
+      legend: { position: "bottom" },
+      // A wide window labels every fifth column, so the labels stay apart
+      // on a narrow screen.
+      xaxis: { type: "category", title: { text: "lon" }, tooltip: { enabled: false },
+               labels: { rotate: 0, formatter: v => (cells[0].data.length > 16 && v % 5 !== 0) ? "" : v } },
+      yaxis: { title: { text: "lat" } },
+      tooltip: {
+        ...look().tooltip,
+        // Reads the parsed series, which still has null for a blank cell.
+        custom: ({ seriesIndex, dataPointIndex }) => {
+          const row = series[seriesIndex];
+          const point = row.data[dataPointIndex];
+          const height = point.y == null ? "not surveyed" : point.y.toFixed(1) + " m";
+          return '<div class="px-2 py-1 text-sm">lon ' + point.x + ", lat " + row.name + ": " + height + "</div>";
+        }
+      }
+    });
+    chart.render();
+
+    const onTheme = () => chart.updateOptions(look());
+    document.addEventListener("themechange", onTheme);
+    // Drop the theme listener and the chart when Turbo swaps the page out,
+    // so none outlives its page.
+    document.addEventListener("turbo:before-render", () => {
+      document.removeEventListener("themechange", onTheme);
+      chart.destroy();
+    }, { once: true });
+    }
+
+    if (window.ApexCharts) start();
+    else document.getElementById("apexcharts-cdn").addEventListener("load", start, { once: true });
+  })();
+</script>
