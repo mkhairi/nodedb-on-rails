@@ -36,6 +36,7 @@ over both the pgwire and native transports.
 | `/elevation_grids` | array engine (`CREATE ARRAY`, `ARRAY_SLICE`, `ARRAY_AGG`), raw SQL because the adapter has no array helper. Use case: a terrain survey grid with window reads, per-lat and per-lon aggregates and upsert by coordinates |
 | `/embeddings` | vector search (`NodeDB::Vector`). Use case: an article catalog with an undeclared `topic` field on a schemaless collection |
 | `/embeddings/hybrid` | hybrid search: `bm25_score` and `vector_distance` ranks fused with `rrf_score`. Use case: article search that reads words and meaning |
+| `/sparse_docs` | sparse vector search: a `SPARSEVECTOR` column ranked by `sparse_score` dot product, plain AR writes. Use case: support-article search with weighted keywords from a fixed vocabulary |
 | `/kv_sessions` | KV engine (`NodeDB::KV`). Use case: sessions with a TTL, a `KV_INCR` counter and `RATE_CHECK` rate limits |
 | `/audit_logs` | bitemporal collection — plain AR writes + `NodeDB::Bitemporal` time-travel reads. Use case: a deploy trail that keeps its corrections, read `AS OF SYSTEM TIME` |
 | `/stored_files` | file store — metadata in document_strict, body in kv, storage summed per content type |
@@ -68,11 +69,11 @@ nodedb-on-rails/
 │   └── database.yml               # adapter: nodedb; transport/port/db via NODEDB_* env
 ├── app/
 │   ├── controllers/               # articles, posts, locations, social_nodes, metrics, page_views,
-│   │                              # elevation_grids, embeddings, kv_sessions, audit_logs, tenants, server_info
+│   │                              # elevation_grids, embeddings, sparse_docs, kv_sessions, audit_logs, tenants, server_info
 │   ├── models/                    # one model per engine + Tenant/TenantSession pair
 │   └── views/                     # Tabler-based pages, one folder per demo
-├── db/migrate/                    # 001-015 — engine-aware create_* helpers per collection, plus column additions
-├── scripts/feature_smoke.rb       # 64-check end-to-end engine smoke (both transports)
+├── db/migrate/                    # 001-016 — engine-aware create_* helpers per collection, plus column additions
+├── scripts/feature_smoke.rb       # 67-check end-to-end engine smoke (both transports)
 └── lib/tasks/test_both_transports.rake
 ```
 
@@ -129,7 +130,7 @@ NODEDB_TRANSPORT=native bundle exec rails server -p 3737 -b 127.0.0.1
 ```
 
 The native transport matches pgwire on current upstream (retested
-2026-12-13): `feature_smoke` passes 64/64 on pgwire and on native. The
+2026-12-14): `feature_smoke` passes 67/67 on pgwire and on native. The
 native leg needs `nodedb-ruby` 0.1.0.alpha.14 or later, which decodes a
 geometry cell. The minitest suite is green on both legs
 (`rake test:both_transports`). pgwire remains the documented primary
@@ -312,10 +313,10 @@ use of this demo are summarised under *Operating notes* above.
 ## Test results
 
 Verified against upstream `main`, both transports. The first two lines
-were run on `05905cb68` (2026-12-13), the last two on 2026-07-05:
+were run on `05905cb68` (2026-12-14), the last two on 2026-07-05:
 
-- `scripts/feature_smoke.rb` — **64/64** over pgwire, **64/64** over native
+- `scripts/feature_smoke.rb` — **67/67** over pgwire, **67/67** over native
   (every engine end-to-end, including the tenants isolation proof)
-- `rake test:both_transports` — **114 runs, 0 failures, 0 skips** on both legs
+- `rake test:both_transports` — **121 runs, 0 failures, 0 skips** on both legs
 - Adapter RSpec suite — **92 examples, 0 failures**
 - CRUD walkthrough — all 7 REST verbs pass against a live NodeDB build

@@ -8,7 +8,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_match(/NodeDB on Rails/, response.body)
     # one card per engine demo
-    %w[Articles Timeseries Array Tenants].each { |label| assert_match(label, response.body) }
+    %w[Articles Timeseries Array Sparse Tenants].each { |label| assert_match(label, response.body) }
     assert_match(/disposable data only/i, response.body)
 
     # Layout: Docs pinned in the sidebar Help group, runtime versions in
@@ -53,7 +53,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
   test "GET /docs renders every section anchor" do
     get docs_path
     assert_response :success
-    %w[setup transports documents fts spatial graph timeseries columnar array vector hybrid kv
+    %w[setup transports documents fts spatial graph timeseries columnar array vector hybrid sparse kv
        bitemporal tenants adapter operating-notes].each do |anchor|
       assert_match(/id="#{anchor}"/, response.body)
     end
