@@ -5,18 +5,15 @@ class Metric < ApplicationRecord
 
   # The collection declares its TIME_KEY column as `timestamp`, the name
   # `NodeDB::SQL::Timeseries` filters on. `ts` is the user-facing accessor
-  # and always returns a Time: the native transport hands the attribute
-  # back as `[microseconds]`, and native decoding is on hold upstream of
-  # this app.
+  # and always returns a Time.
   def ts
     self.class.time_from(self[:timestamp])
   end
 
   # A timestamp column or a time_bucket() value as a Time, on either
-  # transport.
+  # transport. A raw row carries it as ISO 8601 text.
   def self.time_from(value)
     case value
-    when Array  then Time.at(0, value.first, :usec).utc
     when String then Time.zone.parse(value).utc
     else value
     end

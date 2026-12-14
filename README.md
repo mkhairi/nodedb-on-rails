@@ -2,8 +2,8 @@
 
 > ## ⚠️ ALPHA DEMO — DO NOT USE IN PRODUCTION
 >
-> Depends on `activerecord-nodedb-adapter` (**`0.1.0.alpha.20`**) and
-> `nodedb-ruby` (**`0.1.0.alpha.14`**), both **experimental and never
+> Depends on `activerecord-nodedb-adapter` (**`0.1.0.alpha.21`**) and
+> `nodedb-ruby` (**`0.1.0.alpha.15`**), both **experimental and never
 > tested in production**. This app exists solely as an end-to-end smoke
 > test for the adapter stack.
 >
@@ -55,9 +55,9 @@ widget.
 | Ruby     | 4.0.1 (mise-managed) |
 | Rails    | 8.1.4.1 |
 | Puma     | 8.1.4 |
-| Adapter  | `activerecord-nodedb-adapter` 0.1.0.alpha.20 |
-| Core lib | `nodedb-ruby` 0.1.0.alpha.14 |
-| NodeDB   | **0.7.0-dev, upstream `main` at `05905cb68` or newer** — local source build (`../nodedb`), pgwire `127.0.0.1:6432`, native `:6433` |
+| Adapter  | `activerecord-nodedb-adapter` 0.1.0.alpha.21 |
+| Core lib | `nodedb-ruby` 0.1.0.alpha.15 |
+| NodeDB   | **0.7.0-dev, upstream `main` at `cab3268e4` or newer** — local source build (`../nodedb`), pgwire `127.0.0.1:6432`, native `:6433` |
 | UI       | Basecoat 1.4.5, Tailwind CSS browser 4.3.5, Tabler Icons 3.56.0, Turbo 8.0.23 (CDN, pinned with SRI) |
 
 ## Layout
@@ -132,8 +132,8 @@ NODEDB_TRANSPORT=native bundle exec rails server -p 3737 -b 127.0.0.1
 
 The native transport matches pgwire on current upstream (retested
 2026-12-14): `feature_smoke` passes 70/70 on pgwire and on native. The
-native leg needs `nodedb-ruby` 0.1.0.alpha.14 or later, which decodes a
-geometry cell. The minitest suite is green on both legs
+native leg needs `nodedb-ruby` 0.1.0.alpha.15 or later, which decodes
+geometry, timestamp and numeric cells to the text pgwire returns. The minitest suite is green on both legs
 (`rake test:both_transports`). pgwire remains the documented primary
 transport — the hand-rolled native client will be replaced by
 NodeDB's official SDK once one ships. `/server_info` shows the active
