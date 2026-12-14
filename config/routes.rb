@@ -85,4 +85,7 @@ Rails.application.routes.draw do
 
   # Sparse vector demo (SparseDoc model -> sparse_docs collection).
   resources :sparse_docs, only: %i[index create destroy]
+
+  # CRDT collection demo (CrdtNote model -> crdt_notes collection).
+  resources :crdt_notes, only: %i[index create update destroy]
 end

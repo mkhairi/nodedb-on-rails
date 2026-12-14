@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 16) do
+ActiveRecord::Schema[8.1].define(version: 17) do
   create_document_strict "articles" do |t|
     t.column :id, "TEXT PRIMARY KEY"
     t.column :title, "text"
@@ -26,6 +26,12 @@ ActiveRecord::Schema[8.1].define(version: 16) do
     t.column :target, "text"
     t.column :context, "text"
     t.column :recorded_at, "text"
+  end
+
+  create_collection "crdt_notes" do |t|
+    t.column :id, "TEXT PRIMARY KEY"
+    t.column :title, "text"
+    t.column :body, "text"
   end
 
   # array "elevation" not dumped: schema.rb cannot recreate it. Run CREATE ARRAY by hand.

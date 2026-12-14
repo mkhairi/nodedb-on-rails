@@ -39,6 +39,7 @@ class FeatureSmoke
       section_vector_engine
       section_hybrid_search
       section_sparse_search
+      section_crdt_notes
       section_idiomatic_where
       section_natural_key_pk
       section_bitemporal_audit
@@ -656,6 +657,48 @@ class FeatureSmoke
     @conn.execute("DELETE FROM #{coll} WHERE id = 's1'")
     hits = SparseDoc.search(query, table: coll).map { |hit| [hit[:id], hit[:score]] }
     record("sparse.reindex", (hits == [["s2", 5.0]] ? :ok : :fail), hits.inspect)
+  ensure
+    @conn.execute("DROP COLLECTION #{coll} PURGE") rescue nil
+  end
+
+  # Own temp CRDT collection, so the demo notes and their state stay
+  # untouched. An anonymous model writes, and CrdtNote reads the state.
+  def section_crdt_notes
+    puts
+    puts "=== CRDT collection (crdt_state) ==="
+    coll   = "smoke_crdt_#{SecureRandom.hex(3)}"
+    checks = %w[crdt.snapshot crdt.field_update crdt.delete]
+    begin
+      @conn.create_collection(coll.to_sym, engine_options: { crdt: "true" }) do |t|
+        t.column :id,    "TEXT PRIMARY KEY"
+        t.column :title, :text
+        t.column :body,  :text
+      end
+      klass = Class.new(ApplicationRecord) { def self.name = "SmokeCrdtNote" }
+      klass.table_name  = coll
+      klass.primary_key = "id"
+      klass.create!(id: "c1", title: "Ridge camp", body: "Tents at the north ridge.")
+    rescue => e
+      detail = "setup: #{e.class}: #{e.message[0, 200]}"
+      checks.each { |name| record(name, :error, detail) }
+      return
+    end
+
+    state = CrdtNote.state("c1", table: coll)
+    record("crdt.snapshot", (state.start_with?("loro") ? :ok : :fail), "bytes=#{state.bytesize}")
+
+    # 400 hex characters appended to the body grow the state by far more
+    # than the size noise of a small edit.
+    body = "Tents at the north ridge. #{SecureRandom.hex(200)}"
+    klass.find("c1").update!(body: body)
+    after = CrdtNote.state("c1", table: coll)
+    row   = klass.find("c1")
+    ok    = row.title == "Ridge camp" && row.body == body && after.bytesize > state.bytesize
+    record("crdt.field_update", (ok ? :ok : :fail), "title=#{row.title.inspect} bytes=#{state.bytesize}->#{after.bytesize}")
+
+    klass.where(id: "c1").delete_all
+    gone = CrdtNote.state_size("c1", table: coll).nil? && !klass.exists?("c1")
+    record("crdt.delete", (gone ? :ok : :fail), "state_size=#{CrdtNote.state_size('c1', table: coll).inspect}")
   ensure
     @conn.execute("DROP COLLECTION #{coll} PURGE") rescue nil
   end
