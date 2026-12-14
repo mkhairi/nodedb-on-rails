@@ -34,7 +34,11 @@ ActiveRecord::Schema[8.1].define(version: 17) do
     t.column :body, "text"
   end
 
-  # array "elevation" not dumped: schema.rb cannot recreate it. Run CREATE ARRAY by hand.
+  # Cell order, tile order, GEOREF and WITH options are not in DESCRIBE: the server defaults apply.
+  create_array "elevation",
+    dims: {lon: "INT64 [0..29]", lat: "INT64 [0..29]"},
+    attrs: {height: "FLOAT64", label: "STRING"},
+    tile_extents: [10, 10]
 
   create_collection "embeddings"
 
