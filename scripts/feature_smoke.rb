@@ -38,6 +38,7 @@ class FeatureSmoke
       section_fts_engine
       section_vector_engine
       section_hybrid_search
+      section_sparse_search
       section_idiomatic_where
       section_natural_key_pk
       section_bitemporal_audit
@@ -614,6 +615,47 @@ class FeatureSmoke
     rescue => e
       record("hybrid.topic_filter", :error, "#{e.class}: #{e.message[0, 200]}")
     end
+  ensure
+    @conn.execute("DROP COLLECTION #{coll} PURGE") rescue nil
+  end
+
+  # Own temp collection, so the demo docs stay untouched. SparseDoc builds the
+  # literals and runs its ranking subquery against the temp collection.
+  def section_sparse_search
+    puts
+    puts "=== Sparse search (SPARSEVECTOR + sparse_score) ==="
+    coll   = "smoke_sparse_#{SecureRandom.hex(3)}"
+    checks = %w[sparse.rank sparse.read_back sparse.reindex]
+    begin
+      @conn.create_document_strict(coll.to_sym) do |t|
+        t.column :id,    "TEXT PRIMARY KEY"
+        t.column :title, :text
+        t.column :body,  :text
+        t.column :terms, "SPARSEVECTOR"
+      end
+      # s1 = {0: 3.0, 11: 1.0}, s2 = {10: 1.0, 11: 2.0}, s3 = {12: 1.0}.
+      { "s1" => "rust rust rust cache", "s2" => "cache cache latency", "s3" => "security" }.each do |id, text|
+        @conn.execute("INSERT INTO #{coll} (id, title, body, terms) VALUES (#{@conn.quote(id)}, " \
+                      "#{@conn.quote(text)}, '', '#{SparseDoc.literal(SparseDoc.weights(text))}')")
+      end
+    rescue => e
+      detail = "setup: #{e.class}: #{e.message[0, 200]}"
+      checks.each { |name| record(name, :error, detail) }
+      return
+    end
+
+    # Query {0: 1.0, 11: 1.0}: s1 scores 3 + 1, s2 scores 2, s3 shares no dimension.
+    query = SparseDoc.weights("rust cache")
+    hits  = SparseDoc.search(query, table: coll).map { |hit| [hit[:id], hit[:score]] }
+    record("sparse.rank", (hits == [["s1", 4.0], ["s2", 2.0]] ? :ok : :fail), hits.inspect)
+
+    stored = @conn.select_value("SELECT terms FROM #{coll} WHERE id = 's1'")
+    record("sparse.read_back", (stored == "{0: 3.0, 11: 1.0}" ? :ok : :fail), stored.inspect)
+
+    @conn.execute("UPDATE #{coll} SET terms = '#{SparseDoc.literal({ 11 => 5.0 })}' WHERE id = 's2'")
+    @conn.execute("DELETE FROM #{coll} WHERE id = 's1'")
+    hits = SparseDoc.search(query, table: coll).map { |hit| [hit[:id], hit[:score]] }
+    record("sparse.reindex", (hits == [["s2", 5.0]] ? :ok : :fail), hits.inspect)
   ensure
     @conn.execute("DROP COLLECTION #{coll} PURGE") rescue nil
   end

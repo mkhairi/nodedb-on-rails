@@ -17,7 +17,7 @@
           <% [
             %w[Setup setup], %w[Transports transports], %w[Documents documents],
             ["Full-text search", "fts"], %w[Spatial spatial], %w[Graph graph],
-            %w[Timeseries timeseries], %w[Columnar columnar], %w[Array array], %w[Vector vector], ["Hybrid search", "hybrid"], ["Key-value", "kv"],
+            %w[Timeseries timeseries], %w[Columnar columnar], %w[Array array], %w[Vector vector], ["Hybrid search", "hybrid"], ["Sparse search", "sparse"], ["Key-value", "kv"],
             %w[Bitemporal bitemporal], %w[Tenants tenants],
             ["Adapter features", "adapter"], ["Operating notes", "operating-notes"]
           ].each do |label, anchor| %>
@@ -282,6 +282,48 @@ Embedding.hybrid_sql(vector: [0.2, 0.9, 0.2], text: "logging recovery", topic: "
         <code>db/seeds.rb</code> deletes and re-inserts the samples to cover
         them. <code>LIMIT</code> is required. Scores arrive as strings on
         pgwire, so the model casts them with <code>to_f</code>.</p>
+      </section>
+    </div>
+
+    <div class="card mt-4" id="sparse">
+      <header><h2>Sparse search — <%= link_to "Sparse docs", sparse_docs_path %></h2></header>
+      <section>
+        <p>A <code>SPARSEVECTOR</code> column stores a weight per dimension and
+        only the dimensions a row uses. <code>sparse_score</code> ranks rows by
+        the dot product of the stored vector and a query vector. Migration 016
+        creates the collection. Writes are plain ActiveRecord, and the vector
+        goes in as a literal string.</p>
+<pre><code>create_document_strict :sparse_docs do |t|
+  t.column :id,    "TEXT PRIMARY KEY"
+  t.column :title, :text
+  t.column :body,  :text
+  t.column :terms, "SPARSEVECTOR"
+end
+
+SparseDoc.create!(id: "sp_01", title: "Rust client quickstart", body: "...")
+# before_validation sets terms = "{0: 3.0, 6: 1.0}" from the vocabulary counts</code></pre>
+        <p>Use case: support-article search with weighted keywords. A fixed
+        vocabulary maps a word to a dimension. Each doc stores the count of
+        each vocabulary word in its title and body. The words a reader types
+        become a query vector with weight 1.0 per occurrence, and unknown words
+        are ignored.</p>
+<pre><code>SELECT s.id, s.title, s.distance
+FROM (SELECT * FROM sparse_docs ORDER BY sparse_score(terms, '{8: 1.0, 9: 1.0}') LIMIT 5) s
+SELECT * FROM sparse_docs</code></pre>
+        <p class="text-muted-foreground text-sm mb-0">Quirks: a top-level
+        <code>SELECT ... ORDER BY sparse_score(...) DESC LIMIT n</code> that
+        also selects the score returns zero rows for this collection on build
+        <code>05905cb68</code>. It returns rows only for a table of <code>id</code>
+        and <code>terms</code> alone where every row matches. The same
+        <code>ORDER BY</code> inside a subquery works, and the outer row carries
+        the dot product in <code>distance</code>. The score arrives as a string
+        on pgwire and a float on native, so the model casts it with
+        <code>to_f</code> and sorts the rows by score. A row that shares no
+        dimension with the query is not in the result. A query literal of
+        <code>{}</code> returns no rows, and a malformed literal raises
+        <code>invalid sparse vector literal</code>. <code>SELECT *</code> reads
+        <code>terms</code> back as text such as <code>{3: 1.0, 7: 2.0}</code>.
+        <code>UPDATE</code> and <code>DELETE</code> re-index the row.</p>
       </section>
     </div>
 

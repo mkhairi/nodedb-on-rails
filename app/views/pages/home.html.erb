@@ -39,6 +39,7 @@
     ["Columnar",          page_views_path,   "ti-columns",         "web analytics: GROUP BY rollups with COUNT, SUM and AVG over a columnar collection", "columnar"],
     ["Array",             elevation_grids_path, "ti-grid-dots",    "terrain survey: ARRAY_SLICE windows and ARRAY_AGG aggregates over a 30 x 30 elevation grid, upsert by coordinates", "array"],
     ["Vector search",     embeddings_path,   "ti-vector-triangle", "article catalog: SEARCH ... USING VECTOR nearest-neighbour, undeclared topic field", "vectors"],
+    ["Sparse search",     sparse_docs_path,  "ti-list-search",     "support articles: weighted keywords in a SPARSEVECTOR column, ranked by sparse_score dot product", "sparse"],
     ["KV Store",          kv_sessions_path,  "ti-key",             "sessions with a TTL, an atomic KV_INCR counter, RATE_CHECK rate limits", "kv"],
     ["Audit (bitemporal)", audit_logs_path,  "ti-clock-hour-3",    "deploy trail with corrections: every version retained, AS OF SYSTEM TIME reads", "audit"],
     ["Tenants",           tenants_path,      "ti-building-community", "server-side isolation: tenant-bound users, per-connection scoping", "tenants"],

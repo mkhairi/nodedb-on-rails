@@ -277,6 +277,11 @@ Embedding::SAMPLES.each do |s|
   Embedding.insert_vector(id: s[:id], title: s[:title], topic: s[:topic], vec: s[:vec])
 end
 
+puts "==> sparse_docs (SPARSEVECTOR) — support articles with weighted keywords"
+# The model computes each doc's terms vector from its title and body.
+clear_collection(SparseDoc)
+SparseDoc.seed!
+
 puts "==> kv_sessions — sessions with a TTL, a counter and config state"
 KvSession.all.each { |row| KvSession.kv_delete(row.key) }
 # Sessions expire on their own: NodeDB drops the key when the TTL runs out.
@@ -365,6 +370,7 @@ puts "  page_views    : #{PageView.count} " \
 puts "  elevation     : #{ElevationGrid.cell_count} " \
      "(#{ElevationGrid.seed_cells.size} seeded cells of #{ElevationGrid::SIZE**2})"
 puts "  embeddings    : #{Embedding::SAMPLES.size} seeded across #{Embedding::TOPICS.size} topics"
+puts "  sparse_docs   : #{SparseDoc.count} (#{SparseDoc::SAMPLES.size} seeded)"
 puts "  kv_sessions   : #{conn.execute('SELECT key FROM kv_sessions').to_a.size}"
 puts "  stored_files  : #{StoredFile.count}"
 puts "  audit_logs    : #{AuditLog.count} " \

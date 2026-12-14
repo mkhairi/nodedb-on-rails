@@ -82,4 +82,7 @@ Rails.application.routes.draw do
       get :hybrid # BM25 + vector ranks fused with rrf_score
     end
   end
+
+  # Sparse vector demo (SparseDoc model -> sparse_docs collection).
+  resources :sparse_docs, only: %i[index create destroy]
 end
