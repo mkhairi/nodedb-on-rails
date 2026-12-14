@@ -1,14 +1,16 @@
-# NodeDB array: a grid of cells addressed by lon and lat. The adapter has no
-# array helper, so the DDL is raw SQL from ElevationGrid. A second CREATE
+# NodeDB array: a grid of cells addressed by lon and lat. A second CREATE
 # raises an error that contains "already exists", and bin/setup skips it.
-# The schema dumper writes only a comment line for an array, so a schema load
-# does not recreate it. This migration does.
 class CreateElevationArray < ActiveRecord::Migration[8.0]
   def up
-    execute ElevationGrid.create_sql
+    create_array :elevation,
+      dims: { lon: 0..29, lat: 0..29 },
+      attrs: { height: :float64, label: :string },
+      tile_extents: [10, 10],
+      cell_order: :hilbert
   end
 
+  # DROP COLLECTION does not remove an array. DROP ARRAY does.
   def down
-    execute "DROP ARRAY IF EXISTS elevation"
+    drop_array :elevation, if_exists: true
   end
 end

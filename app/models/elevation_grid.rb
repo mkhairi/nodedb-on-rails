@@ -1,7 +1,8 @@
 # A terrain grid on the NodeDB array engine. An array holds cells addressed
 # by integer coordinates, here lon and lat, and each cell has typed
-# attributes. The adapter has no array support, so every statement below is
-# raw SQL through the connection. Only integers, formatted floats and the
+# attributes. The adapter creates and drops an array with create_array and
+# drop_array. It has no helper for array reads and writes, so those are raw
+# SQL through the connection. Only integers, formatted floats and the
 # LABELS whitelist reach the SQL text, and a label also goes through `quote`.
 # Slice and aggregate rows arrive in no fixed order and can arrive as
 # strings, so the readers cast the values and sort the rows.
@@ -28,19 +29,16 @@ class ElevationGrid
   LABEL_FLOORS = { "valley" => HEIGHT_RANGE.begin, "plain" => 20.0, "slope" => 45.0, "ridge" => 80.0 }.freeze
 
   class << self
-    def create_sql(name = NAME)
-      "CREATE ARRAY #{array_name(name)} DIMS (lon INT64 [0..#{SIZE - 1}], lat INT64 [0..#{SIZE - 1}]) " \
-      "ATTRS (height FLOAT64, label STRING) TILE_EXTENTS (10, 10) CELL_ORDER HILBERT"
-    end
-
-    # Raises StatementInvalid with "already exists" on a second run.
+    # The same array as migration 015. Raises StatementInvalid with
+    # "already exists" on a second run.
     def create!(name: NAME)
-      connection.execute(create_sql(name))
+      connection.create_array(array_name(name), dims: { lon: DOMAIN, lat: DOMAIN },
+        attrs: { height: :float64, label: :string }, tile_extents: [10, 10], cell_order: :hilbert)
     end
 
     # DROP COLLECTION does not remove an array. DROP ARRAY does.
     def drop!(name: NAME)
-      connection.execute("DROP ARRAY IF EXISTS #{array_name(name)}")
+      connection.drop_array(array_name(name), if_exists: true)
     end
 
     # Reads see unflushed cells too. Every write flushes anyway.

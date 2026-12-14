@@ -253,8 +253,8 @@ class FeatureSmoke
     ids.to_a.each { |id| @conn.execute("DELETE FROM page_views WHERE id = #{@conn.quote(id)}") rescue nil }
   end
 
-  # Array engine: the adapter has no array helper, so ElevationGrid sends raw
-  # SQL. A throwaway array keeps the demo terrain untouched. Cell B and cell C
+  # Array engine: the adapter has no helper for array reads and writes, so
+  # ElevationGrid sends raw SQL. A throwaway array keeps the demo terrain untouched. Cell B and cell C
   # share lat 3, so the per-lat mean has a hand-computed value to check.
   def section_array_engine
     puts

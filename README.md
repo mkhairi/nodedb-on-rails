@@ -33,7 +33,7 @@ over both the pgwire and native transports.
 | `/social_nodes` | graph — edges, traversal, PageRank (`NodeDB::Graph`). Use case: a team follow graph with `GRAPH PATH` and a `MATCH` pattern for mutual follows |
 | `/metrics` | timeseries + `time_bucket` aggregates (`NodeDB::Timeseries`) + realtime ApexCharts system gauges (CPU load, process RSS, disk) fed by live INSERT + range-read ticks. Use case: host monitoring rollups with min / avg / max per bucket |
 | `/page_views` | columnar engine. Use case: a web analytics rollup with `GROUP BY`, `COUNT` / `SUM` / `AVG`, `MIN` / `MAX` and a filtered scan |
-| `/elevation_grids` | array engine (`CREATE ARRAY`, `ARRAY_SLICE`, `ARRAY_AGG`), raw SQL because the adapter has no array helper. Use case: a terrain survey grid with window reads, per-lat and per-lon aggregates and upsert by coordinates |
+| `/elevation_grids` | array engine (`create_array`, `ARRAY_SLICE`, `ARRAY_AGG`), reads and writes in raw SQL because the adapter has no helper for them. Use case: a terrain survey grid with window reads, per-lat and per-lon aggregates and upsert by coordinates |
 | `/embeddings` | vector search (`NodeDB::Vector`). Use case: an article catalog with an undeclared `topic` field on a schemaless collection |
 | `/embeddings/hybrid` | hybrid search: `bm25_score` and `vector_distance` ranks fused with `rrf_score`. Use case: article search that reads words and meaning |
 | `/sparse_docs` | sparse vector search: a `SPARSEVECTOR` column ranked by `sparse_score` dot product, plain AR writes. Use case: support-article search with weighted keywords from a fixed vocabulary |

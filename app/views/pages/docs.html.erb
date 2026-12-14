@@ -211,9 +211,15 @@ PageView.path_stats(country: "MY")
         <p>An array is a grid of cells. Each cell has integer coordinates
         along named dimensions and typed attributes. A window read returns
         the cells inside a box, and an aggregate reduces one attribute over
-        a box. The adapter has no array helper, so the page sends raw SQL
-        through the connection. Migration 015 creates the array.</p>
-<pre><code>CREATE ARRAY elevation
+        a box. Migration 015 creates the array with the adapter helper
+        <code>create_array</code>, which sends the <code>CREATE ARRAY</code>
+        statement below.</p>
+<pre><code>create_array :elevation,
+  dims: { lon: 0..29, lat: 0..29 },
+  attrs: { height: :float64, label: :string },
+  tile_extents: [10, 10], cell_order: :hilbert
+
+CREATE ARRAY elevation
   DIMS (lon INT64 [0..29], lat INT64 [0..29])
   ATTRS (height FLOAT64, label STRING)
   TILE_EXTENTS (10, 10) CELL_ORDER HILBERT</code></pre>
@@ -228,12 +234,13 @@ INSERT INTO ARRAY elevation COORDS (1, 2) VALUES (10.5, 'ridge'), COORDS (1, 3) 
 DELETE FROM ARRAY elevation WHERE COORDS IN ((1, 3))
 SELECT ARRAY_FLUSH('elevation')</code></pre>
         <p class="text-muted-foreground text-sm mb-0">Quirks: the adapter has
-        no array helper, so <code>ElevationGrid</code> sends every statement
-        through <code>select_rows</code> or <code>execute</code>. An insert at
-        existing coordinates overwrites the cell. <code>DROP COLLECTION</code>
-        does not remove an array, and <code>DROP ARRAY</code> does. The schema
-        dumper writes only a comment line for an array, so a schema load does
-        not recreate it, and the migration does. Rows arrive in no fixed order,
+        no helper for array reads and writes, so <code>ElevationGrid</code>
+        sends them through <code>select_rows</code> or <code>execute</code>. An
+        insert at existing coordinates overwrites the cell. <code>DROP
+        COLLECTION</code> does not remove an array, and <code>drop_array</code>
+        does. The schema dumper writes the array as <code>create_array</code>
+        from <code>DESCRIBE</code>, which does not report the cell order, so a
+        schema load uses the server default, HILBERT. Rows arrive in no fixed order,
         so the model sorts them and casts the values with <code>to_i</code> and
         <code>to_f</code>.</p>
       </section>
