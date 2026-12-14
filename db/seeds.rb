@@ -282,6 +282,12 @@ puts "==> sparse_docs (SPARSEVECTOR) — support articles with weighted keywords
 clear_collection(SparseDoc)
 SparseDoc.seed!
 
+puts "==> crdt_notes (CRDT collection) — survey field notes"
+# A delete leaves its history in the collection state, so the samples update
+# in place instead of a delete and re-insert. Other notes go, one id at a time.
+(CrdtNote.pluck(:id) - CrdtNote::SAMPLES.map { |s| s[:id] }).each { |id| CrdtNote.where(id: id).delete_all }
+CrdtNote.seed!
+
 puts "==> kv_sessions — sessions with a TTL, a counter and config state"
 KvSession.all.each { |row| KvSession.kv_delete(row.key) }
 # Sessions expire on their own: NodeDB drops the key when the TTL runs out.
@@ -371,6 +377,7 @@ puts "  elevation     : #{ElevationGrid.cell_count} " \
      "(#{ElevationGrid.seed_cells.size} seeded cells of #{ElevationGrid::SIZE**2})"
 puts "  embeddings    : #{Embedding::SAMPLES.size} seeded across #{Embedding::TOPICS.size} topics"
 puts "  sparse_docs   : #{SparseDoc.count} (#{SparseDoc::SAMPLES.size} seeded)"
+puts "  crdt_notes    : #{CrdtNote.count} (#{CrdtNote::SAMPLES.size} seeded)"
 puts "  kv_sessions   : #{conn.execute('SELECT key FROM kv_sessions').to_a.size}"
 puts "  stored_files  : #{StoredFile.count}"
 puts "  audit_logs    : #{AuditLog.count} " \

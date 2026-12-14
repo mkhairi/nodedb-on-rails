@@ -15,6 +15,7 @@ class PagesController < ApplicationController
     "array"     => -> { ElevationGrid.cell_count },
     "vectors"   => -> { Embedding.count },
     "sparse"    => -> { SparseDoc.count },
+    "crdt"      => -> { CrdtNote.count },
     "kv"        => -> { KvSession.count },
     "audit"     => -> { AuditLog.count },
     "tenants"   => -> { Tenant.count }
