@@ -12,7 +12,8 @@ gem "sys-cpu"
 gem "get_process_mem"
 
 # NodeDB gems. Both are alpha. A local Gemfile.local (gitignored) can
-# override these with `path:` sources for monorepo development.
+# override these with `path:` sources for monorepo development. It needs
+# a `lockfile` line, see the README, or Bundler rewrites Gemfile.lock.
 local_override = File.expand_path("Gemfile.local", __dir__)
 if File.exist?(local_override)
   eval_gemfile(local_override)

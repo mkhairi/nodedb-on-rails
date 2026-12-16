@@ -2,8 +2,8 @@
 
 > ## ⚠️ ALPHA DEMO — DO NOT USE IN PRODUCTION
 >
-> Depends on `activerecord-nodedb-adapter` (**`0.1.0.alpha.24`**) and
-> `nodedb-ruby` (**`0.1.0.alpha.17`**), both **experimental and never
+> Depends on `activerecord-nodedb-adapter` (**`0.1.0.alpha.25`**) and
+> `nodedb-ruby` (**`0.1.0.alpha.18`**), both **experimental and never
 > tested in production**. This app exists solely as an end-to-end smoke
 > test for the adapter stack.
 >
@@ -56,8 +56,8 @@ widget.
 | Ruby     | 4.0.1 (mise-managed) |
 | Rails    | 8.1.4.1 |
 | Puma     | 8.2.0 |
-| Adapter  | `activerecord-nodedb-adapter` 0.1.0.alpha.24 |
-| Core lib | `nodedb-ruby` 0.1.0.alpha.17 |
+| Adapter  | `activerecord-nodedb-adapter` 0.1.0.alpha.25 |
+| Core lib | `nodedb-ruby` 0.1.0.alpha.18 |
 | NodeDB   | **0.7.1, upstream `main` at `7e636b3ff` or newer** — local source build (`../nodedb`), pgwire `127.0.0.1:6432`, native `:6433` |
 | UI       | Basecoat 1.4.6, Tailwind CSS browser 4.3.5, Tabler Icons 3.59.0, Turbo 8.0.23 (CDN, pinned with SRI) |
 
@@ -65,7 +65,7 @@ widget.
 
 ```
 nodedb-on-rails/
-├── Gemfile                        # rails ~> 8.1, propshaft, puma; Gemfile.local for path gems
+├── Gemfile                        # rails ~> 8.1, propshaft, puma; Gemfile.local for path gems + own lockfile
 ├── config/
 │   ├── routes.rb                  # one resource per engine demo (see table above)
 │   └── database.yml               # adapter: nodedb; transport/port/db via NODEDB_* env
@@ -161,12 +161,17 @@ trip, drop a `Gemfile.local` (gitignored) at the project root:
 
 ```ruby
 # Gemfile.local
+lockfile File.expand_path("Gemfile.local.lock", __dir__)
 gem "nodedb-ruby",                 path: "../path/to/nodedb-ruby"
 gem "activerecord-nodedb-adapter", path: "../path/to/activerecord-nodedb-adapter"
 ```
 
 The main `Gemfile` evaluates this file when present and falls back to the
 GitHub `git:` sources otherwise. Either way the adapter works the same.
+
+`Gemfile.lock` pins the released gem commits. The `lockfile` line (Bundler 4)
+keeps your local paths in a second, gitignored lockfile. Without it, Bundler
+writes them into `Gemfile.lock`.
 
 ## CRUD walkthrough (verified via curl)
 

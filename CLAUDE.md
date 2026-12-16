@@ -40,7 +40,8 @@ Note: dev and test environments share the bootstrapped database, named
 the alpha, since fixed upstream).
 
 Drop a `Gemfile.local` (gitignored) for monorepo dev against local gem
-checkouts; the main `Gemfile` evaluates it when present.
+checkouts; the main `Gemfile` evaluates it when present. Give it the
+`lockfile` line from the README, so `Gemfile.lock` stays unchanged.
 
 ## License
 
