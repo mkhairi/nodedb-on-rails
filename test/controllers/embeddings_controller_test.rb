@@ -3,9 +3,70 @@ require "test_helper"
 class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
   setup { skip_if_daemon_down! }
 
-  test "GET /embeddings returns 200" do
+  # An article of the test, removed at the end.
+  def with_article(title: "t_emb_#{SecureRandom.hex(4)}", topic: nil, vec: [-40.0, -40.0, -40.0])
+    id = "t_emb_#{SecureRandom.hex(4)}"
+    Embedding.insert_vector(id: id, title: title, topic: topic, vec: vec)
+    yield id, title
+  ensure
+    conn = ActiveRecord::Base.connection
+    conn.execute("DELETE FROM embeddings WHERE id = #{conn.quote(id)}") rescue nil
+  end
+
+  test "the list shows every article, and an open article lists its nearest neighbours" do
+    with_article(topic: "systems") do |id, title|
+      get embeddings_path
+      assert_split detail: /Use case/
+      assert_select row(embedding_path(id)), text: /#{title}.*systems.*-40\.0, -40\.0, -40\.0/m
+      assert_select "#list-pane .query-line summary", text: /#{Embedding.points.size} rows/
+      titles = css_select("#list-pane > div a span.truncate.text-sm").map(&:text)
+      assert_equal titles.sort, titles
+
+      get embedding_path(id)
+      assert_split detail: /#{title}/
+      assert_select "#{row(embedding_path(id))}[aria-current=page]", 1
+      sql = Embedding.nearest_sql([-40.0, -40.0, -40.0], limit: 6)
+      assert_select "#detail .query-line code", text: sql
+      assert_select "#nearest tbody tr", 6
+      # No seed vector points this way, so the article is nearest to itself.
+      assert_select "#nearest tbody tr:first-child", text: /#{title} \(this article\)/
+      assert_select "#nearest tbody a", 5
+    end
+  end
+
+  test "a title is data, never markup" do
+    with_article(title: "<img src=x onerror=alert(1)>") do |id, _|
+      [embeddings_path, embedding_path(id), search_embeddings_path(q: "-1,-1,-1")].each do |path|
+        get path
+        assert_response :success
+        assert_select "img[onerror]", 0
+      end
+    end
+  end
+
+  test "an unknown id answers 404 beside the list" do
+    get embedding_path("no-such-article", format: :json)
+    assert_response :not_found
+    get embedding_path("no-such-article")
+    assert_response :not_found
+    assert_split detail: /no-such-article/
+  end
+
+  test "the list opens hybrid search in the pane, and sparse search with its own docs" do
     get embeddings_path
-    assert_response :success
+    assert_select "#list-pane > header a[data-turbo-frame=detail][href=?]", hybrid_embeddings_path, text: "Hybrid search"
+    assert_select "#list-pane > header a[data-turbo-frame=_top][href=?]", sparse_docs_path(pane: "about"), text: "Sparse search"
+
+    get sparse_docs_path
+    assert_select "#list-pane > header a[data-turbo-frame=_top][href=?]", hybrid_embeddings_path, text: "Hybrid search"
+    assert_select "#list-pane > header a[data-turbo-frame=detail][aria-current=page]", count: 1, text: "Sparse search"
+
+    [embeddings_path, hybrid_embeddings_path, sparse_docs_path, new_sparse_doc_path].each do |path|
+      get path
+      assert_select "#sidebar a[aria-current=page]", count: 1, text: "Vector search"
+      assert_select "#sidebar a[href=?]", hybrid_embeddings_path, 0
+      assert_select "#sidebar a[href=?]", sparse_docs_path, 0
+    end
   end
 
   test "GET /embeddings renders the use-case panel and topic counts" do
@@ -29,7 +90,7 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
     get embeddings_path, params: { topic: topic }
     assert_response :success
     ids.each { |id| assert_includes response.body, "title #{id}" }
-    refute_includes response.body, "no topic"
+    assert_select "#by-topic tbody tr", 2
     assert_includes response.body, CGI.escapeHTML(Embedding.by_topic_sql(topic))
   ensure
     (ids.to_a + ["emb_#{topic}_none"]).each do |id|
@@ -40,11 +101,25 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
   test "POST /embeddings stores the topic" do
     topic = "t_#{SecureRandom.hex(4)}"
     post embeddings_path, params: { title: "posted", topic: topic, embedding: "0.1, 0.2, 0.3" }
-    assert_redirected_to embeddings_path
     rows = ActiveRecord::Base.connection.select_all(Embedding.by_topic_sql(topic)).to_a
     assert_equal ["posted"], rows.map { |row| row["title"] }
+    assert_redirected_to embedding_path(rows.first["id"])
+    follow_redirect!
+    assert_split detail: /Article added/
   ensure
     rows.to_a.each { |row| ActiveRecord::Base.connection.execute("DELETE FROM embeddings WHERE id = '#{row['id']}'") rescue nil }
+  end
+
+  test "the form keeps the list and the typed text on a bad vector" do
+    total = Embedding.points.size
+    get new_embedding_path
+    assert_split detail: /Add an article/
+    assert_select "#detail form[data-turbo-frame=_top] input[name=embedding]"
+    post embeddings_path, params: { title: "kept title", embedding: "1, 2" }
+    assert_response :unprocessable_entity
+    assert_split detail: /A vector needs 3 comma-separated numbers/
+    assert_select "input[name=title][value='kept title']", 1
+    assert_equal total, Embedding.points.size
   end
 
   test "GET /embeddings/search shows the title stored on each row" do
@@ -57,8 +132,8 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
     # Same direction, other length: cosine distance 0, squared L2 4563.
     get search_embeddings_path, params: { q: "-1, -1, -1" }
     assert_response :success
-    assert_includes response.body, title
-    assert_match(/cosine distance/, response.body)
+    assert_select "#search tbody a[href=?]", embedding_path(id), text: title
+    assert_select "#search th", text: "Cosine distance"
 
     get search_embeddings_path(format: :json), params: { q: "-1, -1, -1" }
     hit = response.parsed_body["results"].find { |r| r["id"] == id }
@@ -68,9 +143,19 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
     conn.execute("DELETE FROM embeddings WHERE id = #{conn.quote(id)}") rescue nil
   end
 
-  test "GET /embeddings/search returns 200 (vector index)" do
+  test "a search without 3 numbers says what it needs" do
     get search_embeddings_path, params: { q: "rails" }
     assert_response :success
+    assert_select "#search .alert", text: /A vector needs 3 comma-separated numbers/
+    assert_select "#search table", 0
+    assert_split detail: /Use case/
+
+    # Float("9" * 400) is Infinity, which no vector holds.
+    [search_embeddings_path(q: "#{"9" * 400},1,1"), hybrid_embeddings_path(vec: "#{"9" * 400},1,1")].each do |path|
+      get path
+      assert_response :success
+      assert_select "#detail .alert", text: /A vector needs 3 comma-separated numbers/
+    end
   end
 
   test "GET /embeddings.json returns every vector as floats" do
@@ -97,7 +182,7 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
   test "GET /embeddings renders the 3D vector mount" do
     get embeddings_path
     assert_response :success
-    assert_select "#vector3d[data-points-url][data-search-url]"
+    assert_select "#detail #vector3d[data-points-url][data-search-url]", 1
     assert_select "input[data-axis]", count: 3
   end
 
@@ -110,9 +195,11 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#fused"
     assert_select "#text-only"
     assert_select "#vector-only"
-    assert_select "#use-case pre code", minimum: 3
-    assert_includes response.body, CGI.escapeHTML(Embedding.hybrid_sql(vector: [0.2, 0.9, 0.2], text: "logging recovery"))
-    assert_select "#sidebar a[aria-current=page]", count: 1, text: /Hybrid search/
+    assert_split detail: /Article search that reads words and meaning/
+    assert_select "#hybrid pre code", 2
+    assert_select "#detail .query-line code", text: Embedding.hybrid_sql(vector: [0.2, 0.9, 0.2], text: "logging recovery")
+    assert_select "#list-pane [aria-current=page]", count: 1, text: "Hybrid search"
+    assert_select "#detail header[data-open] a[data-split-close=esc][href=?]", embeddings_path, 1
     refute_select ".alert"
   end
 
@@ -125,7 +212,7 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
 
     get hybrid_embeddings_path, params: { q: "zebrafish", vec: "0.9, 0.1, 0.1" }
     assert_response :success
-    assert_select "#fused td", text: title
+    assert_select "#fused td a[href=?]", embedding_path(id), text: title
     assert_select "#text-only td", text: title
     assert_select "#vector-only td", text: title
     assert_select "#fused .badge", text: /\Atext #\d+\z/, minimum: 1
@@ -152,8 +239,9 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
   test "GET /embeddings/hybrid with an unparsable vector shows an error and no results" do
     get hybrid_embeddings_path, params: { vec: "abc" }
     assert_response :success
-    assert_select ".alert", text: /Vector needs 3 comma-separated numbers/
-    assert_select "#fused tbody tr", count: 1
-    assert_select "#fused td .badge", count: 0
+    assert_select ".alert", text: /A vector needs 3 comma-separated numbers/
+    assert_select "#hybrid-form input[name=vec][value=abc]", 1
+    assert_select "#hybrid table", 0
+    assert_select "#detail .query-line", 0
   end
 end

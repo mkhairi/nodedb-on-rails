@@ -9,8 +9,8 @@ class Embedding < ApplicationRecord
 
   # The `embeddings` collection is schemaless, so `title` and `topic`
   # are undeclared fields. Vector SEARCH returns them with the id, the
-  # surrogate and the distance, and a plain scan reads them too. The
-  # demo's catalog is this fixed seed set (also used by db/seeds.rb).
+  # surrogate and the distance, and a plain scan reads them too. db/seeds.rb
+  # inserts this fixed set.
   # Three "topic" axes: [systems, ml, product]. Titles cluster so a
   # query vector lands on a coherent neighbourhood rather than an
   # arbitrary row — searching [0.9, 0.1, 0.1] should return the
@@ -44,14 +44,18 @@ class Embedding < ApplicationRecord
     "SELECT id, title, topic FROM #{table_name} WHERE topic = #{connection.quote(topic)} ORDER BY id"
   end
 
-  POINTS_SQL = "SELECT id, title, topic, embedding FROM embeddings".freeze
+  POINTS_SQL = "SELECT id, title, topic, embedding FROM embeddings ORDER BY title".freeze
 
-  # Every stored vector, for the 3D view. pgwire renders a vector as
+  # Every stored vector, for the list and the 3D view. pgwire renders a vector as
   # "[x,y,z]" text. The native transport returns an Array.
   def self.points
     connection.select_all(POINTS_SQL).map do |row|
       { id: row["id"], title: row["title"], topic: row["topic"], vec: parse_vector(row["embedding"]) }
     end
+  end
+
+  def self.nearest_sql(vector, limit: 5)
+    NodeDB::SQL::Vector.search(table: table_name, column: "embedding", embedding: vector, limit: limit)
   end
 
   def self.parse_vector(value)

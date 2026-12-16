@@ -65,6 +65,7 @@
           var close = e.target.querySelector("[data-split-close]");
           if (!current() && last && last.offsetParent) last.focus();
           else if (close && close.offsetParent && !document.getElementById("list-pane").offsetParent) close.focus();
+          else if (document.activeElement === document.body && current()) current().focus(); // the link was in the old pane
         });
         // A cached page holds the divider size of its time.
         document.addEventListener("turbo:before-render", function (e) {
@@ -291,8 +292,7 @@
                 [metrics_path,       "ti-chart-line",       "Timeseries"],
                 [page_views_path,    "ti-columns",          "Columnar"],
                 [elevation_grids_path, "ti-grid-dots",      "Array"],
-                [embeddings_path,    "ti-vector-triangle",  "Vector search",
-                  [["Hybrid search", hybrid_embeddings_path], ["Sparse search", sparse_docs_path]]],
+                [embeddings_path,    "ti-vector-triangle",  "Vector search", sparse_docs_path],
                 [crdt_notes_path,    "ti-git-merge",        "CRDT notes"],
                 [order_feed_path,    "ti-broadcast",        "Order feed"],
                 [kv_sessions_path,   "ti-key",              "KV Store"],
@@ -300,22 +300,12 @@
                 [audit_logs_path,    "ti-clock-hour-3",     "Audit (bitemporal)"],
                 [tenants_path,       "ti-building-community", "Tenants"],
                 [server_info_path,   "ti-server",           "Server info"]
-              ].each do |path, icon, label, subs| %>
-                <% sub_active = Array(subs).find { |_, sub_path| current_page?(sub_path) } %>
-                <% active = !sub_active && (request.path == path || request.path.start_with?("#{path}/")) %>
+              ].each do |path, icon, label, also| %>
+                <% active = [path, also].compact.any? { |root| request.path == root || request.path.start_with?("#{root}/") } %>
                 <li>
                   <%= link_to path, "aria-current": (active ? "page" : nil) do %>
                     <i class="ti <%= icon %>"></i>
                     <span><%= label %></span>
-                  <% end %>
-                  <% if subs.present? %>
-                    <ul>
-                      <% subs.each do |sub_label, sub_path| %>
-                        <li>
-                          <%= link_to sub_label, sub_path, "aria-current": (current_page?(sub_path) ? "page" : nil) %>
-                        </li>
-                      <% end %>
-                    </ul>
                   <% end %>
                 </li>
               <% end %>

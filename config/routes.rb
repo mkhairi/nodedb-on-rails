@@ -90,7 +90,7 @@ Rails.application.routes.draw do
   end
 
   # Vector engine demo (Embedding model -> embeddings collection + vector index).
-  resources :embeddings, only: %i[index create] do
+  resources :embeddings, only: %i[index show new create] do
     collection do
       get :search
       get :hybrid # BM25 + vector ranks fused with rrf_score
@@ -98,7 +98,7 @@ Rails.application.routes.draw do
   end
 
   # Sparse vector demo (SparseDoc model -> sparse_docs collection).
-  resources :sparse_docs, only: %i[index create destroy]
+  resources :sparse_docs, only: %i[index show new create destroy]
 
   # CRDT collection demo (CrdtNote model -> crdt_notes collection).
   resources :crdt_notes, only: %i[index show new create update destroy]

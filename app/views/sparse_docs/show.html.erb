@@ -1,0 +1,25 @@
+<%= render layout: "shared/detail_header", locals: { back: sparse_docs_path, esc: true } do %>
+  <%= button_to sparse_doc_path(@doc), method: :delete, form: { data: { turbo_frame: "_top", turbo_confirm: "Delete this doc?" } },
+        class: "btn text-destructive pointer-coarse:h-11", data: { variant: "ghost", size: "sm" } do %><i class="ti ti-trash"></i>Delete<% end %>
+<% end %>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <article class="mx-auto w-full max-w-3xl space-y-8 px-6 py-8">
+    <%= render "shared/flash" %>
+    <h2 class="text-2xl font-semibold tracking-tight text-balance wrap-anywhere"><%= @doc.title.presence || "(no title)" %></h2>
+    <% if @doc.body.present? %>
+      <div class="max-w-[65ch] text-base leading-7 whitespace-pre-wrap wrap-anywhere"><%= @doc.body %></div>
+    <% else %>
+      <p class="text-muted-foreground">This doc has no body.</p>
+    <% end %>
+    <section class="space-y-2" id="terms">
+      <h3 class="text-sm font-medium">Stored sparse vector</h3>
+      <pre class="whitespace-pre-wrap wrap-anywhere"><code><%= @doc.terms %></code></pre>
+      <div class="flex flex-wrap gap-1">
+        <% labels = SparseDoc.term_labels(SparseDoc.parse_literal(@doc.terms)) %>
+        <% labels.each do |label| %><span class="badge" data-variant="secondary"><%= label %></span><% end %>
+        <% if labels.empty? %><span class="text-sm text-muted-foreground">No word of the vocabulary, so no search finds this doc.</span><% end %>
+      </div>
+    </section>
+  </article>
+</div>
+<%= render "shared/query_line", sql: SparseDoc.where(id: @doc.id).limit(1).to_sql, rows: 1 %>

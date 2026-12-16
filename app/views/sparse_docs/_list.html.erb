@@ -1,0 +1,18 @@
+<header class="flex h-12 shrink-0 items-center gap-1 border-b px-3 text-sm">
+  <span class="mr-auto truncate text-muted-foreground"><%= pluralize(@docs.size, "doc") %></span>
+  <%= render "shared/search_links" %>
+</header>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <% @docs.each do |doc| %>
+    <%= render "shared/row", href: sparse_doc_path(doc), current: doc.id == @doc&.id,
+          icon: tag.i(class: "ti ti-file-text shrink-0 text-muted-foreground group-aria-[current=page]:text-foreground", "aria-hidden": true),
+          title: doc.title.presence || "(no title)", excerpt: doc.body, meta: doc.terms %>
+  <% end %>
+  <% if @docs.empty? %>
+    <div class="space-y-3 px-3 py-6 text-sm">
+      <p>No docs yet.</p>
+      <%= link_to "Add the first one", new_sparse_doc_path, class: "btn pointer-coarse:h-11", data: { turbo_frame: "detail", variant: "outline", size: "sm" } %>
+    </div>
+  <% end %>
+</div>
+<%= render "shared/query_line", sql: SparseDoc::LIST_SQL, rows: @docs.size %>

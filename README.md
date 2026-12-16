@@ -49,14 +49,17 @@ Each engine page opens with a use-case panel. It states the scenario, the
 NodeDB features the page uses, and the SQL or ActiveRecord call behind each
 widget.
 
-Articles, Posts, Locations, Social graph, CRDT notes, File store, Audit log and
-Tenants are split pages: the list stays beside the open item, and the divider
-between them moves. The last line of the list and of an open item shows the SQL
-that painted it. Below 1024 px a split page shows one pane at a time. A new
-split page needs `layout "split"` in its controller, and a `_toolbar` and a
-`_list` partial. The list of the Social graph also opens the 3D graph and the
-recommendations in the right pane. The list of Locations opens the radius map
-there.
+Articles, Posts, Locations, Social graph, Vector search, CRDT notes, File store,
+Audit log and Tenants are split pages: the list stays beside the open item, and
+the divider between them moves. The last line of the list and of an open item
+shows the SQL that painted it. Below 1024 px a split page shows one pane at a
+time. A new split page needs `layout "split"` in its controller, and a
+`_toolbar` and a `_list` partial.
+
+The list of the Social graph also opens the 3D graph and the recommendations in
+the right pane. The list of Locations opens the radius map there. Vector search
+does the same for hybrid search. Sparse search is a split page of its own,
+because it has its own docs.
 
 The other engine pages use the full width under the same top bar. A view that
 fills `content_for :toolbar` gets both. Home and Docs keep a readable width.

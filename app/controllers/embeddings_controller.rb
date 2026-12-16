@@ -1,11 +1,15 @@
 class EmbeddingsController < ApplicationController
+  EXAMPLE = [0.9, 0.1, 0.1].freeze
+  VECTOR_HINT = "A vector needs 3 comma-separated numbers, e.g. 0.2, 0.9, 0.2".freeze
+
+  layout "split"
+
+  # The split pages show the list beside the detail pane.
+  before_action :load_list, unless: -> { request.format.json? && action_name.in?(%w[index search]) }
+
   def index
     respond_to do |format|
-      format.html do
-        @catalog = Embedding::SAMPLES
-        @results = []
-        load_use_case
-      end
+      format.html { load_use_case }
       format.json { render json: { points: Embedding.points } }
     end
   rescue => e
@@ -14,12 +18,24 @@ class EmbeddingsController < ApplicationController
     render json: { error: e.message }, status: :service_unavailable
   end
 
+  # The article is its own nearest neighbour, so this lists five others.
+  def show
+    @point = @points.find { |point| point[:id] == params[:id] }
+    return render_missing(Embedding, "article", back: embeddings_path) unless @point
+    return unless @point[:vec].size == 3 # the view says so
+
+    @nearest_sql = Embedding.nearest_sql(@point[:vec], limit: 6)
+    @nearest     = neighbours(@nearest_sql)
+  end
+
+  def new; end
+
   def search
-    @catalog = Embedding::SAMPLES
     @vector  = parse_vec(params[:q])
-    @results = @vector ? neighbours(@vector) : []
+    @results = @vector ? neighbours(Embedding.nearest_sql(@vector)) : []
     respond_to do |format|
       format.html do
+        @error = VECTOR_HINT if @vector.nil? && params[:q].present?
         load_use_case
         render :index
       end
@@ -31,9 +47,9 @@ class EmbeddingsController < ApplicationController
     return render(json: { error: e.message }, status: :service_unavailable) if request.format.json?
 
     @error   = e.message
-    @catalog = Embedding::SAMPLES
     @results = []
     @topic_counts ||= {}
+    @by_topic_sql ||= Embedding.by_topic_sql(Embedding::TOPICS.first)
     @by_topic     ||= []
     render :index
   end
@@ -42,14 +58,10 @@ class EmbeddingsController < ApplicationController
   # defaults give a result on the first GET. A topic outside
   # Embedding::TOPICS is ignored.
   def hybrid
-    @text   = params[:q].presence || "logging recovery"
+    @text   = params[:q].to_s.presence || "logging recovery"
     @vector = parse_vec(params[:vec].presence || "0.2, 0.9, 0.2")
     @topic  = params[:topic] if Embedding::TOPICS.include?(params[:topic])
-    @fused, @text_hits, @vector_hits = [], [], []
-    unless @vector
-      @error = "Vector needs 3 comma-separated numbers, e.g. 0.2, 0.9, 0.2"
-      return
-    end
+    return @error = VECTOR_HINT unless @vector
 
     @fused_sql   = Embedding.hybrid_sql(vector: @vector, text: @text, topic: @topic)
     @text_sql    = Embedding.text_sql(text: @text)
@@ -59,32 +71,36 @@ class EmbeddingsController < ApplicationController
     @vector_hits = Embedding.vector_ranking(vector: @vector)
   rescue => e
     @error = e.message
-    @fused, @text_hits, @vector_hits = [], [], []
   end
 
   def create
     vec = parse_vec(params[:embedding])
-    unless vec
-      return redirect_to(embeddings_path, alert: "Embedding needs 3 comma-separated numbers, e.g. 0.1, 0.2, 0.3")
-    end
+    @error = VECTOR_HINT unless vec
+    return render(:new, status: :unprocessable_entity) if @error
 
+    id = "user_#{SecureRandom.hex(4)}"
     Embedding.insert_vector(
-      id:    "user_#{SecureRandom.hex(4)}",
+      id:    id,
       title: params[:title].presence || "untitled",
       topic: params[:topic].presence,
       vec:   vec
     )
-    redirect_to embeddings_path, notice: "Embedding added (searchable; not in the seed catalog)."
+    redirect_to embedding_path(id), notice: "Article added."
   rescue => e
-    redirect_to embeddings_path, alert: "Insert failed: #{e.message}"
+    @error = "Insert failed: #{e.message}"
+    render :new, status: :unprocessable_entity
   end
 
   private
 
+  def load_list
+    @points = Embedding.points
+  end
+
   # Topic is an undeclared field of the schemaless documents. The panel
   # shows the example SQL until a topic is picked.
   def load_use_case
-    @topic        = params[:topic].presence
+    @topic        = params[:topic].to_s.presence
     @topic_counts = Embedding.topic_counts
     @by_topic_sql = Embedding.by_topic_sql(@topic || Embedding::TOPICS.first)
     @by_topic     = @topic ? Embedding.connection.select_all(@by_topic_sql).to_a : []
@@ -92,8 +108,7 @@ class EmbeddingsController < ApplicationController
 
   # SEARCH returns the document fields with the surrogate and the
   # distance, so the title comes from the row itself.
-  def neighbours(vector)
-    sql = NodeDB::SQL::Vector.search(table: Embedding.table_name, column: "embedding", embedding: vector, limit: 5)
+  def neighbours(sql)
     Embedding.connection.select_all(sql).map do |row|
       { "id" => row["id"], "surrogate" => row["_surrogate"], "title" => row["title"], "distance" => row["distance"]&.to_f }
     end
@@ -103,6 +118,7 @@ class EmbeddingsController < ApplicationController
     parts = raw.to_s.split(",").map(&:strip)
     return nil unless parts.size == 3 && parts.all? { |p| p.match?(/\A-?\d+(\.\d+)?\z/) }
 
-    parts.map(&:to_f)
+    vector = parts.map(&:to_f)
+    vector if vector.all?(&:finite?) # hundreds of digits make an Infinity
   end
 end
