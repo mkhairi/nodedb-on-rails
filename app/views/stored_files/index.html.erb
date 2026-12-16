@@ -1,97 +1,27 @@
-<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
-  <div>
-    <h1 class="text-2xl font-semibold tracking-tight">File store</h1>
-    <div class="text-muted-foreground">
-      <%= pluralize(@files.size, "file") %> — payloads on the <code>kv</code> engine
-      (Base64), metadata on <code>document_strict</code>
-    </div>
-  </div>
-</div>
-
-<%= render "shared/use_case",
-      title: "report attachments in two engines",
-      scenario: "An operations team attaches incident reports and capacity sheets. The metadata is a typed row that SQL can filter and sum. The body is one value in the KV engine, read by key when someone downloads the file.",
-      features: ["document_strict metadata", "kv payload", "GROUP BY", "SUM()"],
-      queries: [
-        ["Storage used per content type", StoredFile::USAGE_SQL],
-        ["Read one body by key (FileBlob.read)", "SELECT key, value FROM file_blobs WHERE key = '<file id>' LIMIT 1"]
-      ] %>
-
-<div class="grid gap-4 mt-4 md:grid-cols-12">
-  <div class="md:col-span-5">
-    <div class="card">
-      <header><h2>Upload</h2></header>
-      <section>
-        <%= form_with url: stored_files_path, method: :post, local: true, multipart: true do |f| %>
-          <div role="group" class="field mb-4">
-            <%= f.file_field :file, class: "input" %>
-            <p>
-              Max <%= number_to_human_size(StoredFile::MAX_BYTES) %> —
-              stored as a single kv value; NodeDB's WAL caps writes at ~2&nbsp;MB.
-            </p>
-          </div>
-          <%= f.submit "Upload", class: "btn" %>
+<%= render layout: "shared/about", locals: {
+      title: "Report attachments in two engines",
+      scenario: "An operations team attaches incident reports and capacity sheets. The metadata is a typed row that SQL can filter and sum. The body is one value in the KV engine, read by key when someone opens or downloads the file.",
+      features: ["document_strict metadata", "kv payload", "GROUP BY", "SUM()"]
+    } do %>
+  <section class="space-y-2" id="usage">
+    <h3 class="text-sm font-medium">Storage per content type</h3>
+    <pre><code><%= StoredFile::USAGE_SQL %></code></pre>
+    <table class="table">
+      <thead><tr><th>type</th><th class="text-end">files</th><th class="text-end">size</th></tr></thead>
+      <tbody>
+        <% @usage.each do |row| %>
+          <tr>
+            <td class="whitespace-normal wrap-anywhere"><code><%= row["content_type"] %></code></td>
+            <td class="text-end tabular-nums"><%= row["files"] %></td>
+            <td class="text-end tabular-nums"><%= number_to_human_size(row["bytes"].to_i) %></td>
+          </tr>
         <% end %>
-      </section>
-    </div>
-
-    <div class="card mt-4" id="usage">
-      <header><h2>Storage per content type</h2></header>
-      <section>
-        <div class="table-container">
-          <table class="table">
-            <thead><tr><th>Type</th><th class="text-end">Files</th><th class="text-end">Size</th></tr></thead>
-            <tbody>
-              <% @usage.each do |row| %>
-                <tr>
-                  <td><code><%= row["content_type"] %></code></td>
-                  <td class="text-end"><%= row["files"] %></td>
-                  <td class="text-end"><%= number_to_human_size(row["bytes"].to_i) %></td>
-                </tr>
-              <% end %>
-              <% if @usage.empty? %>
-                <tr><td colspan="3" class="text-muted-foreground">No files yet.</td></tr>
-              <% end %>
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </div>
-  </div>
-
-  <div class="md:col-span-7">
-    <div class="card">
-      <header><h2>Stored files</h2></header>
-      <section>
-        <div class="table-container">
-          <table class="table">
-            <thead>
-              <tr>
-                <th>Filename</th><th>Type</th><th>Size</th><th>Uploaded</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              <% if @files.empty? %>
-                <tr><td colspan="5" class="text-muted-foreground">No files yet.</td></tr>
-              <% end %>
-              <% @files.each do |file| %>
-                <tr>
-                  <td><%= link_to file.filename, stored_file_path(file), title: "Download" %></td>
-                  <td><code><%= file.content_type %></code></td>
-                  <td><%= number_to_human_size(file.byte_size.to_i) %></td>
-                  <td class="text-muted-foreground"><%= file.uploaded_at %></td>
-                  <td class="text-end">
-                    <%= button_to "Delete", stored_file_path(file), method: :delete,
-                          class: "btn text-destructive", "data-variant": "ghost", "data-size": "sm",
-                          form: { data: { turbo_confirm: "Delete #{file.filename}?" } } %>
-                  </td>
-                </tr>
-              <% end %>
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </div>
-  </div>
-</div>
+        <% if @usage.empty? %><tr><td colspan="3" class="text-muted-foreground">No files yet.</td></tr><% end %>
+      </tbody>
+    </table>
+  </section>
+  <section class="space-y-2">
+    <h3 class="text-sm font-medium">Read one body <span class="font-normal text-muted-foreground">by key, from the KV engine</span></h3>
+    <pre><code><%= FileBlob.read_sql(@files.first&.id || "<file id>") %></code></pre>
+  </section>
+<% end %>

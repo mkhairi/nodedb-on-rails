@@ -1,43 +1,58 @@
-# NodeDB BITEMPORAL collection demo. Reads and writes are plain
-# ActiveRecord on current upstream; time-travel reads come from the
-# NodeDB::Bitemporal concern (versions / history / as_of).
+# NodeDB BITEMPORAL collection demo. The list is the log as it stands now, or
+# as it stood at a commit (`as_of`, in ms). An entry shows all its versions.
+# Reads and writes are plain ActiveRecord. The versions come from the
+# NodeDB::Bitemporal concern.
 class AuditLogsController < ApplicationController
+  layout "split"
+
+  # Every page shows the list beside the detail pane.
+  before_action :load_list
+
+  # The example is the oldest entry of the list that has a correction.
   def index
-    @logs     = AuditLog.all.sort_by { |l| l.recorded_at.to_s }.reverse
-    @versions = AuditLog.versions.reverse
-    load_use_case
+    corrected = @logs.reverse.find { |log| @versions[log.id].to_a.size > 1 }
+    @example  = @versions[corrected.id].min_by { |v| v["_ts_system"].to_i } if corrected
+  end
+
+  # A deleted entry keeps its versions, so the trail decides what exists.
+  def show
+    id = params[:id].to_s
+    @trail = AuditLog.trail(id)
+    return render_missing(AuditLog, "entry", back: audit_logs_path(@filter), sql: AuditLog.history_sql(id)) if @trail.empty?
+
+    @shown   = @as_of ? @trail.rindex { |v| v["_ts_system"].to_i <= @as_of } : @trail.size - 1
+    @version = @trail[@shown || 0]
+    # Recorded by then, and not in the list of that time.
+    @deleted = @shown && @logs.none? { |log| log.id == id }
+    # The statement also returns a row per delete, which the trail leaves out.
+    @rows    = AuditLog.history(id, include_tombstones: true).size
+  end
+
+  def new
+    @log = AuditLog.new
   end
 
   def create
-    AuditLog.record!(
-      actor:       params[:actor].presence       || "anonymous",
-      action:      params[:action_name].presence || "viewed",
-      target:      params[:target].presence      || "/articles",
-      context:     params[:context].presence     || "{}",
-      recorded_at: Time.current.iso8601
-    )
-    redirect_to audit_logs_path, notice: "Audit entry recorded."
-  rescue ActiveRecord::RecordInvalid => e
-    redirect_to audit_logs_path, alert: "Failed: #{e.record.errors.full_messages.to_sentence}"
+    @log = AuditLog.new(log_params.merge(recorded_at: Time.current.iso8601))
+    @log.context = "{}" if @log.context.blank?
+    if @log.save
+      redirect_to audit_log_path(@log), notice: "Entry recorded."
+    else
+      render :new, status: :unprocessable_entity
+    end
   end
 
   private
 
-  # Compliance view: entries that were corrected after the fact, the
-  # trail of one of them, and the whole log as it stood at a commit.
-  def load_use_case
-    # Oldest first, and capped: test and smoke runs add corrected entries.
-    @corrected  = @versions.reverse.group_by { |v| v["id"] }
-                           .select { |_, versions| versions.size > 1 }.first(8).to_h
-    @history_id = params[:history].presence || @corrected.keys.first
-    @trail      = @history_id ? AuditLog.trail(@history_id) : []
-    # The panel shows a placeholder id until an entry has a trail.
-    @history_sql = AuditLog.history_sql(@history_id || "<entry id>")
+  def load_list
+    @as_of    = params[:as_of].to_s[/\A\d{1,13}\z/]&.to_i
+    @filter   = { as_of: @as_of }.compact
+    @list_sql = @as_of ? "#{AuditLog.as_of_sql(@as_of)} ORDER BY recorded_at DESC" : AuditLog.order(recorded_at: :desc).to_sql
+    @logs     = AuditLog.find_by_sql(@list_sql)
+    @versions = AuditLog.versions.group_by { |v| v["id"] }
+  end
 
-    # Default: the commit of the first version, so the log reads as it
-    # did before the correction.
-    @as_of_ms   = params[:as_of].to_s.match?(/\A\d+\z/) ? params[:as_of].to_i : @trail.first&.fetch("_ts_system")&.to_i
-    @as_of_sql  = AuditLog.as_of_sql(@as_of_ms || (Time.current.to_f * 1000).to_i)
-    @as_of_rows = @as_of_ms ? AuditLog.rows_as_of(@as_of_ms) : []
+  def log_params
+    params.expect(audit_log: %i[actor action target context])
   end
 end

@@ -1,0 +1,18 @@
+<% if @as_of %>
+  <header class="flex h-12 shrink-0 items-center gap-2 border-b bg-muted px-3 text-sm" id="as-of">
+    <span class="truncate">As of <span class="font-mono text-xs"><%= commit_time(@as_of) %></span>, <%= pluralize(@logs.size, "entry") %></span>
+    <%= link_to "Now", audit_logs_path, class: "btn ml-auto pointer-coarse:h-11", title: "Show the log as it stands now", data: { variant: "outline", size: "sm" } %>
+  </header>
+<% else %>
+  <header class="flex h-12 shrink-0 items-center border-b px-3 text-sm text-muted-foreground"><%= pluralize(@logs.size, "entry") %>, now</header>
+<% end %>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <% @logs.each do |log| %>
+    <% versions = @versions[log.id].to_a.count { |v| @as_of.nil? || v["_ts_system"].to_i <= @as_of } %>
+    <%= render "shared/row", href: audit_log_path(log, @filter), current: log.id == params[:id],
+          icon: tag.i(class: "ti #{versions > 1 ? "ti-history" : "ti-point"} shrink-0 text-muted-foreground group-aria-[current=page]:text-foreground", "aria-hidden": true),
+          title: "#{log.actor} · #{log.action}", excerpt: log.target, meta: log.recorded_at, aside: (pluralize(versions, "version") if versions > 1) %>
+  <% end %>
+  <% if @logs.empty? %><p class="px-3 py-6 text-sm"><%= @as_of ? "The log was empty at that time." : "No entries yet." %></p><% end %>
+</div>
+<%= render "shared/query_line", sql: @list_sql, rows: @logs.size %>

@@ -37,11 +37,11 @@ over both the pgwire and native transports.
 | `/embeddings` | vector search (`NodeDB::Vector`). Use case: an article catalog with an undeclared `topic` field on a schemaless collection |
 | `/embeddings/hybrid` | hybrid search: `bm25_score` and `vector_distance` ranks fused with `rrf_score`. Use case: article search that reads words and meaning |
 | `/sparse_docs` | sparse vector search: a `SPARSEVECTOR` column ranked by `sparse_score` dot product, plain AR writes. Use case: support-article search with weighted keywords from a fixed vocabulary |
-| `/crdt_notes` | CRDT collection (`WITH (crdt='true')`), plain AR writes keyed by id, `crdt_state` snapshot size. Use case: field notes a survey crew edits, one field per write |
+| `/crdt_notes` | CRDT collection (`WITH (crdt='true')`), plain AR writes keyed by id, `crdt_state` snapshot size per note. Use case: field notes a survey crew edits, one field per write |
 | `/order_feed` | change stream with three consumer groups (`CREATE CHANGE STREAM`, `SELECT * FROM STREAM`, `COMMIT OFFSET`), raw SQL because the gems have no helper for it. Use case: one order reaches a kitchen, a courier and a billing desk, and a crash redelivers events without a second receipt |
 | `/kv_sessions` | KV engine (`NodeDB::KV`). Use case: sessions with a TTL, a `KV_INCR` counter and `RATE_CHECK` rate limits |
-| `/audit_logs` | bitemporal collection — plain AR writes + `NodeDB::Bitemporal` time-travel reads. Use case: a deploy trail that keeps its corrections, read `AS OF SYSTEM TIME` |
-| `/stored_files` | file store — metadata in document_strict, body in kv, storage summed per content type |
+| `/audit_logs` | bitemporal collection — plain AR writes + `NodeDB::Bitemporal` time-travel reads: the versions of one entry, and the whole list as of one commit. Use case: a deploy trail that keeps its corrections, read `AS OF SYSTEM TIME` |
+| `/stored_files` | file store — metadata in document_strict, body in kv, storage summed per content type. An upload never runs in the app: a text preview is escaped, a picture shows in an `<img>`, and a download is always an attachment |
 | `/tenants` | multi-tenancy — tenant provisioning + per-connection isolation playground |
 | `/server_info` | connection, adapter, migrations, collections, ops `SHOW` commands |
 
@@ -49,11 +49,12 @@ Each engine page opens with a use-case panel. It states the scenario, the
 NodeDB features the page uses, and the SQL or ActiveRecord call behind each
 widget.
 
-Articles, Posts, Locations, Social graph and Tenants are split pages: the list
-stays beside the open item, and the divider between them moves. The last line
-of the list and of an open item shows the SQL that painted it. Below 1024 px a
-split page shows one pane at a time. A new split page needs `layout "split"`
-in its controller, and a `_toolbar` and a `_list` partial.
+Articles, Posts, Locations, Social graph, CRDT notes, File store, Audit log and
+Tenants are split pages: the list stays beside the open item, and the divider
+between them moves. The last line of the list and of an open item shows the SQL
+that painted it. Below 1024 px a split page shows one pane at a time. A new
+split page needs `layout "split"` in its controller, and a `_toolbar` and a
+`_list` partial.
 
 ## Stack
 
@@ -327,6 +328,6 @@ were run on `1db539229` (2026-12-16), the last on 2026-07-05:
 
 - `scripts/feature_smoke.rb` — **73/73** over pgwire, **73/73** over native
   (every engine end-to-end, including the tenants isolation proof)
-- `rake test:both_transports` — **173 runs, 0 failures, 0 skips** on both legs
+- `rake test:both_transports` — **184 runs, 0 failures, 0 skips** on both legs
 - Adapter RSpec suite — **251 examples, 0 failures**
 - CRUD walkthrough — all 7 REST verbs pass against a live NodeDB build

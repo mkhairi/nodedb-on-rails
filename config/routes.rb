@@ -35,7 +35,7 @@ Rails.application.routes.draw do
 
   # Bitemporal demo: plain AR reads/writes + NodeDB::Bitemporal
   # time-travel reads (versions / history / as_of).
-  resources :audit_logs, only: %i[index create]
+  resources :audit_logs, only: %i[index show new create]
 
   # Multi-tenancy demo: CREATE TENANT + tenant-bound users; per-request
   # tenant sessions prove the isolation boundary. Provision-only —
@@ -57,7 +57,9 @@ Rails.application.routes.draw do
   end
 
   # File-upload demo (kv payloads + document_strict metadata).
-  resources :stored_files, only: %i[index create show destroy]
+  resources :stored_files, only: %i[index show create destroy] do
+    get :download, on: :member
+  end
 
   # Timeseries engine demo (Metric model -> metrics collection).
   resources :metrics, only: %i[index create] do
@@ -99,5 +101,5 @@ Rails.application.routes.draw do
   resources :sparse_docs, only: %i[index create destroy]
 
   # CRDT collection demo (CrdtNote model -> crdt_notes collection).
-  resources :crdt_notes, only: %i[index create update destroy]
+  resources :crdt_notes, only: %i[index show new create update destroy]
 end

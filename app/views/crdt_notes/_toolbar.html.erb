@@ -1,0 +1,5 @@
+<%= render layout: "shared/toolbar", locals: { icon: "ti-git-merge", title: "CRDT notes", engine: "crdt='true'", about: crdt_notes_path(pane: "about") } do %>
+  <%= link_to new_crdt_note_path, class: "btn pointer-coarse:h-11", data: { turbo_frame: "detail", size: "sm" } do %>
+    <i class="ti ti-plus"></i><span class="max-sm:sr-only">New note</span>
+  <% end %>
+<% end %>

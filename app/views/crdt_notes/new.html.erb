@@ -1,0 +1,15 @@
+<%= render "shared/form_header", back: crdt_notes_path, heading: "New note", form: "note-form" %>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <%= form_with model: @note, url: crdt_notes_path, method: :post, id: "note-form", class: "mx-auto w-full max-w-3xl space-y-6 px-6 py-8", data: { turbo_frame: "_top" } do |f| %>
+    <%= render "shared/errors", record: @note %>
+    <div role="group" class="field">
+      <%= f.label :title %>
+      <%= f.text_field :title, class: "input", maxlength: CrdtNote::TITLE_MAX, placeholder: "Cairn at grid 4", autofocus: true, "aria-invalid": (true if @note.errors[:title].any?) %>
+    </div>
+    <div role="group" class="field">
+      <%= f.label :body %>
+      <%= f.text_area :body, class: "textarea min-h-32", maxlength: CrdtNote::BODY_MAX, placeholder: "Rebuilt the cairn after the storm.", "aria-invalid": (true if @note.errors[:body].any?) %>
+    </div>
+    <p class="text-sm text-muted-foreground">The app makes the id: <code>note-</code> plus 8 hex characters.</p>
+  <% end %>
+</div>

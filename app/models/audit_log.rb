@@ -21,9 +21,7 @@ class AuditLog < ApplicationRecord
   end
 
   # The statements behind AuditLog.as_of(time) and AuditLog.history(id),
-  # built here so the page prints them. AuditLog.history runs a named
-  # column list in place of `*`, so native keeps the _ts_* columns
-  # (BUG-094). Revisit when upstream fixes it.
+  # built here so the page prints them.
   def self.as_of_sql(ms)
     "SELECT * FROM #{table_name} AS OF SYSTEM TIME #{Integer(ms)}"
   end

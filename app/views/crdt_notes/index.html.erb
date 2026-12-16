@@ -1,107 +1,17 @@
-<% first = @notes.first %>
-<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
-  <div>
-    <h1 class="text-2xl font-semibold tracking-tight">CRDT notes</h1>
-    <div class="text-muted-foreground"><%= pluralize(@notes.size, "note") %> · NodeDB CRDT collection (<code>crdt_notes</code>, <code>WITH (crdt='true')</code>)</div>
-  </div>
-</div>
-
-<% if @error %>
-  <div class="alert mt-4" role="alert">
-    <i class="ti ti-alert-circle"></i>
-    <h2><%= @error %></h2>
-  </div>
+<% example = @notes.first || CrdtNote.new(id: "<note id>", title: "North ridge camp") %>
+<%= render layout: "shared/about", locals: {
+      title: "Field notes a survey crew edits from several devices",
+      scenario: "A survey crew keeps field notes that several devices edit. The notes live in a CRDT collection: the server records each SQL write as a Loro CRDT operation, and each note has its own CRDT state. Each Save changes one field of one note, keyed by id, and the page reports the size of the state before and after the write.",
+      features: ["CRDT collection", "Loro snapshot", "crdt_state", "single-field UPDATE", "plain ActiveRecord writes"]
+    } do %>
+  <% [
+    ["Every note", "drives the list", CrdtNote::LIST_SQL],
+    ["The CRDT state of one note", "the Loro snapshot as hex", CrdtNote.state_sql(example.id)],
+    ["Edit one field", "keyed by id", CrdtNote.update_sql(example.id, "title", example.title)]
+  ].each do |heading, note, sql| %>
+    <section class="space-y-2">
+      <h3 class="text-sm font-medium"><%= heading %> <span class="font-normal text-muted-foreground"><%= note %></span></h3>
+      <pre><code><%= sql %></code></pre>
+    </section>
+  <% end %>
 <% end %>
-
-<%= render "shared/use_case",
-      title: "field notes a survey crew edits from several devices",
-      scenario: "A survey crew keeps field notes that several devices edit. The notes live in a CRDT collection: the server records each SQL write as a Loro CRDT operation, and each note has its own CRDT state. Each edit on this page changes one field of one note, keyed by id, and the flash reports the size of that note's CRDT state before and after the write.",
-      features: ["CRDT collection", "Loro snapshot", "crdt_state", "single-field UPDATE", "plain ActiveRecord writes"],
-      queries: [
-        ["Every note", CrdtNote::LIST_SQL],
-        (["CRDT state of one note", @state_sql] if @state_sql),
-        (["Edit one field, keyed by id (values shown inlined)", CrdtNote.update_sql(first.id, "title", first.title)] if first)
-      ].compact %>
-
-<div class="card mt-4" id="state">
-  <header>
-    <h2>CRDT state</h2>
-    <div class="card-action text-muted-foreground text-sm"><code>crdt_state</code></div>
-  </header>
-  <section>
-    <% if @state %>
-      <p class="mb-1"><span class="text-2xl font-semibold" id="state-bytes"><%= number_with_delimiter(@state) %></span> <span class="text-muted-foreground">bytes, the state of <code><%= @state_id %></code></span></p>
-      <p class="text-muted-foreground text-sm mb-0">
-        <code>crdt_state</code> returns the Loro snapshot of one note as hex. An edit of one note leaves the state of the others unchanged.
-      </p>
-    <% else %>
-      <p class="text-muted-foreground mb-0">No note to show the state of. Run <code>bin/rails runner db/seeds.rb</code> or add a note.</p>
-    <% end %>
-  </section>
-</div>
-
-<div class="card mt-4" id="notes">
-  <header>
-    <h2>Notes</h2>
-    <div class="card-action text-muted-foreground text-sm">each Save changes one field</div>
-  </header>
-  <section>
-    <div class="table-container table-scroll">
-      <table class="table">
-        <thead><tr><th>Id</th><th>Title</th><th>Body</th><th class="text-end"><span class="sr-only">Actions</span></th></tr></thead>
-        <tbody>
-          <% @notes.each do |note| %>
-            <tr>
-              <td><code><%= note.id %></code></td>
-              <% CrdtNote::FIELDS.each do |field| %>
-                <td class="<%= field == "title" ? "min-w-56" : "min-w-80" %>">
-                  <%= form_with url: crdt_note_path(note.id), method: :patch, local: true, class: "flex gap-2" do |f| %>
-                    <%= hidden_field_tag :field, field, id: nil %>
-                    <%= text_field_tag :value, note[field], id: "#{field}_#{note.id}",
-                          maxlength: (field == "title" ? CrdtNote::TITLE_MAX : CrdtNote::BODY_MAX),
-                          aria: { label: "#{field.capitalize} of #{note.id}" }, class: "input min-h-11" %>
-                    <%= f.submit "Save", name: nil, class: "btn min-h-11", data: { variant: "outline" },
-                          aria: { label: "Save #{field} of #{note.id}" } %>
-                  <% end %>
-                </td>
-              <% end %>
-              <td class="text-end">
-                <%= button_to "Delete", crdt_note_path(note.id), method: :delete,
-                      data: { turbo_confirm: "Delete #{note.title}?", variant: "ghost" },
-                      class: "btn text-destructive min-h-11" %>
-              </td>
-            </tr>
-          <% end %>
-          <% if @notes.empty? %>
-            <tr><td colspan="4" class="text-muted-foreground">No notes yet. Run <code>bin/rails runner db/seeds.rb</code>.</td></tr>
-          <% end %>
-        </tbody>
-      </table>
-    </div>
-    <p class="text-muted-foreground text-sm mt-2 mb-0">
-      An edit sends one <code>UPDATE</code> for the field it changes. An unchanged value sends nothing. A longer value grows the state, and a much shorter one can shrink it.
-    </p>
-  </section>
-</div>
-
-<div class="card mt-4" id="add">
-  <header><h2>Add a note</h2></header>
-  <section>
-    <%= form_with url: crdt_notes_path, method: :post, local: true, class: "grid gap-2 sm:grid-cols-2" do |f| %>
-      <div role="group" class="field">
-        <%= f.label :title, "Title" %>
-        <%= f.text_field :title, maxlength: CrdtNote::TITLE_MAX, required: true, class: "input min-h-11", placeholder: "Cairn at grid 4" %>
-      </div>
-      <div role="group" class="field">
-        <%= f.label :body, "Body" %>
-        <%= f.text_field :body, maxlength: CrdtNote::BODY_MAX, class: "input min-h-11", placeholder: "Rebuilt the cairn after the storm." %>
-      </div>
-      <div class="sm:col-span-2">
-        <%= f.submit "Add", class: "btn w-full min-h-11" %>
-      </div>
-    <% end %>
-    <p class="text-muted-foreground text-sm mt-2 mb-0">
-      The id is <code>note-</code> plus 8 hex characters.
-    </p>
-  </section>
-</div>
