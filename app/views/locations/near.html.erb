@@ -24,7 +24,7 @@
       <%= f.button "Search", type: :submit, name: nil, class: "btn", data: { variant: "outline" } %>
     <% end %>
     <section class="space-y-2" id="within">
-      <h3 class="text-sm font-medium"><%= pluralize(@within.size, "site") %> within <%= number_with_precision(@meters / 1000, precision: 1, strip_insignificant_zeros: true, delimiter: ",") %> km</h3>
+      <h3 class="text-sm font-medium"><%= pluralize(@within.size, "site") %> within <%= @meters < 1000 ? "#{@meters.round} m" : "#{number_with_precision(@meters / 1000, precision: 1, strip_insignificant_zeros: true, delimiter: ",")} km" %></h3>
       <%= render "nearest", rows: @within, empty: "No site inside this radius." %>
     </section>
   </div>

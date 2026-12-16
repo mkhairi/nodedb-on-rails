@@ -52,7 +52,7 @@ class LocationsControllerTest < ActionDispatch::IntegrationTest
 
   test "a site name is data, never markup" do
     with_location(name: "<img src=x onerror=alert(1)>") do |site|
-      [locations_path, location_path(site)].each do |path|
+      [locations_path, location_path(site), near_locations_path(lat: 0.0, lon: -150.0, meters: 1_500)].each do |path|
         get path
         assert_select "img[onerror]", 0
         assert_includes points.map { |point| point["name"] }, site.name
@@ -158,9 +158,11 @@ class LocationsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to locations_path
   end
 
-  test "GET /locations/near with lat/lon returns 200" do
-    get near_locations_path, params: { lat: 40.7128, lon: -74.0060, radius_km: 100 }
-    assert_response :success
+  test "the radius map starts at New York with 5,000 km" do
+    get near_locations_path
+    assert_split detail: /within 5,000 km/
+    assert_equal [40.7128, -74.006], JSON.parse(css_select("#map").first["data-origin"])
+    assert_select "#map[data-meters='5000000.0']", 1
   end
 
   test "the list opens the radius map in the detail pane" do
@@ -186,7 +188,7 @@ class LocationsControllerTest < ActionDispatch::IntegrationTest
 
   test "a radius without a site says so" do
     get near_locations_path, params: { lat: -60.0, lon: -120.0, meters: 500 }
-    assert_split detail: /0 sites within 0\.5 km/
+    assert_split detail: /0 sites within 500 m/
     assert_select "#within", text: /No site inside this radius/
     assert_empty points
   end

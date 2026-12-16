@@ -55,7 +55,8 @@ between them moves. The last line of the list and of an open item shows the SQL
 that painted it. Below 1024 px a split page shows one pane at a time. A new
 split page needs `layout "split"` in its controller, and a `_toolbar` and a
 `_list` partial. The list of the Social graph also opens the 3D graph and the
-recommendations in the right pane, and the list of Locations the radius map.
+recommendations in the right pane. The list of Locations opens the radius map
+there.
 
 The other engine pages use the full width under the same top bar. A view that
 fills `content_for :toolbar` gets both. Home and Docs keep a readable width.
