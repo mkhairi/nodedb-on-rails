@@ -1,6 +1,5 @@
 class CrdtNotesController < ApplicationController
-  # The collection state is read through the first note. Every live id
-  # returns the same snapshot on NodeDB build 05905cb68.
+  # The page shows the state of the first note.
   def index
     @notes     = CrdtNote.listing
     @state_id  = @notes.first&.id
@@ -40,7 +39,6 @@ class CrdtNotesController < ApplicationController
     redirect_to crdt_notes_path, alert: "Update failed: #{e.message}"
   end
 
-  # DELETE leaves the note's history in the collection state.
   def destroy
     removed = CrdtNote.where(id: params[:id].to_s).delete_all
     if removed.zero?

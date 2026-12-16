@@ -2,14 +2,11 @@ class ServerInfoController < ApplicationController
   INTERNAL_COLLECTIONS = %w[schema_migrations ar_internal_metadata].freeze
   CollectionRow = Data.define(:name, :engine, :owner, :created_at, :column_count, :columns, :row_count)
 
-  # The adapter targets NodeDB 0.7.0-dev at upstream main 05905cb68 or
-  # newer. Builds before it ignore the vector index metric. Builds before
-  # 0a23cba1a return stale or missing columns from prepared statements.
-  # Builds up to 7d4db168f have no current_database(), so rails
-  # db:migrate fails on them. SHOW server_version reports every
-  # 0.7.0-dev build as 0.7.0, so this floor cannot tell those builds
-  # apart. Nothing enforces it at connect, so the page reports it.
-  MINIMUM_NODEDB_VERSION = Gem::Version.new("0.7.0")
+  # The adapter targets NodeDB 0.7.1 at upstream main 7e636b3ff or newer.
+  # SHOW server_version names no commit, so this floor cannot tell two
+  # 0.7.1 builds apart. Nothing enforces it at connect, so the page
+  # reports it.
+  MINIMUM_NODEDB_VERSION = Gem::Version.new("0.7.1")
 
   def index
     conn = ActiveRecord::Base.connection
@@ -113,7 +110,7 @@ class ServerInfoController < ApplicationController
   private
 
   # SHOW server_version reports the PostgreSQL compatibility level with
-  # the NodeDB version in parentheses: "15.0 (NodeDB 0.7.0-dev)".
+  # the NodeDB version in parentheses: "15.0 (NodeDB 0.7.1)".
   NODEDB_VERSION_RE = /NodeDB\s+([\d.]+)/i
   PG_COMPAT_RE      = /\A([\d.]+)/
 

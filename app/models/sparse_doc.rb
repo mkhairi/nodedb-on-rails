@@ -7,15 +7,9 @@
 # `{3: 1.0, 7: 2.0}`, and SELECT reads it back as the same text. Only
 # vocabulary dimensions and Ruby-formatted floats reach a sparse literal.
 #
-# Ranking quirk on NodeDB build 05905cb68: a top-level SELECT that selects
-# `sparse_score(...)` as a column and orders by it returns zero rows here.
-# Probes saw rows only on a table of `id` and `terms` alone where every row
-# matches the query. A third column such as `title`, or one row that shares
-# no dimension with the query, gives zero rows. A top-level SELECT of ids
-# only works but carries no score. The same ORDER BY
-# inside a subquery works, and the outer row carries the dot product in
-# `distance`. The score arrives as a String on pgwire and a Float on native,
-# so `search` casts it with `to_f` and sorts the rows by score.
+# `search` ranks with `sparse_score(...)`, the dot product of the two sparse
+# vectors. The score arrives as a String on pgwire and a Float on native, so
+# `search` casts it with `to_f`.
 class SparseDoc < ApplicationRecord
   self.table_name  = "sparse_docs"
   self.primary_key = "id"
@@ -101,11 +95,10 @@ class SparseDoc < ApplicationRecord
       weights.sort.map { |dim, weight| "#{WORDS.fetch(dim, dim)} x #{weight.to_i == weight ? weight.to_i : weight}" }
     end
 
-    # The ranking runs as a subquery. See the quirk in the class comment.
     # The query vector goes through `literal`, so only numbers reach the SQL.
     def search_sql(weights, table: table_name, limit: SEARCH_LIMIT)
-      "SELECT s.id, s.title, s.distance FROM (SELECT * FROM #{collection_name(table)} " \
-      "ORDER BY sparse_score(terms, '#{literal(weights)}') LIMIT #{Integer(limit)}) s"
+      "SELECT id, title, sparse_score(terms, '#{literal(weights)}') AS score " \
+      "FROM #{collection_name(table)} ORDER BY score DESC LIMIT #{Integer(limit)}"
     end
 
     # Rows of { id:, title:, score: }, best score first, ties by id. A doc
@@ -114,7 +107,7 @@ class SparseDoc < ApplicationRecord
     def search(weights, table: table_name, limit: SEARCH_LIMIT)
       sql = search_sql(weights, table: table, limit: limit)
       connection.uncached { connection.select_rows(sql) }
-        .map { |id, title, distance| { id: id, title: title, score: distance.to_f } }
+        .map { |id, title, score| { id: id, title: title, score: score.to_f } }
         .sort_by { |row| [-row[:score], row[:id].to_s] }
     end
 

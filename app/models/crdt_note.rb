@@ -1,14 +1,11 @@
-# Field notes on a CRDT collection. The server keeps the collection as one
-# Loro CRDT document and records each SQL write as an operation in it.
+# Field notes on a CRDT collection. The server records each SQL write as a
+# Loro CRDT operation, and each note has its own CRDT state.
 # Writes are plain ActiveRecord, each keyed by id, and an update sends only
 # the column that changed.
 #
-# On NodeDB build 05905cb68, `crdt_state(collection, id)` returns the state
-# of the whole collection: every live id returns the same snapshot, and the
-# id only has to exist. A deleted or unknown id raises "not found". The
-# snapshot arrives as UTF-8 text with U+FFFD in place of bytes that are not
-# valid UTF-8, so its bytesize is a size indicator, not the exact snapshot
-# size. A delete does not remove the note's history from the state.
+# `crdt_state(collection, id)` returns the state of one note as lowercase
+# hex. `state` decodes it to the Loro snapshot, so its bytesize is the exact
+# size. A deleted or unknown id raises "not found".
 class CrdtNote < ApplicationRecord
   self.table_name  = "crdt_notes"
   self.primary_key = "id"
@@ -41,10 +38,10 @@ class CrdtNote < ApplicationRecord
       "SELECT crdt_state(#{connection.quote(collection_name(table))}, #{connection.quote(id.to_s)})"
     end
 
-    # The collection state, read through one live id.
+    # The Loro snapshot of one live note, as binary.
     def state(id, table: table_name)
       sql = state_sql(id, table: table)
-      connection.uncached { connection.select_value(sql) }
+      [connection.uncached { connection.select_value(sql) }].pack("H*")
     end
 
     # Bytesize of the state, or nil when the id does not exist.
