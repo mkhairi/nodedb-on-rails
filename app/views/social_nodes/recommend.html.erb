@@ -24,9 +24,7 @@
     <i class="ti ti-alert-circle"></i>
     <h2><%= @error %></h2>
   </div>
-<% end %>
-
-<% if @seed %>
+<% elsif @seed %>
   <% ranked = @nodes.reject { |n| n.id == @seed }.sort_by { |n| -(@ranks[n.id] || 0.0) } %>
   <% max = (ranked.map { |n| @ranks[n.id] || 0.0 }.max || 0.0).nonzero? || 1.0 %>
 

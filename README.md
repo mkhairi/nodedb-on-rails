@@ -331,6 +331,6 @@ were run on `1db539229` (2026-12-16), the last on 2026-07-05:
 
 - `scripts/feature_smoke.rb` — **73/73** over pgwire, **73/73** over native
   (every engine end-to-end, including the tenants isolation proof)
-- `rake test:both_transports` — **200 runs, 0 failures, 0 skips** on both legs
+- `rake test:both_transports` — **201 runs, 0 failures, 0 skips** on both legs
 - Adapter RSpec suite — **251 examples, 0 failures**
 - CRUD walkthrough — all 7 REST verbs pass against a live NodeDB build
