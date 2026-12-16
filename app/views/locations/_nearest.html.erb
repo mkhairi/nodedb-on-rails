@@ -1,4 +1,4 @@
-<%# locals: rows, current (id of the open site, which gets no link) %>
+<%# locals: rows, current (id of the open site, which gets no link), empty %>
 <table class="table">
   <thead><tr><th>site</th><th class="@max-md:hidden">lat, lon</th><th class="text-end">distance</th></tr></thead>
   <tbody>
@@ -11,6 +11,6 @@
         <td class="text-end tabular-nums"><%= number_with_delimiter((row["dist_m"] / 1000.0).round) %> km</td>
       </tr>
     <% end %>
-    <% if rows.empty? %><tr><td colspan="3" class="text-muted-foreground">No site yet.</td></tr><% end %>
+    <% if rows.empty? %><tr><td colspan="3" class="text-muted-foreground"><%= local_assigns[:empty] || "No site yet." %></td></tr><% end %>
   </tbody>
 </table>
