@@ -1,7 +1,8 @@
 class SocialNodesController < ApplicationController
-  layout "split", except: %i[graph recommend]
+  layout "split"
 
-  # The split pages show the list beside the detail pane.
+  # Every page shows the list beside the detail pane. graph and recommend load
+  # it inside the action, so their rescue reports a list that did not load.
   before_action :load_list, except: %i[graph recommend]
   before_action :set_node, only: %i[show destroy]
 
@@ -52,22 +53,22 @@ class SocialNodesController < ApplicationController
   end
 
   def graph
-    @nodes = SocialNode.all.to_a
-    @pagerank = rank_map(SocialNode.graph_algo(:pagerank, damping: 0.85, iterations: 20, tolerance: 1e-4))
+    load_list
+    @ranks = rank_map(SocialNode.pagerank)
     respond_to do |format|
       format.html do
         # Persistent O(1) edge-store counters via SHOW GRAPH STATS.
         @stats = SocialNode.graph_stats.first
         @stats_labels = parse_label_breakdown(@stats)
       end
-      format.json { render json: graph_payload(@nodes, @pagerank) }
+      format.json { render json: graph_payload(@nodes, @ranks) }
     end
   rescue => e
     return render(json: { error: e.message }, status: :service_unavailable) if request.format.json?
 
     @error = e.message
     @nodes ||= []
-    @pagerank = {}
+    @ranks = {}
     @stats = nil
     @stats_labels = []
   end
@@ -80,19 +81,8 @@ class SocialNodesController < ApplicationController
   #   GET /social_nodes/recommend?seed=alice
   def recommend
     @seed = params[:seed].to_s.presence
-    @nodes = SocialNode.all.to_a
-    @ranks =
-      if @seed
-        rank_map(SocialNode.graph_algo(
-          :pagerank,
-          damping:         0.85,
-          iterations:      20,
-          tolerance:       1e-4,
-          personalization: { @seed => 1.0 }
-        ))
-      else
-        {}
-      end
+    load_list
+    @ranks = @seed ? rank_map(SocialNode.pagerank(seed: @seed)) : {}
     respond_to do |format|
       format.html
       format.json { render json: { seed: @seed, ranks: @ranks } }

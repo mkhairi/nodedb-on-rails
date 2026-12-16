@@ -1,0 +1,17 @@
+<%# People by PageRank, highest first. locals: nodes, ranks.
+    Reads @names. %>
+<% sorted = nodes.sort_by { |node| -(ranks[node.id] || 0.0) } %>
+<% max = sorted.map { |node| ranks[node.id] || 0.0 }.max.to_f.nonzero? || 1.0 %>
+<table class="table" id="ranks">
+  <thead><tr><th>Person</th><th>Score</th><th><span class="sr-only">Bar</span></th></tr></thead>
+  <tbody>
+    <% sorted.each do |node| %>
+      <% score = ranks[node.id] || 0.0 %>
+      <tr>
+        <td class="whitespace-normal"><%= link_to @names[node.id], social_node_path(node), class: "underline-offset-4 hover:underline" %> <span class="font-mono text-xs text-muted-foreground"><%= node.id %></span></td>
+        <td class="font-mono text-xs tabular-nums"><%= format("%.5f", score) %></td>
+        <td class="w-2/5"><div class="h-2 w-full overflow-hidden rounded-full bg-muted"><div class="h-full rounded-full bg-primary" style="width: <%= ((score / max) * 100).round %>%"></div></div></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>

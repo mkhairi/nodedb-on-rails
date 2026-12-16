@@ -54,7 +54,8 @@ Tenants are split pages: the list stays beside the open item, and the divider
 between them moves. The last line of the list and of an open item shows the SQL
 that painted it. Below 1024 px a split page shows one pane at a time. A new
 split page needs `layout "split"` in its controller, and a `_toolbar` and a
-`_list` partial.
+`_list` partial. The list of the Social graph also opens the 3D graph and the
+recommendations in the right pane.
 
 The other engine pages use the full width under the same top bar. A view that
 fills `content_for :toolbar` gets both. Home and Docs keep a readable width.
@@ -331,6 +332,6 @@ were run on `1db539229` (2026-12-16), the last on 2026-07-05:
 
 - `scripts/feature_smoke.rb` — **73/73** over pgwire, **73/73** over native
   (every engine end-to-end, including the tenants isolation proof)
-- `rake test:both_transports` — **201 runs, 0 failures, 0 skips** on both legs
+- `rake test:both_transports` — **200 runs, 0 failures, 0 skips** on both legs
 - Adapter RSpec suite — **251 examples, 0 failures**
 - CRUD walkthrough — all 7 REST verbs pass against a live NodeDB build

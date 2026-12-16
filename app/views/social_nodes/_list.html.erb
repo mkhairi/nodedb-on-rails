@@ -1,15 +1,26 @@
-<header class="flex h-12 shrink-0 items-center border-b px-3 text-sm text-muted-foreground"><%= pluralize(@nodes.size, "person") %></header>
+<% failed = @names.nil? %>
+<header class="flex h-12 shrink-0 items-center gap-1 border-b px-3 text-sm">
+  <span class="mr-auto truncate text-muted-foreground"><%= failed ? "People" : pluralize(@nodes.size, "person") %></span>
+  <% [["3D graph", graph_social_nodes_path, "ti-cube-3d-sphere"], ["Recommendations", recommend_social_nodes_path, "ti-sparkles"]].each do |label, path, icon| %>
+    <%= link_to path, class: "btn pointer-coarse:h-11 aria-[current=page]:bg-muted", title: label, "aria-current": (current_page?(path) ? "page" : nil),
+          data: { turbo_frame: "detail", variant: "ghost", size: "sm" } do %>
+      <i class="ti <%= icon %>" aria-hidden="true"></i><span class="@max-sm:sr-only"><%= label %></span>
+    <% end %>
+  <% end %>
+</header>
 <div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
   <% @nodes.each do |node| %>
     <%= render "shared/row", href: social_node_path(node), current: node.id == @node&.id,
           icon: tag.i(class: "ti ti-user shrink-0 text-muted-foreground group-aria-[current=page]:text-foreground", "aria-hidden": true),
           title: @names[node.id], meta: node.id %>
   <% end %>
-  <% if @nodes.empty? %>
+  <% if failed %>
+    <p class="px-3 py-6 text-sm">The list did not load.</p>
+  <% elsif @nodes.empty? %>
     <div class="space-y-3 px-3 py-6 text-sm">
       <p>Nobody here yet.</p>
       <%= link_to "Add the first person", new_social_node_path, class: "btn pointer-coarse:h-11", data: { turbo_frame: "detail", variant: "outline", size: "sm" } %>
     </div>
   <% end %>
 </div>
-<%= render "shared/query_line", sql: @list.to_sql, rows: @nodes.size %>
+<%= render "shared/query_line", sql: @list.to_sql, rows: @nodes.size unless failed %>

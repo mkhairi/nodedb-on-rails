@@ -14,6 +14,23 @@ class SocialNode < ApplicationRecord
     NodeDB::SQL::Graph.traverse(in_collection: table_name, from: connection.quote(from), depth: depth, direction: :out)
   end
 
+  PAGERANK = { damping: 0.85, iterations: 20, tolerance: 1e-4 }.freeze
+
+  # PageRank over the follows. A seed pulls the rank toward that person.
+  def self.pagerank(seed: nil)
+    graph_algo(:pagerank, **pagerank_options(seed))
+  end
+
+  # The statement behind pagerank.
+  def self.pagerank_sql(seed: nil)
+    NodeDB::SQL::Graph.algo(table: table_name, algo: :pagerank, **pagerank_options(seed))
+  end
+
+  def self.pagerank_options(seed)
+    seed ? PAGERANK.merge(personalization: { seed => 1.0 }) : PAGERANK
+  end
+  private_class_method :pagerank_options
+
   # Shortest chain of follows from one person to another. NodeDB returns
   # one row whose `result` is a JSON array of node ids, empty when no
   # path fits inside MAX_DEPTH.

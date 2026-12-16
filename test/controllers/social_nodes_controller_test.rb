@@ -72,26 +72,47 @@ class SocialNodesControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "GET /social_nodes/graph renders SHOW GRAPH STATS panel + PageRank" do
+  test "the list opens the 3D graph and the recommendations in the detail pane" do
+    paths = { "3D graph" => graph_social_nodes_path, "Recommendations" => recommend_social_nodes_path }
+    get social_nodes_path
+    paths.each { |label, path| assert_select "#list-pane > header a[data-turbo-frame=detail][href=?]", path, text: label }
+    assert_select "#list-pane [aria-current]", 0
+
+    paths.each do |label, path|
+      get path
+      assert_response :success
+      assert_select "h1", text: "Social graph", count: 1
+      assert_select "#list-pane > div a[data-turbo-frame=detail]", SocialNode.count
+      assert_select "#detail header[data-open] a[data-split-close=esc][href=?]", social_nodes_path, 1
+      assert_select "#list-pane [aria-current=page]", count: 1, text: label
+      assert_select "#sidebar a[aria-current=page]", count: 1, text: "Social Graph"
+      assert_select "#sidebar a[href=?]", path, 0
+    end
+  end
+
+  test "the 3D graph shows the stats, the ranking and its statement" do
     get graph_social_nodes_path
-    assert_response :success
-    # The graph stats panel is the v0.3.0 feature surface; the badge
-    # appears only when SHOW GRAPH STATS returns a row for this
-    # collection.
-    assert_match(/Graph stats|PageRank/, response.body)
+    assert_split detail: /Global PageRank/
+    assert_select "#detail #graph3d[data-graph-url][data-recommend-url]", 1
+    assert_select "#graph-stats dd", text: SocialNode.graph_stats.first["edge_count"].to_s
+    assert_select "#ranks tbody tr", SocialNode.count
+    assert_select "#detail .query-line code", text: "GRAPH ALGO PAGERANK ON social_nodes DAMPING 0.85 ITERATIONS 20 TOLERANCE 0.0001"
   end
 
-  test "GET /social_nodes/recommend without a seed shows empty-state" do
+  test "the recommendations rank everybody but the seed" do
     get recommend_social_nodes_path
-    assert_response :success
-    assert_match(/seed node/i, response.body)
-    assert_select "#sidebar a[aria-current=page]", count: 1, text: /Recommendations/
-  end
+    assert_split detail: /No seed yet/
+    assert_select "#detail .query-line", 0
 
-  test "GET /social_nodes/recommend with a seed returns 200" do
-    # Demo seeds drop 'alice' / 'bob' / 'carol' into social_nodes.
-    get recommend_social_nodes_path, params: { seed: "alice" }
-    assert_response :success
+    with_people("ann", "ben", "cat", follows: [%w[ann ben]]) do |ids|
+      get recommend_social_nodes_path, params: { seed: ids["ann"] }
+      assert_split detail: /Closest to ann/
+      assert_select "#detail select[name=seed] option[selected][value=?]", ids["ann"], 1
+      assert_select "#ranks tbody tr", SocialNode.count - 1
+      # Ben is the only person ann follows.
+      assert_select "#ranks tbody tr:first-child a[href=?]", social_node_path(ids["ben"]), 1
+      assert_select "#detail .query-line code", text: /PERSONALIZATION \{"#{ids["ann"]}":1\.0\}\z/
+    end
   end
 
   # The people or the ranking cannot load. The error stands in for the result.
@@ -103,11 +124,35 @@ class SocialNodesControllerTest < ActionDispatch::IntegrationTest
         assert_response :success
         assert_select "main .alert h2", text: "boom"
         assert_select "main select[name=seed]", 1
-        assert_select "main .card", 0
+        assert_select "#ranks", 0
+        assert_select "#detail .query-line", 0
+        # The list says that it did not load, and never that nobody is here.
+        assert_select "#list-pane", text: /The list did not load/, count: (query == :all ? 1 : 0)
+        assert_select "#list-pane", text: /Nobody here yet/, count: 0
       end
     ensure
       SocialNode.singleton_class.send(:remove_method, query)
     end
+  end
+
+  test "an unknown seed says that the ranking has no seed" do
+    get recommend_social_nodes_path, params: { seed: "nobody-#{SecureRandom.hex(3)}" }
+    assert_split detail: /No person has this id/
+    get recommend_social_nodes_path, params: { seed: SocialNode.first.id }
+    assert_select "#recommendations p", 0
+  end
+
+  test "the 3D graph reports an error beside the list" do
+    SocialNode.define_singleton_method(:all) { |*| raise ActiveRecord::StatementInvalid, "boom" }
+    get graph_social_nodes_path
+    assert_split detail: /boom/
+    assert_select "#list-pane", text: /The list did not load/
+    assert_select "#ranks", 0
+    get graph_social_nodes_path(format: :json)
+    assert_response :service_unavailable
+    assert_equal "boom", response.parsed_body["error"]
+  ensure
+    SocialNode.singleton_class.send(:remove_method, :all)
   end
 
   # Run-unique people, removed with their edges.
@@ -228,14 +273,6 @@ class SocialNodesControllerTest < ActionDispatch::IntegrationTest
     assert_operator body["links"].size, :>, 0
     body["links"].each { |l| assert_includes ids, l["source"]; assert_includes ids, l["target"] }
     assert body["nodes"].any? { |n| n["rank"].to_f > 0 }
-  end
-
-  test "GET /social_nodes/graph renders the 3D graph mount" do
-    get graph_social_nodes_path
-    assert_response :success
-    assert_select "#graph3d[data-graph-url][data-recommend-url]"
-    assert_select ".split", 0
-    assert_select "#sidebar a[aria-current=page]", count: 1, text: /3D graph/
   end
 
   test "GET /social_nodes/recommend.json ranks nodes for the seed" do

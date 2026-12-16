@@ -7,7 +7,7 @@ class ToolPagesTest < ActionDispatch::IntegrationTest
     "/embeddings" => "Vector search", "/embeddings/search?q=0.9,0.1,0.1" => "Vector search",
     "/embeddings/hybrid" => "Hybrid search", "/sparse_docs" => "Sparse search",
     "/kv_sessions" => "KV Store", "/order_feed" => "Order feed", "/server_info" => "Server info",
-    "/locations/near" => "Radius map", "/social_nodes/graph" => "3D graph", "/social_nodes/recommend" => "Recommendations"
+    "/locations/near" => "Radius map"
   }.each do |path, title|
     test "#{path} has the top bar and the full width" do
       skip_if_daemon_down!

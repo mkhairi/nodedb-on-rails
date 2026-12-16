@@ -1,74 +1,34 @@
-<% content_for :toolbar do %>
-  <%= render layout: "shared/toolbar", locals: { icon: "ti-affiliate", title: "Recommendations", engine: "personalized PageRank" } do %><% end %>
+<%= render layout: "shared/detail_header", locals: { back: social_nodes_path, esc: true } do %>
+  <span class="text-sm font-medium">Personalized PageRank</span>
 <% end %>
-<p class="max-w-[75ch] text-sm text-muted-foreground">Bias the PageRank teleport vector toward a seed node. Demonstrates
-  the <code>PERSONALIZATION {…}</code> clause on
-  <code>GRAPH ALGO PAGERANK</code>, with the seed Hash JSON-encoded by
-  the <code>nodedb-ruby</code> SQL builder.</p>
-
-<%= form_with url: recommend_social_nodes_path, method: :get, local: true, class: "mt-4" do |f| %>
-  <div class="flex flex-wrap items-end gap-2">
-    <div role="group" class="field w-full md:w-1/3">
-      <label>Seed node</label>
-      <%= f.select :seed, @nodes.map { |n| [n.id, n.id] }, { include_blank: "— pick a node —", selected: @seed },
-                   class: "select" %>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <div class="mx-auto w-full max-w-3xl space-y-8 px-6 py-8">
+    <div class="space-y-3">
+      <h2 class="text-2xl font-semibold tracking-tight text-balance">Recommendations</h2>
+      <p class="max-w-[65ch] leading-7">PageRank that restarts at one person, the seed. People close to the seed in the follow graph come first. The <code>PERSONALIZATION</code> clause sets the seed.</p>
     </div>
-    <div>
-      <%= f.submit "Recommend", class: "btn" %>
-    </div>
-  </div>
-<% end %>
-
-<% if @error %>
-  <div class="alert mt-4" role="alert" data-variant="destructive">
-    <i class="ti ti-alert-circle"></i>
-    <h2><%= @error %></h2>
-  </div>
-<% elsif @seed %>
-  <% ranked = @nodes.reject { |n| n.id == @seed }.sort_by { |n| -(@ranks[n.id] || 0.0) } %>
-  <% max = (ranked.map { |n| @ranks[n.id] || 0.0 }.max || 0.0).nonzero? || 1.0 %>
-
-  <div class="card mt-4">
-    <header>
-      <h2>Top recommendations for <code><%= @seed %></code></h2>
-      <div class="card-action text-sm text-muted-foreground">
-        <code>personalization: { "<%= @seed %>" =&gt; 1.0 }</code>
+    <%= form_with url: recommend_social_nodes_path, method: :get, class: "flex flex-wrap items-end gap-2" do |f| %>
+      <div role="group" class="field w-full @sm:w-64">
+        <%= f.label :seed, "Seed node" %>
+        <%= f.select :seed, @nodes.map { |node| [@names[node.id], node.id] }, { include_blank: "Pick a person", selected: @seed }, { class: "select" } %>
       </div>
-    </header>
-    <div class="table-container border-t">
-      <table class="table">
-        <thead>
-          <tr><th>Node</th><th>Name</th><th>Score</th><th>Bias</th></tr>
-        </thead>
-        <tbody>
-          <% if ranked.empty? %>
-            <tr><td colspan="4" class="text-center text-muted-foreground">No other nodes to rank.</td></tr>
-          <% else %>
-            <% ranked.each do |n| %>
-              <% score = @ranks[n.id] || 0.0 %>
-              <tr>
-                <td><code><%= n.id %></code></td>
-                <td><%= n.name %></td>
-                <td><span class="badge" data-variant="secondary"><%= score.round(5) %></span></td>
-                <td style="width: 35%;">
-                  <div class="h-2 w-full overflow-hidden rounded-full bg-muted">
-                    <div class="h-full rounded-full bg-primary" style="width: <%= ((score / max) * 100).round %>%"></div>
-                  </div>
-                </td>
-              </tr>
-            <% end %>
-          <% end %>
-        </tbody>
-      </table>
-    </div>
+      <%= f.button "Recommend", type: :submit, name: nil, class: "btn pointer-coarse:h-11" %>
+    <% end %>
+    <% if @error %>
+      <div class="alert" role="alert" data-variant="destructive">
+        <i class="ti ti-alert-circle"></i>
+        <h2><%= @error %></h2>
+      </div>
+    <% elsif @seed %>
+      <section class="space-y-2" id="recommendations">
+        <h3 class="text-sm font-medium">Closest to <%= @names[@seed] || @seed %></h3>
+        <% unless @names.key?(@seed) %><p class="text-sm text-muted-foreground">No person has this id, so the ranking has no seed.</p><% end %>
+        <% others = @nodes.reject { |node| node.id == @seed } %>
+        <% if others.any? %><%= render "ranks", nodes: others, ranks: @ranks %><% else %><p class="text-sm">No other people to rank.</p><% end %>
+      </section>
+    <% else %>
+      <p class="text-sm text-muted-foreground">No seed yet. The <%= link_to "3D graph", graph_social_nodes_path, class: "underline underline-offset-4" %> shows the rank without a seed.</p>
+    <% end %>
   </div>
-<% else %>
-  <div class="mt-4 flex flex-col items-center gap-2 py-12 text-center text-muted-foreground">
-    <p class="font-medium text-foreground">Pick a seed node to personalize the ranking.</p>
-    <p>
-      The standard PageRank view (<%= link_to "3D graph", graph_social_nodes_path %>)
-      uses the uniform teleport distribution. This view biases the teleport
-      probability mass onto the seed so its neighborhood floats to the top.
-    </p>
-  </div>
-<% end %>
+</div>
+<%= render "shared/query_line", sql: SocialNode.pagerank_sql(seed: @seed), rows: @ranks.size if @seed && !@error %>
