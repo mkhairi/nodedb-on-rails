@@ -1,9 +1,7 @@
-<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
-  <div>
-    <h1 class="text-2xl font-semibold tracking-tight">Sparse search</h1>
-    <div class="text-muted-foreground"><%= pluralize(@docs.size, "doc") %> · NodeDB sparse vector column (<code>sparse_docs.terms SPARSEVECTOR</code>)</div>
-  </div>
-</div>
+<% content_for :toolbar do %>
+  <%= render layout: "shared/toolbar", locals: { icon: "ti-vector-triangle", title: "Sparse search", engine: "SPARSEVECTOR" } do %><% end %>
+<% end %>
+<p class="max-w-[75ch] text-sm text-muted-foreground"><%= pluralize(@docs.size, "doc") %> · NodeDB sparse vector column (<code>sparse_docs.terms SPARSEVECTOR</code>)</p>
 
 <% if @error %>
   <div class="alert mt-4" role="alert">
@@ -27,7 +25,7 @@
     <div class="card-action text-muted-foreground text-sm">top <%= SparseDoc::SEARCH_LIMIT %> by <code>sparse_score</code></div>
   </header>
   <section>
-    <%= form_with url: sparse_docs_path, method: :get, local: true, class: "grid gap-2 sm:grid-cols-4" do |f| %>
+    <%= form_with url: sparse_docs_path, method: :get, local: true, class: "grid max-w-2xl gap-2 sm:grid-cols-4" do |f| %>
       <div role="group" class="field sm:col-span-3">
         <%= f.label :q, "Words" %>
         <%= f.text_field :q, value: @query, maxlength: SparseDoc::QUERY_MAX, class: "input min-h-11", placeholder: "rust cache latency" %>

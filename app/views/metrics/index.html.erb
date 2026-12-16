@@ -1,9 +1,7 @@
-<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
-  <div>
-    <h1 class="text-2xl font-semibold tracking-tight">Timeseries</h1>
-    <div class="text-muted-foreground"><%= pluralize(@metrics.size, "recent point") %> · NodeDB timeseries engine (<code>metrics</code>)</div>
-  </div>
-</div>
+<% content_for :toolbar do %>
+  <%= render layout: "shared/toolbar", locals: { icon: "ti-chart-line", title: "Timeseries", engine: "timeseries" } do %><% end %>
+<% end %>
+<p class="max-w-[75ch] text-sm text-muted-foreground"><%= pluralize(@metrics.size, "recent point") %> · NodeDB timeseries engine (<code>metrics</code>)</p>
 
 <% if @error %>
   <div class="alert mt-4" role="alert">
@@ -183,7 +181,7 @@
     <div class="card">
       <header><h2>Record a point</h2></header>
       <section>
-        <%= form_with url: metrics_path, method: :post, local: true, class: "grid gap-2 sm:grid-cols-12" do |f| %>
+        <%= form_with url: metrics_path, method: :post, local: true, class: "grid max-w-2xl gap-2 sm:grid-cols-12" do |f| %>
           <div class="sm:col-span-5">
             <%= f.text_field :host, value: "web-01", class: "input", placeholder: "host" %>
           </div>

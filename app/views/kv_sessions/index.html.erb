@@ -1,9 +1,7 @@
-<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
-  <div>
-    <h1 class="text-2xl font-semibold tracking-tight">KV store</h1>
-    <div class="text-muted-foreground"><%= pluralize(@entries.size, "entry") %></div>
-  </div>
-</div>
+<% content_for :toolbar do %>
+  <%= render layout: "shared/toolbar", locals: { icon: "ti-key", title: "KV store", engine: "kv" } do %><% end %>
+<% end %>
+<p class="max-w-[75ch] text-sm text-muted-foreground"><%= pluralize(@entries.size, "entry") %></p>
 
 <%= render "shared/use_case",
       title: "sessions, counters and API rate limits",
