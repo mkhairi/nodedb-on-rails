@@ -1,8 +1,8 @@
 <% kitchen = FeedStation.new("kitchen") %>
 <% content_for :toolbar do %>
   <%= render layout: "shared/toolbar", locals: { icon: "ti-broadcast", title: "Order feed", engine: "change stream" } do %>
-    <%= button_to order_feed_path, class: "btn pointer-coarse:h-11", data: { size: "sm" } do %><i class="ti ti-plus"></i><span class="max-sm:sr-only">Place an order</span><% end %>
-    <%= button_to rush_order_feed_path, class: "btn pointer-coarse:h-11", data: { variant: "outline", size: "sm" } do %><i class="ti ti-bolt"></i><span class="max-sm:sr-only">Rush hour: 50 orders</span><% end %>
+    <%= button_to order_feed_path, class: "btn pointer-coarse:h-11", title: "Place an order", data: { size: "sm" } do %><i class="ti ti-plus"></i><span class="max-sm:sr-only">Place an order</span><% end %>
+    <%= button_to rush_order_feed_path, class: "btn pointer-coarse:h-11", title: "Rush hour: 50 orders", data: { variant: "outline", size: "sm" } do %><i class="ti ti-bolt"></i><span class="max-sm:sr-only">Rush hour: 50 orders</span><% end %>
   <% end %>
 <% end %>
 <p class="max-w-[75ch] text-sm text-muted-foreground">NodeDB change stream (<code><%= FeedStation.stream %></code>) on <code><%= FeedOrder.table_name %></code> · three consumer groups</p>

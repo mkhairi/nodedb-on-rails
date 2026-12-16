@@ -8,7 +8,7 @@
       queries: [["Sites within the radius", @within_sql]] %>
 
 <div class="mt-4 grid gap-4 xl:grid-cols-[26rem_minmax(0,1fr)]">
-<div class="card min-w-0">
+<div class="card">
   <section>
     <%= form_with url: near_locations_path, method: :get, local: true, class: "grid gap-2 md:grid-cols-4 xl:grid-cols-2" do |f| %>
       <div role="group" class="field">
@@ -57,7 +57,7 @@
   <% end %>
 </div>
 
-<div class="card min-w-0">
+<div class="card">
   <header>
     <h2>Sites and radius</h2>
     <p id="near-status" class="text-sm text-muted-foreground">
@@ -126,7 +126,10 @@
       map.on("click", e => { const p = e.latlng.wrap(); run(p.lat, p.lng); });
       run(+el.dataset.lat, +el.dataset.lon);
       // Bumping seq drops a response that lands after the map is gone.
-      document.addEventListener("turbo:before-render", () => { seq++; map.remove(); }, { once: true });
+      // Leaflet follows the window only, and a fold of the sidebar widens the box.
+      const resizer = new ResizeObserver(() => map.invalidateSize());
+      resizer.observe(el);
+      document.addEventListener("turbo:before-render", () => { seq++; resizer.disconnect(); map.remove(); }, { once: true });
     };
 
     if (window.L) start();

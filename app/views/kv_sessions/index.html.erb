@@ -1,5 +1,5 @@
 <% content_for :toolbar do %>
-  <%= render layout: "shared/toolbar", locals: { icon: "ti-key", title: "KV store", engine: "kv" } do %><% end %>
+  <%= render layout: "shared/toolbar", locals: { icon: "ti-key", title: "KV Store", engine: "kv" } do %><% end %>
 <% end %>
 <p class="max-w-[75ch] text-sm text-muted-foreground"><%= pluralize(@entries.size, "entry") %></p>
 

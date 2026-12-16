@@ -196,8 +196,8 @@
   })();
 </script>
 
-<div class="grid gap-4 mt-4 lg:grid-cols-2 xl:grid-cols-3">
-  <div class="card h-full">
+<div class="grid items-start gap-4 mt-4 xl:grid-cols-2 xl:grid-rows-[auto_1fr]">
+  <div class="card">
     <header><h2>Nearest-neighbour search</h2></header>
     <section>
       <%= form_with url: search_embeddings_path, method: :get, local: true, class: "flex gap-2" do |f| %>
@@ -216,7 +216,7 @@
                 <tr>
                   <td class="text-muted-foreground"><%= i + 1 %></td>
                   <td><code><%= r["surrogate"] %></code></td>
-                  <td><%= r["title"] || "(ad-hoc)" %></td>
+                  <td class="whitespace-normal"><%= r["title"] || "(ad-hoc)" %></td>
                   <td class="text-end"><code><%= r["distance"].round(4) rescue r["distance"] %></code></td>
                 </tr>
               <% end %>
@@ -229,7 +229,7 @@
     </section>
   </div>
 
-  <div class="card h-full">
+  <div class="card">
     <header><h2>Add embedding</h2></header>
     <section>
       <%= form_with url: embeddings_path, method: :post, local: true, class: "grid gap-2 sm:grid-cols-2" do |f| %>
@@ -250,7 +250,7 @@
     </section>
   </div>
 
-  <div class="card h-full">
+  <div class="card xl:col-start-2 xl:row-span-2 xl:row-start-1">
     <header><h2>Seed catalog</h2></header>
     <section>
       <div class="table-container">
@@ -260,7 +260,7 @@
             <% @catalog.each_with_index do |s, i| %>
               <tr>
                 <td class="text-muted-foreground"><%= i %></td>
-                <td><%= s[:title] %></td>
+                <td class="whitespace-normal"><%= s[:title] %></td>
                 <td><code>[<%= s[:vec].join(", ") %>]</code></td>
               </tr>
             <% end %>
