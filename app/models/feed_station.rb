@@ -70,10 +70,15 @@ class FeedStation
     events.size
   end
 
-  # A new group starts at the oldest event that the stream retains.
+  # A new group starts at the oldest event that the stream retains. An earlier
+  # replay that stopped halfway leaves no group, so a missing one is fine.
   def replay!
-    connection.execute("DROP CONSUMER GROUP #{name} ON #{stream}")
-    connection.execute("CREATE CONSUMER GROUP #{name} ON #{stream}")
+    begin
+      connection.execute("DROP CONSUMER GROUP #{name} ON #{stream}")
+    rescue ActiveRecord::StatementInvalid => e
+      raise unless e.message.include?("does not exist")
+    end
+    self.class.ensure!
   end
 
   private

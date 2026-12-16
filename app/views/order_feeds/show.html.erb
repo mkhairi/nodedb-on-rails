@@ -30,6 +30,7 @@
 
 <% unless @error %>
   <p class="text-muted-foreground mt-4 mb-0 text-sm" id="feed-status">Updates every 2 s.</p>
+  <p class="sr-only" role="status" id="feed-paused"></p>
   <div id="feed"><%= render "live" %></div>
 
   <script>
@@ -41,11 +42,14 @@
       const tick = async () => {
         try {
           if (!document.hidden) {
-            const res = await fetch("<%= live_order_feed_path %>");
+            const res = await fetch("<%= live_order_feed_path %>", { signal: AbortSignal.timeout(10000) });
             const body = await res.text();
             if (stopped) return;
             if (!res.ok) throw new Error(body);
-            Turbo.renderStreamMessage(`<turbo-stream action="update" method="morph" target="feed"><template>${body}</template></turbo-stream>`);
+            const morph = `<turbo-stream action="update" method="morph" target="feed"><template>${body}</template></turbo-stream>`;
+            // Turbo comes from a CDN, so it can be late or missing.
+            if (window.Turbo) Turbo.renderStreamMessage(morph);
+            else document.getElementById("feed").innerHTML = body;
             errors = 0;
             status.textContent = "Updates every 2 s. Last update " + new Date().toLocaleTimeString() + ".";
           }
@@ -53,6 +57,7 @@
           if (stopped) return;
           if (++errors === 3) {
             status.textContent = "Updates paused after 3 errors. Reload the page to start again. Last error: " + e.message;
+            document.getElementById("feed-paused").textContent = status.textContent;
             return;
           }
         }

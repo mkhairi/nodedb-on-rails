@@ -375,7 +375,7 @@ COMMIT OFFSET PARTITION 197 AT 0:6:2 ON feed_events CONSUMER GROUP kitchen</code
         <p>Use case: a kitchen, a courier desk and a billing desk each handle
         every order. A station reads a batch, saves one receipt per event and
         then commits its position. Delivery is at least once: a crash between
-        the two sends the same batch again. The receipt id holds the station
+        the two sends the same events again. The receipt id holds the station
         and the event, so a redelivery counts up on the same row.</p>
 <pre><code>FeedReceipt.upsert_all(rows, unique_by: :id,
   on_duplicate: Arel.sql("deliveries = deliveries + 1, handled_at = EXCLUDED.handled_at"))</code></pre>
@@ -385,8 +385,8 @@ COMMIT OFFSET PARTITION 197 AT 0:6:2 ON feed_events CONSUMER GROUP kitchen</code
         <code>offset regression</code>. An event reaches the stream a few
         milliseconds after its write. The events of one multi-row
         <code>INSERT</code> do not keep the order of its rows. The schema dump holds
-        no change stream, so run <code>db/seeds.rb</code> after a schema
-        load.</p>
+        no change stream, so run <code>FeedStation.ensure!</code> after a
+        schema load.</p>
       </section>
     </div>
 

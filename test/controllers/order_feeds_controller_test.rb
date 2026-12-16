@@ -116,6 +116,19 @@ class OrderFeedsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 2, kitchen.queue(10).size
   end
 
+  test "an order id that the app never makes is refused before any write" do
+    ["", "x" * 4_000, ["o-00000000"], { a: "o-00000000" }].each do |id|
+      patch advance_order_feed_path, params: { id: id, status: "cooking" }
+      assert_redirected_to order_feed_path
+      follow_redirect!
+      assert_equal "An order id looks like o-7f3a11bc.", flash[:alert]
+    end
+    patch advance_order_feed_path, params: { id: "o-00000000", status: "cooking" }
+    follow_redirect!
+    assert_equal "o-00000000 is not placed, or it does not exist, so it cannot move to cooking.", flash[:alert]
+    assert_empty kitchen.queue
+  end
+
   test "process saves one receipt per event and moves only its own station" do
     ids = place!(12)
     order = kitchen.queue.map { |event| event["row_id"] }
@@ -132,6 +145,12 @@ class OrderFeedsControllerTest < ActionDispatch::IntegrationTest
     station!("process")
     assert_equal "Nothing waits for kitchen.", flash[:notice]
     assert_equal 12, receipts.size
+  end
+
+  test "a crash on an empty queue saves nothing" do
+    station!("crash")
+    assert_equal "Nothing waits for kitchen.", flash[:notice]
+    assert_equal 0, FeedReceipt.count
   end
 
   test "a crash before the commit redelivers the same events onto the same receipts" do
@@ -178,13 +197,22 @@ class OrderFeedsControllerTest < ActionDispatch::IntegrationTest
     assert_match(/Another worker was faster/, OrderFeedsController.new.send(:explain, error))
   end
 
-  test "a missing group names itself and the seed command" do
+  test "replay creates a group that is missing" do
+    place!(2)
+    conn.execute("DROP CONSUMER GROUP kitchen ON #{FeedStation.stream}")
+    station!("replay")
+    assert_equal "kitchen starts again from the oldest event.", flash[:notice]
+    wait_for_events(2)
+  end
+
+  test "a missing group names itself and the command that creates it" do
     conn.execute("DROP CONSUMER GROUP billing ON #{FeedStation.stream}")
     get order_feed_path
     assert_response :success
-    assert_select ".alert", text: /consumer group 'billing' does not exist.*db\/seeds\.rb/m
+    assert_select ".alert", text: /consumer group 'billing' does not exist on stream '\w+'\. Run bin\/rails runner 'FeedStation\.ensure!'/
     get live_order_feed_path
     assert_response :service_unavailable
+    assert_match(/consumer group 'billing' does not exist/, response.body)
 
     FeedStation.ensure!
     get order_feed_path

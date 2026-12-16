@@ -45,7 +45,7 @@
         </div>
       </header>
       <section>
-        <ul class="min-h-32 space-y-1 text-sm">
+        <ul class="min-h-32 space-y-1 text-sm" aria-label="Waiting events, <%= name %>">
           <% queue.first(OrderFeedsController::UPCOMING).each do |event| %>
             <li><code><%= event["event_type"] %></code> <code><%= event["row_id"] %></code></li>
           <% end %>
@@ -58,7 +58,7 @@
           <% end %>
         </div>
         <h3 class="mt-4 text-sm font-medium">Last handled <span class="text-muted-foreground font-normal">· <%= pluralize(station[:handled], "receipt") %></span></h3>
-        <ul class="mt-1 min-h-32 space-y-1 text-sm">
+        <ul class="mt-1 min-h-32 space-y-1 text-sm" aria-label="Last handled events, <%= name %>">
           <% receipts.each do |receipt| %>
             <li class="flex items-center justify-between gap-2">
               <span><code><%= receipt.event_type %></code> <code><%= receipt.order_id %></code></span>

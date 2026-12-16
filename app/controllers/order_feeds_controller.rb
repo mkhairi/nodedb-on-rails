@@ -31,11 +31,16 @@ class OrderFeedsController < ApplicationController
 
   def advance
     id, status = params[:id].to_s, params[:status].to_s
+    # The id goes into the flash cookie, which holds 4 KB.
+    unless id.match?(/\Ao-\h{8}\z/)
+      return redirect_to(order_feed_path, alert: "An order id looks like o-7f3a11bc.")
+    end
+
     if FeedOrder.advance!(id, status)
       redirect_to order_feed_path, notice: "#{id} is now #{status}."
     else
       before = FeedOrder::STATUSES[FeedOrder::STATUSES.index(status) - 1]
-      redirect_to order_feed_path, alert: "#{id} is not #{before}, so it cannot move to #{status}."
+      redirect_to order_feed_path, alert: "#{id} is not #{before}, or it does not exist, so it cannot move to #{status}."
     end
   rescue => e
     redirect_to order_feed_path, alert: explain(e)
@@ -77,10 +82,10 @@ class OrderFeedsController < ApplicationController
     case error.message
     when /offset regression/
       "Another worker was faster and committed a later position. Every receipt is saved."
-    when /could not serialize|40001/
+    when /could not serialize/
       "Another request changed the same row. Try again."
     when /(change stream|consumer group) '.*' does not exist/
-      "#{error.message} Run bin/rails runner db/seeds.rb to create it."
+      "#{error.message.strip}. Run bin/rails runner 'FeedStation.ensure!' to create it."
     else
       error.message
     end

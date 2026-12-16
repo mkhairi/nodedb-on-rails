@@ -1,23 +1,32 @@
 # Live order feed: orders, receipts, and a change stream with one consumer
 # group per station. The schema dump holds no change stream, so a schema load
-# alone leaves it out. db/seeds.rb creates it again.
+# alone leaves it out. FeedStation.ensure! creates it again, and so does
+# db/seeds.rb.
 class CreateOrderFeed < ActiveRecord::Migration[8.0]
+  # bin/setup skips a migration at its first "already exists" error. The checks
+  # keep one existing collection from leaving the rest out.
   def up
-    create_document_strict :feed_orders do |t|
-      t.column :id,        "TEXT PRIMARY KEY"
-      t.column :customer,  :text
-      t.column :total,     :decimal
-      t.column :status,    :text
-      t.column :placed_at, :datetime
+    present = connection.collections
+
+    unless present.include?("feed_orders")
+      create_document_strict :feed_orders do |t|
+        t.column :id,        "TEXT PRIMARY KEY"
+        t.column :customer,  :text
+        t.column :total,     :decimal
+        t.column :status,    :text
+        t.column :placed_at, :datetime
+      end
     end
 
-    create_document_strict :feed_receipts do |t|
-      t.column :id,         "TEXT PRIMARY KEY"
-      t.column :station,    :text
-      t.column :order_id,   :text
-      t.column :event_type, :text
-      t.column :deliveries, :integer
-      t.column :handled_at, :datetime
+    unless present.include?("feed_receipts")
+      create_document_strict :feed_receipts do |t|
+        t.column :id,         "TEXT PRIMARY KEY"
+        t.column :station,    :text
+        t.column :order_id,   :text
+        t.column :event_type, :text
+        t.column :deliveries, :integer
+        t.column :handled_at, :datetime
+      end
     end
 
     FeedStation.ensure!
