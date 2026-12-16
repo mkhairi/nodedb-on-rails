@@ -65,7 +65,7 @@ widget.
 
 ```
 nodedb-on-rails/
-├── Gemfile                        # rails ~> 8.1, propshaft, puma; Gemfile.local for path gems
+├── Gemfile                        # rails ~> 8.1, propshaft, puma; Gemfile.local for path gems + own lockfile
 ├── config/
 │   ├── routes.rb                  # one resource per engine demo (see table above)
 │   └── database.yml               # adapter: nodedb; transport/port/db via NODEDB_* env
@@ -161,7 +161,7 @@ trip, drop a `Gemfile.local` (gitignored) at the project root:
 
 ```ruby
 # Gemfile.local
-lockfile "Gemfile.local.lock"
+lockfile File.expand_path("Gemfile.local.lock", __dir__)
 gem "nodedb-ruby",                 path: "../path/to/nodedb-ruby"
 gem "activerecord-nodedb-adapter", path: "../path/to/activerecord-nodedb-adapter"
 ```
