@@ -1,29 +1,28 @@
 class PostsController < ApplicationController
+  layout "split"
+
+  # Every page shows the list beside the detail pane.
+  before_action :load_list
   before_action :set_post, only: %i[show edit update destroy]
 
-  def index
-    @query  = params[:q].to_s
-    @topic  = params[:topic].presence
-    @fuzzy  = params[:fuzzy] == "1"
-    @hits   = []
-    @facets = Post.topic_facets
-    @posts  = (@topic ? Post.where(topic: @topic) : Post.all).to_a
-    # The panel shows the search SQL even before the first search.
-    @search_sql = Post.ranked_search_sql(@query.presence || "database index", topic: @topic, fuzzy: @fuzzy)
+  def index; end
 
-    return if @query.blank?
-
-    @hits = Post.connection.select_all(@search_sql).to_a
+  # Kept for old links: the list itself takes ?q=.
+  def search
+    render :index
   end
 
-  def show; end
+  def show
+    @rank = @posts.index(@post) if @filter[:q]
+  end
+
   def new;  @post = Post.new;  end
   def edit; end
 
   def create
     @post = Post.new(post_params)
     if @post.save
-      redirect_to @post, notice: "Post created."
+      redirect_to post_path(@post, @filter), notice: "Post created."
     else
       render :new, status: :unprocessable_entity
     end
@@ -31,7 +30,7 @@ class PostsController < ApplicationController
 
   def update
     if @post.update(post_params)
-      redirect_to @post, notice: "Post updated."
+      redirect_to post_path(@post, @filter), notice: "Post updated."
     else
       render :edit, status: :unprocessable_entity
     end
@@ -39,19 +38,26 @@ class PostsController < ApplicationController
 
   def destroy
     @post.destroy
-    redirect_to posts_path, notice: "Post deleted.", status: :see_other
-  end
-
-  def search
-    index
-    render :index
+    redirect_to posts_path(@filter), notice: "Post deleted.", status: :see_other
   end
 
   private
 
+  # @filter goes into every list link, so it survives a click and a reload.
+  def load_list
+    @filter = params.permit(:q, :topic, :fuzzy).to_h.compact_blank.symbolize_keys
+    @fuzzy  = @filter[:fuzzy] == "1"
+    @filter.delete(:fuzzy) unless @fuzzy
+    @facets = Post.topic_facets
+    # The use case shows the search SQL even before the first search.
+    @search_sql = Post.ranked_search_sql(@filter[:q] || "database index", topic: @filter[:topic], fuzzy: @fuzzy)
+    @list_sql   = @filter[:q] ? @search_sql : Post.where(@filter.slice(:topic)).order(:title).to_sql
+    @posts      = Post.find_by_sql(@list_sql)
+  end
+
   def set_post
-    @post = Post.where("id = ?", params[:id]).first or
-      raise ActiveRecord::RecordNotFound
+    @post = Post.find_by(id: params[:id].to_s)
+    render_missing Post, "post", back: posts_path(@filter) unless @post
   end
 
   def post_params

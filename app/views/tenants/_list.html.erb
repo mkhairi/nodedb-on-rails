@@ -1,0 +1,17 @@
+<header class="shrink-0 border-b">
+  <%= form_with url: tenants_path, class: "flex h-12 items-center gap-2 px-3 pointer-coarse:h-15", data: { turbo_frame: "_top" } do |f| %>
+    <%= f.text_field :name, class: "input h-8 min-w-0 flex-1 pointer-coarse:h-11", placeholder: "acme_corp", required: true, autocomplete: "off",
+          pattern: "[a-z][a-z0-9_]{2,29}", title: "3 to 30 characters: a lowercase letter, then a-z, 0-9 and _", "aria-label": "Name of the new tenant" %>
+    <%= f.button "Provision", type: :submit, name: nil, class: "btn pointer-coarse:h-11", data: { size: "sm" } %>
+  <% end %>
+</header>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <% @tenants.each do |tenant| %>
+    <% requests = @server_rows.dig(tenant.id, "total_requests") %>
+    <%= render "shared/row", href: tenant_path(tenant), current: tenant.id == @tenant&.id,
+          icon: tag.i(class: "ti ti-building shrink-0 text-muted-foreground group-aria-[current=page]:text-foreground", "aria-hidden": true),
+          title: tenant.id, meta: tenant.username, aside: (pluralize(requests, "request") if requests) %>
+  <% end %>
+  <% if @tenants.empty? %><p class="px-3 py-6 text-sm">No tenants yet. Type a name above and provision the first one.</p><% end %>
+</div>
+<%= render "shared/query_line", sql: @list.to_sql, rows: @tenants.size %>

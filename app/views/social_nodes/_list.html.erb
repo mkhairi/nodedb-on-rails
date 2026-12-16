@@ -1,0 +1,15 @@
+<header class="flex h-12 shrink-0 items-center border-b px-3 text-sm text-muted-foreground"><%= pluralize(@nodes.size, "person") %></header>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <% @nodes.each do |node| %>
+    <%= render "shared/row", href: social_node_path(node), current: node.id == @node&.id,
+          icon: tag.i(class: "ti ti-user shrink-0 text-muted-foreground group-aria-[current=page]:text-foreground", "aria-hidden": true),
+          title: @names[node.id], meta: node.id %>
+  <% end %>
+  <% if @nodes.empty? %>
+    <div class="space-y-3 px-3 py-6 text-sm">
+      <p>Nobody here yet.</p>
+      <%= link_to "Add the first person", new_social_node_path, class: "btn pointer-coarse:h-11", data: { turbo_frame: "detail", variant: "outline", size: "sm" } %>
+    </div>
+  <% end %>
+</div>
+<%= render "shared/query_line", sql: @list.to_sql, rows: @nodes.size %>

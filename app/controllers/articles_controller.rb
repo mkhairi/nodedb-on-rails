@@ -51,7 +51,7 @@ class ArticlesController < ApplicationController
 
   def set_article
     @article = Article.find_by(id: params[:id].to_s)
-    render :missing, status: :not_found unless @article
+    render_missing Article, "article", back: articles_path(@filter) unless @article
   end
 
   def article_params

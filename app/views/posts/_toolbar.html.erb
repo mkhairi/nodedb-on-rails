@@ -1,0 +1,5 @@
+<%= render layout: "shared/toolbar", locals: { icon: "ti-search", title: "Posts", engine: "full-text search", about: posts_path(**@filter, pane: "about") } do %>
+  <%= link_to new_post_path(@filter), class: "btn pointer-coarse:h-11", data: { turbo_frame: "detail", size: "sm" } do %>
+    <i class="ti ti-plus"></i><span class="max-sm:sr-only">New post</span>
+  <% end %>
+<% end %>

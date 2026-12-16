@@ -31,7 +31,7 @@ class SocialNodesControllerTest < ActionDispatch::IntegrationTest
 
     get social_nodes_path, params: { a: ids["root"], b: ids["leaf"] }
     assert_response :success
-    assert_select "#path .badge", count: 3
+    assert_equal ids.values_at("root", "mid", "leaf").map { |id| social_node_path(id) }, css_select("#path a").map { |a| a["href"] }
     assert_select "#mutual"
   ensure
     if ids
@@ -94,9 +94,114 @@ class SocialNodesControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
-  test "GET /social_nodes?from=alice&depth=2 renders the inline reachable list" do
-    get social_nodes_path, params: { from: "alice", depth: 2 }
+  # Run-unique people, removed with their edges.
+  def with_people(*names, follows: [])
+    tag = SecureRandom.hex(3)
+    ids = names.to_h { |name| [name, "p_#{name}_#{tag}"] }
+    ids.each { |name, id| SocialNode.create!(id: id, name: "#{name} #{tag}") }
+    follows.each { |from, to| SocialNode.graph_insert_edge(from: ids[from], to: ids[to], type: "follows") }
+    yield ids
+  ensure
+    ids&.values&.permutation(2) { |from, to| SocialNode.graph_delete_edge(from: from, to: to, type: "follows") rescue nil }
+    SocialNode.where(id: ids.values).delete_all if ids
+  end
+
+  test "GET /social_nodes shows the list beside the use case" do
+    with_people("ann") do |ids|
+      get social_nodes_path
+      assert_split detail: /Use case/
+      assert_select row(social_node_path(ids["ann"])), text: /#{ids["ann"]}/
+    end
+  end
+
+  test "a person shows who they follow, who follows them, and who they reach" do
+    with_people("ann", "ben", "cat", "dan", follows: [%w[ann ben], %w[ben cat], %w[dan ann]]) do |ids|
+      get social_node_path(ids["ann"]), params: { depth: 2 }
+      assert_response :success
+      assert_split detail: /ann/
+      assert_select "#{row(social_node_path(ids["ann"]))}[aria-current=page]", 1
+      people = ->(section) { css_select("##{section} a").map { |a| a["href"] }.sort }
+      assert_equal [social_node_path(ids["ben"])], people.("follows")
+      assert_equal [social_node_path(ids["dan"])], people.("followers")
+      assert_equal ids.values_at("ben", "cat").map { |id| social_node_path(id) }.sort, people.("reachable")
+      assert_select "#detail .query-line code", text: SocialNode.traverse_sql(ids["ann"], depth: 2)
+      assert_select "#detail .query-line summary", text: /2 rows/
+
+      get social_node_path(ids["ann"]), params: { depth: 1 }
+      assert_equal [social_node_path(ids["ben"])], people.("reachable")
+      get social_node_path(ids["ann"]), params: { depth: 999 }
+      assert_select "input[name=depth][value='6']"
+    end
+  end
+
+  test "a person can follow somebody new, and nobody can follow themselves" do
+    with_people("ann", "ben") do |ids|
+      get social_node_path(ids["ann"])
+      assert_select "#follows", text: /Follows nobody yet/
+      assert_select "#reachable", text: /Nobody within 2 hops/
+      assert_select "#follow[data-turbo-frame=_top] option[value='#{ids["ben"]}']", 1
+      assert_select "#follow option[value='#{ids["ann"]}']", 0
+
+      post edge_social_nodes_path, params: { from: ids["ann"], to: ids["ben"] }
+      assert_redirected_to social_node_path(ids["ann"])
+      assert_equal [ids["ben"]], SocialNode.graph_traverse(from: ids["ann"], depth: 1, direction: :out)
+      follow_redirect!
+      assert_select "#follow option[value='#{ids["ben"]}']", 0
+
+      [ids["ann"], "", "no-such-person"].each do |to|
+        post edge_social_nodes_path, params: { from: ids["ann"], to: to }
+        assert_redirected_to social_node_path(ids["ann"])
+        assert_match(/Pick another person/, flash[:alert])
+      end
+      assert_equal [ids["ben"]], SocialNode.graph_traverse(from: ids["ann"], depth: 1, direction: :out)
+    end
+  end
+
+  test "the same person twice is no question for the graph" do
+    get social_nodes_path, params: { a: "alice", b: "alice" }
     assert_response :success
+    assert_select "#detail", text: /Pick two different people/
+    assert_select "#path", 0
+  end
+
+  test "a parameter that is not a string is no server error" do
+    get social_nodes_path, params: { a: ["x"], b: ["y"] }
+    assert_response :success
+    get social_node_path(SocialNode.first), params: { depth: ["1"] }
+    assert_response :success
+  end
+
+  test "the connect form keeps the use case open on a small screen" do
+    get social_nodes_path, params: { pane: "about" }
+    assert_select "#connections input[type=hidden][name=pane][value=about]", 1
+    get social_nodes_path
+    assert_select "#connections input[name=pane]", 0
+  end
+
+  test "an unknown id answers 404 beside the list" do
+    [-> { get social_node_path("no-such-person") }, -> { delete social_node_path("no-such-person") }].each do |request|
+      request.call
+      assert_response :not_found
+      assert_split detail: /no-such-person/
+    end
+  end
+
+  test "create keeps the list on an error and opens the new person" do
+    id = "p.new_#{SecureRandom.hex(3)}" # a dot is part of the id, not a format
+    get new_social_node_path
+    assert_split detail: /Add a person/
+    post social_nodes_path, params: { social_node: { id: "", name: "x" } }
+    assert_response :unprocessable_entity
+    assert_split detail: /Id is required/
+    post social_nodes_path, params: { social_node: { id: id, name: "x" } }
+    assert_redirected_to social_node_path(id)
+    follow_redirect!
+    assert_select "#{row(social_node_path(id))}[aria-current=page]", 1
+    delete social_node_path(id)
+    assert_redirected_to social_nodes_path
+    assert_nil SocialNode.find_by(id: id)
+  ensure
+    SocialNode.find_by(id: id)&.destroy
   end
 
   test "GET /social_nodes/graph.json returns nodes, ranks and follow edges" do
@@ -113,6 +218,7 @@ class SocialNodesControllerTest < ActionDispatch::IntegrationTest
     get graph_social_nodes_path
     assert_response :success
     assert_select "#graph3d[data-graph-url][data-recommend-url]"
+    assert_select ".split", 0
     assert_select "#sidebar a[aria-current=page]", count: 1, text: /3D graph/
   end
 

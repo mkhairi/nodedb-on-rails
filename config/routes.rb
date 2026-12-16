@@ -24,7 +24,8 @@ Rails.application.routes.draw do
     end
   end
 
-  resources :social_nodes, only: %i[index show new create destroy] do
+  # The user types the id of a person, so a dot is part of the id.
+  resources :social_nodes, only: %i[index show new create destroy], constraints: { id: %r{[^/]+} } do
     collection do
       post :edge
       get  :graph

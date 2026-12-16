@@ -82,6 +82,7 @@
         });
       })();
     </script>
+    <%= yield :head %>
     <title>NodeDB On Rails</title>
     <%= csrf_meta_tags %>
     <link rel="stylesheet"
@@ -262,6 +263,10 @@
       }
       /* Leaflet paints a light grey container while tiles load. */
       html.dark .leaflet-container { background: var(--muted); }
+      html.dark .leaflet-container a { color: var(--foreground); }
+      html.dark .leaflet-bar a { background: var(--card); border-color: var(--border); }
+      html.dark .leaflet-control-attribution { background: color-mix(in oklab, var(--background) 80%, transparent); color: var(--muted-foreground); }
+      html.dark :is(.leaflet-popup-content-wrapper, .leaflet-popup-tip) { background: var(--popover); color: var(--popover-foreground); }
     </style>
   </head>
   <body>

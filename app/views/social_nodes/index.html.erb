@@ -1,144 +1,30 @@
-<div class="mb-6 flex flex-wrap items-center justify-between gap-4 print:hidden">
-  <div>
-    <h1 class="text-2xl font-semibold tracking-tight">Social graph</h1>
-    <p class="text-muted-foreground"><%= pluralize(@nodes.size, "node") %></p>
-  </div>
-  <div class="flex flex-wrap gap-2">
-    <%= link_to graph_social_nodes_path, class: "btn", data: { variant: "outline" } do %><i class="ti ti-chart-radar mr-1"></i> PageRank<% end %>
-    <%= link_to recommend_social_nodes_path, class: "btn", data: { variant: "outline" } do %><i class="ti ti-target mr-1"></i> Personalized PR<% end %>
-    <%= link_to new_social_node_path, class: "btn" do %><i class="ti ti-plus mr-1"></i> Add node<% end %>
-  </div>
-</div>
-
-<%= render "shared/use_case",
-      title: "team follow graph",
-      scenario: "People on a platform team follow each other. The edges live in the graph overlay of a document collection, so the same rows are documents and graph nodes. The page answers two questions: how one person reaches another, and who two people both follow.",
-      features: ["GRAPH INSERT EDGE", "GRAPH PATH", "MATCH pattern", "GRAPH TRAVERSE", "GRAPH ALGO PAGERANK"],
-      queries: [
-        ["Shortest path#{' (example ids)' unless @path}", @path_sql],
-        ["Mutual follows#{' (example ids)' unless @mutual}", @mutual_sql]
-      ] %>
-
-<div class="card mt-4" id="connections">
-  <header><h2>How are two people connected?</h2></header>
-  <section>
-    <%= form_with url: social_nodes_path, method: :get, local: true, html: { class: "grid gap-2 md:grid-cols-3" } do |f| %>
-      <div role="group" class="field">
-        <%= f.label :a, "Person A" %>
-        <%= f.select :a, @nodes.map { |n| ["#{n.name} (#{n.id})", n.id] }, { selected: @person_a || "alice" }, { class: "select" } %>
-      </div>
-      <div role="group" class="field">
-        <%= f.label :b, "Person B" %>
-        <%= f.select :b, @nodes.map { |n| ["#{n.name} (#{n.id})", n.id] }, { selected: @person_b || "lena" }, { class: "select" } %>
-      </div>
-      <div class="flex items-end">
-        <%= f.submit "Connect the dots", class: "btn w-full", data: { variant: "outline" } %>
-      </div>
-    <% end %>
-
-    <% if @path %>
-      <hr class="my-4">
-      <div class="grid gap-4 md:grid-cols-2">
-        <div id="path">
-          <p class="mb-2 text-sm text-muted-foreground">Shortest path of follows, <%= @person_a %> to <%= @person_b %></p>
-          <% if @path.empty? %>
-            <span class="badge" data-variant="outline">no path within 6 hops</span>
-          <% else %>
-            <div class="flex flex-wrap items-center gap-1">
-              <% @path.each_with_index do |id, i| %>
-                <% if i.positive? %><i class="ti ti-arrow-right text-muted-foreground"></i><% end %>
-                <span class="badge" data-variant="secondary"><%= id %></span>
-              <% end %>
-            </div>
-          <% end %>
-        </div>
-        <div id="mutual">
-          <p class="mb-2 text-sm text-muted-foreground">Followed by both</p>
-          <% if @mutual.empty? %>
-            <span class="badge" data-variant="outline">nobody</span>
-          <% else %>
-            <div class="flex flex-wrap gap-1">
-              <% @mutual.each do |id| %><span class="badge" data-variant="secondary"><%= id %></span><% end %>
-            </div>
-          <% end %>
-        </div>
-      </div>
-    <% end %>
+<%= render layout: "shared/about", locals: {
+      title: "Team follow graph",
+      scenario: "People on a platform team follow each other. The edges live in the graph overlay of a document collection, so the same rows are documents and graph nodes. Pick two people to see how one reaches the other, and who both follow.",
+      features: ["GRAPH INSERT EDGE", "GRAPH PATH", "MATCH pattern", "GRAPH TRAVERSE", "GRAPH ALGO PAGERANK"]
+    } do %>
+  <% people = @nodes.map { |node| [@names[node.id], node.id] } %>
+  <%= form_with url: social_nodes_path, method: :get, class: "grid items-end gap-2 @lg:grid-cols-3", id: "connections" do |f| %>
+    <%= f.hidden_field :pane, value: "about" if params[:pane] == "about" %>
+    <div role="group" class="field">
+      <%= f.label :a, "Person A" %>
+      <%= f.select :a, people, { selected: @person_a || "alice" }, { class: "select" } %>
+    </div>
+    <div role="group" class="field">
+      <%= f.label :b, "Person B" %>
+      <%= f.select :b, people, { selected: @person_b || "lena" }, { class: "select" } %>
+    </div>
+    <%= f.button "Connect the dots", type: :submit, name: nil, class: "btn", data: { variant: "outline" } %>
+  <% end %>
+  <% if @person_a && @person_a == @person_b %><p class="text-sm">Pick two different people.</p><% end %>
+  <section class="space-y-2">
+    <h3 class="text-sm font-medium">Shortest path of follows<% unless @path %> <span class="font-normal text-muted-foreground">example ids</span><% end %></h3>
+    <pre><code><%= @path_sql %></code></pre>
+    <% if @path %><div id="path"><%= render "people", ids: @path, empty: "No path within 6 hops.", arrows: true %></div><% end %>
   </section>
-</div>
-
-<div class="mt-4 grid gap-4 md:grid-cols-2">
-  <div class="card h-full">
-    <header>
-      <h2>Add edge</h2>
-    </header>
-    <section>
-      <%= form_with url: edge_social_nodes_path, method: :post, local: true, html: { class: "space-y-6" } do |f| %>
-        <div role="group" class="field">
-          <%= f.label :from %>
-          <%= f.select :from, @nodes.map { |n| ["#{n.name} (#{n.id})", n.id] }, {}, { class: "select" } %>
-        </div>
-        <div role="group" class="field">
-          <%= f.label :to %>
-          <%= f.select :to, @nodes.map { |n| ["#{n.name} (#{n.id})", n.id] }, {}, { class: "select" } %>
-        </div>
-        <div role="group" class="field">
-          <%= f.label :edge_type, "Edge type" %>
-          <%= f.text_field :edge_type, value: "follows", class: "input" %>
-        </div>
-        <%= f.submit "Connect", class: "btn" %>
-      <% end %>
-    </section>
-  </div>
-
-  <div class="card h-full">
-    <header>
-      <h2>Traverse</h2>
-    </header>
-    <section>
-      <%= form_with url: social_nodes_path, method: :get, local: true, html: { class: "space-y-6" } do |f| %>
-        <div role="group" class="field">
-          <%= f.label :from %>
-          <%= f.select :from, @nodes.map { |n| ["#{n.name} (#{n.id})", n.id] }, { selected: @from }, { class: "select" } %>
-        </div>
-        <div role="group" class="field">
-          <%= f.label :depth %>
-          <%= f.number_field :depth, value: @depth, min: 1, max: 6, class: "input" %>
-        </div>
-        <%= f.submit "Traverse", class: "btn", data: { variant: "outline" } %>
-      <% end %>
-
-      <% if @reachable %>
-        <hr class="my-4">
-        <p class="mb-2 text-sm text-muted-foreground">From <code><%= @from %></code> at depth <%= @depth %> — <%= @reachable.size %> reachable</p>
-        <div class="flex flex-wrap gap-1">
-          <% @reachable.each do |id| %><span class="badge" data-variant="secondary"><%= id %></span><% end %>
-        </div>
-      <% end %>
-    </section>
-  </div>
-</div>
-
-<div class="card mt-4">
-  <header>
-    <h2>Nodes</h2>
-  </header>
-  <div class="table-container border-t">
-    <table class="table">
-      <thead><tr><th>ID</th><th>Name</th><th class="w-px"></th></tr></thead>
-      <tbody>
-      <% @nodes.each do |n| %>
-        <tr>
-          <td><code><%= n.id %></code></td>
-          <td><%= n.name %></td>
-          <td>
-            <%= button_to social_node_path(n.id), method: :delete, data: { turbo_confirm: "Sure?", variant: "ghost", size: "icon-sm" }, class: "btn text-destructive" do %>
-              <i class="ti ti-trash"></i>
-            <% end %>
-          </td>
-        </tr>
-      <% end %>
-      </tbody>
-    </table>
-  </div>
-</div>
+  <section class="space-y-2">
+    <h3 class="text-sm font-medium">Followed by both<% unless @mutual %> <span class="font-normal text-muted-foreground">example ids</span><% end %></h3>
+    <pre><code><%= @mutual_sql %></code></pre>
+    <% if @mutual %><div id="mutual"><%= render "people", ids: @mutual, empty: "Nobody." %></div><% end %>
+  </section>
+<% end %>

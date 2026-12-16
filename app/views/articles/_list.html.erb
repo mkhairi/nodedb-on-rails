@@ -22,21 +22,10 @@
 </header>
 <div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
   <% @articles.each do |article| %>
-    <%= link_to article_path(article, @filter), data: { turbo_frame: "detail" }, "aria-current": ("page" if article.id == @article&.id),
-          class: "group flex flex-col gap-1 border-b px-3 py-2.5 outline-none transition-colors duration-100 hover:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground aria-[current=page]:bg-muted aria-[current=page]:shadow-[inset_2px_0_0_var(--color-foreground)] motion-reduce:transition-none" do %>
-      <span class="flex min-w-0 items-center gap-2">
-        <%= status_icon(article.status) %>
-        <span class="truncate text-sm font-medium"><%= article.title %></span>
-      </span>
-      <% if article.body.present? %>
-        <span class="line-clamp-2 text-sm text-muted-foreground group-aria-[current=page]:text-foreground @md:line-clamp-1"><%= truncate(article.body.squish, length: 200) %></span>
-      <% end %>
-      <span class="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground group-aria-[current=page]:text-foreground">
-        <span class="font-medium <%= status_color(article.status) %>"><%= article.status %></span>
-        <% if article.section.present? %><span aria-hidden="true">·</span><span class="truncate font-mono"><%= article.section %></span><% end %>
-        <span class="ml-auto hidden truncate pl-3 font-mono @md:inline"><%= article.id %></span>
-      </span>
-    <% end %>
+    <%= render "shared/row", href: article_path(article, @filter), current: article.id == @article&.id,
+          icon: status_icon(article.status), title: article.title, excerpt: article.body,
+          meta: safe_join([tag.span(article.status, class: "font-sans font-medium #{status_color(article.status)}"), article.section.presence].compact, " · "),
+          aside: tag.span(article.id, class: "hidden @md:inline") %>
   <% end %>
   <% if @articles.empty? %>
     <div class="space-y-2 px-3 py-6 text-sm">

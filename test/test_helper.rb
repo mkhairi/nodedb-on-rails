@@ -35,4 +35,15 @@ end
 
 class ActionDispatch::IntegrationTest
   include TransportHelpers
+
+  # The list pane, and the detail pane that Turbo swaps on a click.
+  def assert_split(detail:)
+    assert_select ".resizable > *", 3
+    assert_select ".resizable > #list-pane[id] + [role=separator][aria-controls=list-pane][aria-label]"
+    assert_select "turbo-frame#detail[data-turbo-action=advance]", 1
+    assert_select "#detail", text: detail
+  end
+
+  # A row of the list pane.
+  def row(path) = "#list-pane a[data-turbo-frame=detail][href^='#{path}']"
 end

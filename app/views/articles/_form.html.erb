@@ -1,22 +1,8 @@
 <% back = article.persisted? ? article_path(article, @filter) : articles_path(@filter) %>
-<%= render layout: "shared/detail_header", locals: { back: back } do %>
-  <h2 class="truncate text-sm font-medium"><%= heading %></h2>
-  <div class="ml-auto flex items-center gap-1">
-    <%= link_to "Cancel", back, class: "btn pointer-coarse:h-11", data: { variant: "ghost", size: "sm" } %>
-    <button type="submit" form="article-form" class="btn pointer-coarse:h-11" data-size="sm">Save</button>
-  </div>
-<% end %>
+<%= render "shared/form_header", back: back, heading: heading, form: "article-form" %>
 <div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
   <%= form_with model: article, url: back, id: "article-form", class: "mx-auto w-full max-w-3xl space-y-6 px-6 py-8", data: { turbo_frame: "_top" } do |f| %>
-    <% if article.errors.any? %>
-      <div class="alert" role="alert" data-variant="destructive">
-        <i class="ti ti-alert-circle"></i>
-        <h2><%= pluralize(article.errors.count, "error") %></h2>
-        <section>
-          <ul><% article.errors.full_messages.each { |m| %><li><%= m %></li><% } %></ul>
-        </section>
-      </div>
-    <% end %>
+    <%= render "shared/errors", record: article %>
     <div role="group" class="field">
       <%= f.label :title %>
       <%= f.text_field :title, class: "input", autofocus: true, "aria-invalid": (true if article.errors[:title].any?) %>

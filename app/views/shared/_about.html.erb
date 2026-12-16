@@ -1,11 +1,13 @@
 <%# Default detail pane of a split page. locals: title, scenario, features.
-    The block holds the queries, each above its own result. %>
+    The block holds the queries, each above its own result. content_for :lead
+    goes above the scrolling part. %>
 <header class="flex h-12 shrink-0 items-center gap-2 border-b px-4 text-sm font-medium"<%= " data-open".html_safe if params[:pane] == "about" %>>
   <% if params[:pane] == "about" %>
     <%= link_to url_for(@filter || {}), class: "btn pointer-coarse:size-11 lg:hidden", "aria-label": "Close", data: { variant: "ghost", size: "icon-sm", split_close: "" } do %><i class="ti ti-arrow-left"></i><% end %>
   <% end %>
   <i class="ti ti-bulb text-muted-foreground" aria-hidden="true"></i> Use case
 </header>
+<%= content_for :lead %>
 <div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
   <div id="use-case" class="mx-auto w-full max-w-3xl space-y-8 px-6 py-8">
     <%= render "shared/flash" %>

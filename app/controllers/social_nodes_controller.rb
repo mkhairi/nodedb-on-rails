@@ -1,19 +1,28 @@
 class SocialNodesController < ApplicationController
-  def index
-    @nodes = SocialNode.all.to_a
-    @from  = params[:from].presence
-    @depth = (params[:depth].presence || 2).to_i
-    @reachable = SocialNode.graph_traverse(from: @from, depth: @depth) if @from
+  layout "split", except: %i[graph recommend]
 
-    @person_a = params[:a].presence
-    @person_b = params[:b].presence
-    # The panel shows example ids until two people are picked.
+  # The split pages show the list beside the detail pane.
+  before_action :load_list, except: %i[graph recommend]
+  before_action :set_node, only: %i[show destroy]
+
+  def index
+    @person_a = params[:a].to_s.presence
+    @person_b = params[:b].to_s.presence
+    # The use case shows example ids until two people are picked.
     @path_sql   = SocialNode.path_sql(@person_a || "alice", @person_b || "lena")
-    @mutual_sql = SocialNode.mutual_sql(@person_a || "alice", @person_b || "bob")
-    return unless @person_a && @person_b
+    @mutual_sql = SocialNode.mutual_sql(@person_a || "alice", @person_b || "lena")
+    return unless @person_a && @person_b && @person_a != @person_b
 
     @path   = SocialNode.shortest_path(@person_a, @person_b)
     @mutual = SocialNode.mutual_follows(@person_a, @person_b)
+  end
+
+  def show
+    @depth        = (params[:depth].to_s.presence || 2).to_i.clamp(1, 6)
+    @follows      = SocialNode.graph_traverse(from: @node.id, depth: 1, direction: :out)
+    @followers    = SocialNode.graph_traverse(from: @node.id, depth: 1, direction: :in)
+    @traverse_sql = SocialNode.traverse_sql(@node.id, depth: @depth)
+    @reachable    = SocialNode.graph_traverse(from: @node.id, depth: @depth, direction: :out)
   end
 
   def new
@@ -27,20 +36,19 @@ class SocialNodesController < ApplicationController
       return render :new, status: :unprocessable_entity
     end
     if @node.save
-      redirect_to social_nodes_path, notice: "Node #{@node.id} added."
+      redirect_to social_node_path(@node), notice: "#{@node.id} added."
     else
       render :new, status: :unprocessable_entity
     end
   end
 
   def edge
-    SocialNode.graph_insert_edge(
-      from: params[:from].to_s,
-      to:   params[:to].to_s,
-      type: (params[:edge_type].presence || "follows")
-    )
-    redirect_to social_nodes_path(from: params[:from], depth: 2),
-                notice: "Edge #{params[:from]} -[#{params[:edge_type]}]-> #{params[:to]} created."
+    from, to = params[:from].to_s, params[:to].to_s
+    return redirect_to(social_nodes_path, alert: "No person has the id #{from.truncate(80)}.") unless @names.key?(from)
+    return redirect_to(social_node_path(from), alert: "Pick another person to follow.") if from == to || !@names.key?(to)
+
+    SocialNode.graph_insert_edge(from: from, to: to, type: "follows")
+    redirect_to social_node_path(from), notice: "#{from} follows #{to}."
   end
 
   def graph
@@ -97,11 +105,22 @@ class SocialNodesController < ApplicationController
   end
 
   def destroy
-    SocialNode.find(params[:id]).destroy
-    redirect_to social_nodes_path, notice: "Node deleted.", status: :see_other
+    @node.destroy
+    redirect_to social_nodes_path, notice: "#{@node.id} deleted.", status: :see_other
   end
 
   private
+
+  def load_list
+    @list  = SocialNode.order(:name)
+    @nodes = @list.to_a
+    @names = @nodes.to_h { |node| [node.id, node.name.presence || node.id] }
+  end
+
+  def set_node
+    @node = SocialNode.find_by(id: params[:id].to_s)
+    render_missing SocialNode, "person", back: social_nodes_path unless @node
+  end
 
   def node_params
     params.expect(social_node: %i[id name])

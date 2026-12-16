@@ -1,29 +1,20 @@
-<%= form_with model: post, local: true, html: { class: "space-y-6" } do |f| %>
-  <% if post.errors.any? %>
-    <div class="alert" role="alert" data-variant="destructive">
-      <i class="ti ti-alert-circle"></i>
-      <h2><%= pluralize(post.errors.count, "error") %></h2>
-      <section>
-        <ul>
-          <% post.errors.full_messages.each { |m| %><li><%= m %></li><% } %>
-        </ul>
-      </section>
+<% back = post.persisted? ? post_path(post, @filter) : posts_path(@filter) %>
+<%= render "shared/form_header", back: back, heading: heading, form: "post-form" %>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <%= form_with model: post, url: back, id: "post-form", class: "mx-auto w-full max-w-3xl space-y-6 px-6 py-8", data: { turbo_frame: "_top" } do |f| %>
+    <%= render "shared/errors", record: post %>
+    <div role="group" class="field">
+      <%= f.label :title %>
+      <%= f.text_field :title, class: "input", autofocus: true %>
+    </div>
+    <div role="group" class="field">
+      <%= f.label :body %>
+      <%= f.text_area :body, class: "textarea min-h-48" %>
+    </div>
+    <div role="group" class="field">
+      <%= f.label :topic %>
+      <%= f.text_field :topic, class: "input", placeholder: "databases", list: "topics", autocomplete: "off" %>
+      <datalist id="topics"><% @facets.each_key do |topic| %><option value="<%= topic %>"></option><% end %></datalist>
     </div>
   <% end %>
-  <div role="group" class="field">
-    <%= f.label :title %>
-    <%= f.text_field :title, class: "input" %>
-  </div>
-  <div role="group" class="field">
-    <%= f.label :body %>
-    <%= f.text_area :body, rows: 10, class: "textarea" %>
-  </div>
-  <div role="group" class="field">
-    <%= f.label :topic %>
-    <%= f.text_field :topic, class: "input", placeholder: "databases" %>
-  </div>
-  <div class="flex flex-wrap gap-2">
-    <%= f.submit class: "btn" %>
-    <%= link_to "Cancel", posts_path, class: "btn", data: { variant: "outline" } %>
-  </div>
-<% end %>
+</div>
