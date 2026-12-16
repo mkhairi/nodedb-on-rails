@@ -101,6 +101,7 @@ class SocialNodesController < ApplicationController
     return render(json: { error: e.message }, status: :service_unavailable) if request.format.json?
 
     @error = e.message
+    @nodes ||= []
     @ranks = {}
   end
 

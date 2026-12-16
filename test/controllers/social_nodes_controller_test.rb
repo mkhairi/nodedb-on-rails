@@ -94,6 +94,18 @@ class SocialNodesControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "GET /social_nodes/recommend shows the error when the people cannot load" do
+    SocialNode.define_singleton_method(:all) { |*| raise ActiveRecord::StatementInvalid, "boom" }
+    [{}, { seed: "alice" }].each do |params|
+      get recommend_social_nodes_path, params: params
+      assert_response :success
+      assert_select "main .alert h2", text: "boom"
+      assert_select "main select[name=seed]", 1
+    end
+  ensure
+    SocialNode.singleton_class.send(:remove_method, :all)
+  end
+
   # Run-unique people, removed with their edges.
   def with_people(*names, follows: [])
     tag = SecureRandom.hex(3)
