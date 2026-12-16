@@ -5,8 +5,7 @@ class ApplicationController < ActionController::Base
   private
 
   # Split pages: an unknown id shows a message beside the list.
-  def render_missing(model, noun, back:)
-    sql = model.where(id: params[:id].to_s).limit(1).to_sql
-    render "shared/missing", status: :not_found, locals: { noun: noun, back: back, sql: sql }
+  def render_missing(model, noun, back:, sql: model.where(id: params[:id].to_s).limit(1).to_sql)
+    render "shared/missing", formats: :html, status: :not_found, locals: { noun: noun, back: back, sql: sql }
   end
 end

@@ -16,12 +16,16 @@ class AuditLogsController < ApplicationController
 
   # A deleted entry keeps its versions, so the trail decides what exists.
   def show
-    @trail = AuditLog.trail(params[:id].to_s)
-    return render_missing(AuditLog, "entry", back: audit_logs_path(@filter)) if @trail.empty?
+    id = params[:id].to_s
+    @trail = AuditLog.trail(id)
+    return render_missing(AuditLog, "entry", back: audit_logs_path(@filter), sql: AuditLog.history_sql(id)) if @trail.empty?
 
     @shown   = @as_of ? @trail.rindex { |v| v["_ts_system"].to_i <= @as_of } : @trail.size - 1
     @version = @trail[@shown || 0]
-    @deleted = !AuditLog.exists?(id: params[:id].to_s)
+    # Recorded by then, and not in the list of that time.
+    @deleted = @shown && @logs.none? { |log| log.id == id }
+    # The statement also returns a row per delete, which the trail leaves out.
+    @rows    = AuditLog.history(id, include_tombstones: true).size
   end
 
   def new

@@ -32,8 +32,9 @@ class StoredFile < ApplicationRecord
     record
   end
 
+  # The kv engine reads an empty value as nil, the same as a missing key.
   def body
-    FileBlob.read(id)
+    FileBlob.read(id) || ("" if byte_size.to_i.zero?)
   end
 
   def purge!

@@ -9,7 +9,7 @@ class AuditLogsControllerTest < ActionDispatch::IntegrationTest
   end
 
   # Bitemporal: the versions of a deleted entry stay by design.
-  teardown { AuditLog.where(actor: @actor).each(&:destroy) }
+  teardown { AuditLog.where(actor: @actor).each(&:destroy) unless skipped? }
 
   def entry(context = "before")
     AuditLog.create!(actor: @actor, action: "scale", target: "web-02", context: context, recorded_at: Time.current.iso8601)
@@ -82,9 +82,18 @@ class AuditLogsControllerTest < ActionDispatch::IntegrationTest
     get audit_log_path(log, as_of: last_ms)
     assert_select "#context pre", text: "after"
 
+    # The list counts the versions of that time.
+    assert_select row(audit_log_path(log)), text: /2 versions/
+    get audit_logs_path(as_of: last_ms - 1)
+    assert_select "#{row(audit_log_path(log))} .ti-point", 1
+    # The form keeps the list, and so does its Cancel.
+    get new_audit_log_path(as_of: last_ms - 1)
+    assert_select "#detail a[href=?]", audit_logs_path(as_of: last_ms - 1)
+
     get audit_log_path(log, as_of: first_ms - 1)
     assert_response :success
     assert_select row(audit_log_path(log)), 0
+    assert_select "#deleted", 0
     assert_select "#context h3", text: /of the first version, which is newer than/
     assert_select "#trail tbody tr.bg-muted", 0
   end
@@ -94,17 +103,29 @@ class AuditLogsControllerTest < ActionDispatch::IntegrationTest
     log.destroy
     get audit_log_path(log)
     assert_response :success
-    assert_select "#deleted"
+    assert_select "#deleted", text: /is deleted/
     assert_select "#trail tbody tr", 2
+    # Two versions and the delete.
+    assert_select "#detail .query-line", text: /3 rows/
     assert_select row(audit_log_path(log)), 0
+
+    # The entry was live at its first commit, and gone at the delete.
     get audit_log_path(log, as_of: first_ms)
     assert_select "#{row(audit_log_path(log))}[aria-current=page]", 1
+    assert_select "#deleted", 0
+    deleted_ms = AuditLog.history(log.id, include_tombstones: true).last["_ts_system"]
+    get audit_log_path(log, as_of: deleted_ms)
+    assert_select "#deleted", text: /was deleted at that time/
+    assert_select "#context h3", text: /of the last version before/
   end
 
   test "an unknown id answers 404 beside the list" do
     get audit_log_path("no-such-entry")
     assert_response :not_found
     assert_split detail: /No entry has this id/
+    assert_select "#detail .query-line code", text: AuditLog.history_sql("no-such-entry")
+    get "/audit_logs/nope.json"
+    assert_response :not_found
   end
 
   test "a malformed as_of shows the log now and an old one shows an empty log" do

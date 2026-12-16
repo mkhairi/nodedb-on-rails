@@ -1,5 +1,5 @@
 <%= render layout: "shared/toolbar", locals: { icon: "ti-clock-hour-3", title: "Audit log", engine: "BITEMPORAL", about: audit_logs_path(pane: "about", **@filter) } do %>
-  <%= link_to new_audit_log_path, class: "btn pointer-coarse:h-11", data: { turbo_frame: "detail", size: "sm" } do %>
+  <%= link_to new_audit_log_path(@filter), class: "btn pointer-coarse:h-11", data: { turbo_frame: "detail", size: "sm" } do %>
     <i class="ti ti-plus"></i><span class="max-sm:sr-only">Record entry</span>
   <% end %>
 <% end %>

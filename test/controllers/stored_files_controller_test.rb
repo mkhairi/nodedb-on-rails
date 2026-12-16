@@ -70,9 +70,13 @@ class StoredFilesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "the preview depends on the type and on the bytes" do
-    get stored_file_path(upload("é" * 3000, "text/plain", "txt"))
+    # 4096 is no multiple of 3, so the cut falls inside a character.
+    get stored_file_path(upload("€" * 2000, "text/plain", "txt"))
     assert_select "#preview h3", text: /the first 4 KB of 5.86 KB/
-    assert_equal "é" * 2048, css_select("#preview pre").text
+    assert_equal "€" * 1365, css_select("#preview pre").text
+
+    get stored_file_path(upload("", "text/plain", "txt"))
+    assert_select "#preview", text: /This file is empty/
 
     get stored_file_path(upload("\xFF\xFE\x00".b, "text/plain", "txt"))
     assert_select "#preview", text: /No preview for text\/plain/
@@ -84,6 +88,14 @@ class StoredFilesControllerTest < ActionDispatch::IntegrationTest
     get stored_file_path(upload("<svg xmlns='http://www.w3.org/2000/svg'/>", "image/svg+xml", "svg"))
     assert_select "#preview img", 0
     assert_select "#preview", text: /No preview for image\/svg\+xml/
+  end
+
+  test "a row without a content type downloads as bytes" do
+    file = upload("typeless", "text/plain", "txt")
+    StoredFile.where(id: file.id).update_all(content_type: nil)
+    get download_stored_file_path(file)
+    assert_response :success
+    assert_equal ["application/octet-stream", "typeless"], [response.media_type, response.body]
   end
 
   test "a row without a body says so and offers no download" do

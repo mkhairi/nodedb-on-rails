@@ -95,7 +95,7 @@ class CrdtNotesControllerTest < ActionDispatch::IntegrationTest
   test "an invalid value writes nothing and shows the error beside the list" do
     note   = create_note("t_cn_invalid")
     before = CrdtNote.state(note.id)
-    { "title" => ["   ", "x" * (CrdtNote::TITLE_MAX + 1)], "body" => ["x" * (CrdtNote::BODY_MAX + 1)] }.each do |field, values|
+    { "title" => ["   ", "x" * (CrdtNote::TITLE_MAX + 1)], "body" => ["x" * (CrdtNote::BODY_MAX + 1), "a\0b"] }.each do |field, values|
       values.each do |value|
         patch_field(note, field, value)
         assert_response :unprocessable_entity
@@ -113,6 +113,21 @@ class CrdtNotesControllerTest < ActionDispatch::IntegrationTest
 
     assert_equal ["t_cn_invalid", "Body stays."], note.reload.values_at(:title, :body)
     assert_equal before, CrdtNote.state(note.id)
+  end
+
+  test "a note that another request deletes during the edit answers 404" do
+    note = create_note("t_cn_race")
+    edit = CrdtNote.method(:edit_field!)
+    CrdtNote.define_singleton_method(:edit_field!) { |id, *rest| find(id).destroy && edit.call(id, *rest) }
+    patch_field(note, "title", "t_cn_race edited")
+    assert_response :not_found
+    assert_split detail: /No note has this id/
+
+    CrdtNote.define_singleton_method(:edit_field!) { |*| { changed: true, before: 1, after: nil } }
+    patch_field(create_note("t_cn_race"), "title", "t_cn_race edited")
+    assert_response :not_found
+  ensure
+    CrdtNote.define_singleton_method(:edit_field!, edit)
   end
 
   test "a new note gets an id from the server and a delete removes it" do

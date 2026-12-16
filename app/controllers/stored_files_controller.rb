@@ -19,7 +19,7 @@ class StoredFilesController < ApplicationController
     end
 
     file = StoredFile.store!(upload)
-    redirect_to stored_file_path(file), notice: "Stored #{file.filename}."
+    redirect_to stored_file_path(file), notice: "Stored #{file.filename.truncate(80)}."
   rescue ActiveRecord::RecordInvalid => e
     reject(e.message)
   end
@@ -34,12 +34,12 @@ class StoredFilesController < ApplicationController
     body = @file.body
     return redirect_to(stored_file_path(@file), alert: "The kv engine has no body for this file.") if body.nil?
 
-    send_data body, filename: @file.filename, type: @file.content_type, disposition: "attachment"
+    send_data body, filename: @file.filename, type: @file.content_type.presence || "application/octet-stream", disposition: "attachment"
   end
 
   def destroy
     @file.purge!
-    redirect_to stored_files_path, notice: "Deleted #{@file.filename}.", status: :see_other
+    redirect_to stored_files_path, notice: "Deleted #{@file.filename.truncate(80)}.", status: :see_other
   end
 
   private

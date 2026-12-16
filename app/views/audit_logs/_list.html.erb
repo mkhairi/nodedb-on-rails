@@ -8,7 +8,7 @@
 <% end %>
 <div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
   <% @logs.each do |log| %>
-    <% versions = @versions[log.id].to_a.size %>
+    <% versions = @versions[log.id].to_a.count { |v| @as_of.nil? || v["_ts_system"].to_i <= @as_of } %>
     <%= render "shared/row", href: audit_log_path(log, @filter), current: log.id == params[:id],
           icon: tag.i(class: "ti #{versions > 1 ? "ti-history" : "ti-point"} shrink-0 text-muted-foreground group-aria-[current=page]:text-foreground", "aria-hidden": true),
           title: "#{log.actor} · #{log.action}", excerpt: log.target, meta: log.recorded_at, aside: (pluralize(versions, "version") if versions > 1) %>

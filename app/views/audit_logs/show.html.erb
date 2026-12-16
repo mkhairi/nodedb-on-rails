@@ -7,7 +7,7 @@
     <% if @deleted %>
       <div class="alert" id="deleted">
         <i class="ti ti-trash"></i>
-        <h2>This entry is deleted. Its versions stay readable.</h2>
+        <h2>This entry <%= @as_of ? "was deleted at that time" : "is deleted" %>. Its versions stay readable.</h2>
       </div>
     <% end %>
     <div class="space-y-2">
@@ -16,7 +16,7 @@
     </div>
     <section class="space-y-2" id="context">
       <h3 class="text-sm font-medium">Context
-        <% if @as_of %><span class="font-normal text-muted-foreground"><%= @shown ? "as of" : "of the first version, which is newer than" %> <span class="font-mono text-xs"><%= commit_time(@as_of) %></span></span><% end %>
+        <% if @as_of %><span class="font-normal text-muted-foreground"><%= !@shown ? "of the first version, which is newer than" : @deleted ? "of the last version before" : "as of" %> <span class="font-mono text-xs"><%= commit_time(@as_of) %></span></span><% end %>
       </h3>
       <pre class="whitespace-pre-wrap wrap-anywhere"><code><%= pretty_context(@version["context"]) %></code></pre>
     </section>
@@ -31,7 +31,7 @@
               <td class="w-full align-top font-mono text-xs whitespace-normal wrap-anywhere @max-md:hidden"><%= version["context"] %></td>
               <td class="text-end align-top">
                 <%= link_to audit_log_path(version["id"], as_of: version["_ts_system"]), class: "btn pointer-coarse:h-11", data: { turbo_frame: "_top", variant: "outline", size: "sm" } do %>
-                  <i class="ti ti-history"></i><span class="@max-md:sr-only">List as of this commit</span>
+                  <i class="ti ti-history"></i><span class="@max-md:sr-only">List as of this commit</span><span class="sr-only">, <%= commit_time(version["_ts_system"]) %></span>
                 <% end %>
               </td>
             </tr>
@@ -41,4 +41,4 @@
     </section>
   </div>
 </div>
-<%= render "shared/query_line", sql: AuditLog.history_sql(@version["id"]), rows: @trail.size %>
+<%= render "shared/query_line", sql: AuditLog.history_sql(@version["id"]), rows: @rows %>

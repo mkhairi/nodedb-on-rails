@@ -41,7 +41,7 @@ over both the pgwire and native transports.
 | `/order_feed` | change stream with three consumer groups (`CREATE CHANGE STREAM`, `SELECT * FROM STREAM`, `COMMIT OFFSET`), raw SQL because the gems have no helper for it. Use case: one order reaches a kitchen, a courier and a billing desk, and a crash redelivers events without a second receipt |
 | `/kv_sessions` | KV engine (`NodeDB::KV`). Use case: sessions with a TTL, a `KV_INCR` counter and `RATE_CHECK` rate limits |
 | `/audit_logs` | bitemporal collection — plain AR writes + `NodeDB::Bitemporal` time-travel reads: the versions of one entry, and the whole list as of one commit. Use case: a deploy trail that keeps its corrections, read `AS OF SYSTEM TIME` |
-| `/stored_files` | file store — metadata in document_strict, body in kv, storage summed per content type. An upload never renders in the app: text previews are escaped, and a download is always an attachment |
+| `/stored_files` | file store — metadata in document_strict, body in kv, storage summed per content type. An upload never runs in the app: a text preview is escaped, a picture shows in an `<img>`, and a download is always an attachment |
 | `/tenants` | multi-tenancy — tenant provisioning + per-connection isolation playground |
 | `/server_info` | connection, adapter, migrations, collections, ops `SHOW` commands |
 
@@ -328,6 +328,6 @@ were run on `1db539229` (2026-12-16), the last on 2026-07-05:
 
 - `scripts/feature_smoke.rb` — **73/73** over pgwire, **73/73** over native
   (every engine end-to-end, including the tenants isolation proof)
-- `rake test:both_transports` — **182 runs, 0 failures, 0 skips** on both legs
+- `rake test:both_transports` — **184 runs, 0 failures, 0 skips** on both legs
 - Adapter RSpec suite — **251 examples, 0 failures**
 - CRUD walkthrough — all 7 REST verbs pass against a live NodeDB build

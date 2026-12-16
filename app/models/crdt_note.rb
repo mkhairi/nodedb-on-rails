@@ -18,6 +18,8 @@ class CrdtNote < ApplicationRecord
 
   validates :title, presence: true, length: { maximum: TITLE_MAX }
   validates :body, length: { maximum: BODY_MAX }
+  # A NUL byte cannot go into a text value.
+  validates :title, :body, format: { without: /\0/, message: "contains a NUL byte" }
 
   # Five deterministic notes from a survey crew. Ids start with cn_.
   SAMPLES = [

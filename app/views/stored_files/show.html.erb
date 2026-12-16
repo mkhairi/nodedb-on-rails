@@ -18,6 +18,8 @@
           <i class="ti ti-alert-circle"></i>
           <h2>The kv engine has no body for this file</h2>
         </div>
+      <% elsif @body.empty? %>
+        <p class="text-sm text-muted-foreground">This file is empty.</p>
       <% elsif (text = text_preview(@file, @body)) %>
         <h3 class="text-sm font-medium">Preview<% if @body.bytesize > StoredFilesHelper::PREVIEW_BYTES %> <span class="font-normal text-muted-foreground">the first 4 KB of <%= number_to_human_size(@body.bytesize) %></span><% end %></h3>
         <pre class="whitespace-pre-wrap wrap-anywhere"><code><%= text %></code></pre>

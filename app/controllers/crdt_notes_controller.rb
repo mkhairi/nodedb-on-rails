@@ -32,10 +32,14 @@ class CrdtNotesController < ApplicationController
     end
 
     result = CrdtNote.edit_field!(@note.id, field, params[:value].to_s.strip)
+    raise ActiveRecord::RecordNotFound unless result[:after]
+
     redirect_to crdt_note_path(@note), notice: edit_notice(field, result)
   rescue ActiveRecord::RecordInvalid => e
     @note = e.record
     render :show, status: :unprocessable_entity
+  rescue ActiveRecord::RecordNotFound # another request deleted the note during the edit
+    render_missing(CrdtNote, "note", back: crdt_notes_path)
   end
 
   def destroy
