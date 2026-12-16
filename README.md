@@ -54,7 +54,7 @@ widget.
 | -------- | ------- |
 | Ruby     | 4.0.1 (mise-managed) |
 | Rails    | 8.1.4.1 |
-| Puma     | 8.1.4 |
+| Puma     | 8.2.0 |
 | Adapter  | `activerecord-nodedb-adapter` 0.1.0.alpha.24 |
 | Core lib | `nodedb-ruby` 0.1.0.alpha.17 |
 | NodeDB   | **0.7.1, upstream `main` at `7e636b3ff` or newer** — local source build (`../nodedb`), pgwire `127.0.0.1:6432`, native `:6433` |

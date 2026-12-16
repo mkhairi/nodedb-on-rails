@@ -205,7 +205,7 @@
       // on a narrow screen.
       xaxis: { type: "category", title: { text: "lon" }, tooltip: { enabled: false },
                labels: { rotate: 0, formatter: v => (cells[0].data.length > 16 && v % 5 !== 0) ? "" : v } },
-      yaxis: { title: { text: "lat" } },
+      yaxis: { title: { text: "lat" }, labels: { formatter: v => v } },
       tooltip: {
         ...look().tooltip,
         // Reads the parsed series, which still has null for a blank cell.
