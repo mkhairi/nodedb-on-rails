@@ -11,15 +11,14 @@ class TenantsController < ApplicationController
 
   def index; end
 
-  # A lost connection also makes the isolation query fail, so it gets its
-  # own page and never counts as proof.
+  # A lost connection gets its own page. It is no isolation proof.
   def show
     session = @tenant.session
     @collections     = session.collections
     @notes           = session.notes
     @isolation_error = session.isolation_error
     @counters        = @tenant.counters
-  rescue PG::Error => e
+  rescue PG::ConnectionBad, PG::UnableToSend => e
     @session_error = e.message.strip
     render :session_error, status: :service_unavailable
   end
@@ -46,7 +45,7 @@ class TenantsController < ApplicationController
 
   def set_tenant
     @tenant = Tenant.find_by(id: params[:id].to_s)
-    render_missing "tenant", back: tenants_path, sql: Tenant.where(id: params[:id].to_s).limit(1).to_sql unless @tenant
+    render_missing Tenant, "tenant", back: tenants_path unless @tenant
   end
 
   # SHOW TENANTS rows keyed by name; fails closed on stricter builds.

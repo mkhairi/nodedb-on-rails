@@ -6,18 +6,18 @@
 <%# In <head>, so a click on a site swaps the pane without a new Leaflet. The
     script draws the #map that the pane brings, from its data attributes. %>
 <% content_for :head do %>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
   <script>
     (function () {
       if (window.nodedbMap) return;
       window.nodedbMap = true;
-      var map, resize;
+      var map, resize, waiting;
 
       function boot() {
         var el = document.getElementById("map");
         if (!el || el._leaflet_id) return;
-        if (!window.L) return setTimeout(boot, 50);
+        if (!window.L) { clearTimeout(waiting); waiting = setTimeout(boot, 50); return; }
         if (map) { resize.disconnect(); map.remove(); }
         el.replaceChildren(); // a cached page brings the old tiles
 
@@ -35,19 +35,21 @@
         resize.observe(el);
       }
 
-      // Every site as a marker. A popup links to the site.
+      // Every site as a marker with a popup that links to the site. The open
+      // site stands out, and a ring marks the point of the nearest query.
       function sites(el) {
-        var points = JSON.parse(el.dataset.points), focus;
+        var points = JSON.parse(el.dataset.points), origin = el.dataset.origin, focus;
         var markers = points.map(function (p) {
           var link = document.createElement("a");
           link.href = "/locations/" + encodeURIComponent(p.id);
           link.textContent = p.name || "(unnamed)"; // text: a name is not markup
-          var marker = L.marker([p.lat, p.lon], { alt: p.name || "site" }).addTo(map).bindPopup(link);
+          var marker = L.marker([p.lat, p.lon], { alt: p.name || "site", opacity: el.dataset.focus && p.id !== el.dataset.focus ? 0.5 : 1 }).addTo(map).bindPopup(link);
           if (p.id === el.dataset.focus) focus = marker;
           return marker;
         });
+        if (origin) markers.push(L.circleMarker(JSON.parse(origin), { radius: 8, color: "#e11d48" }).addTo(map).bindTooltip("User"));
         return function () {
-          if (focus) { map.setView(focus.getLatLng(), 5); focus.openPopup(); }
+          if (focus) map.setView(focus.getLatLng(), 5);
           else if (markers.length) map.fitBounds(L.featureGroup(markers).getBounds(), { padding: [30, 30], maxZoom: 6 });
           else map.setView([20, 0], 2);
         };
@@ -71,6 +73,7 @@
 
       document.addEventListener("turbo:load", boot);
       document.addEventListener("turbo:frame-load", boot);
+      document.addEventListener("turbo:render", boot); // a form with errors
     })();
   </script>
 <% end %>

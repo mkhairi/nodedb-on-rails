@@ -11,12 +11,12 @@ class LocationsController < ApplicationController
   def index
     @lat         = latitude(-6.2088)
     @lon         = longitude(106.8456)
-    @limit       = (params[:limit].presence || 3).to_i.clamp(1, 10)
+    @limit       = (params[:limit].to_s.presence || 3).to_i.clamp(1, 10)
     @nearest_sql = Location.nearest_sql(lat: @lat, lon: @lon, limit: @limit)
     @nearest     = Location.distance_rows(@nearest_sql)
   end
 
-  # The site itself is its own closest site, so ask for one row more.
+  # The site itself is its own closest site, so this lists three others.
   def show
     @nearest_sql = Location.nearest_sql(lat: @location.lat, lon: @location.lon, limit: 4)
     @nearest     = Location.distance_rows(@nearest_sql)
@@ -51,7 +51,7 @@ class LocationsController < ApplicationController
     @lat    = latitude(40.7128)
     @lon    = longitude(-74.0060)
     # Half the equator covers every point; the cap also stops Infinity.
-    @meters = (params[:meters].presence || 5_000_000).to_f.clamp(0.0, 40_000_000.0)
+    @meters = (params[:meters].to_s.presence || 5_000_000).to_f.clamp(0.0, 40_000_000.0)
     @within_sql = Location.within_sql(lat: @lat, lon: @lon, meters: @meters)
     @hits = Location.distance_rows(@within_sql).map do |row|
       Hit.new(id: row["id"], name: row["name"], lat: row["lat"], lon: row["lon"], distance_m: row["dist_m"])
@@ -75,16 +75,16 @@ class LocationsController < ApplicationController
 
   def set_location
     @location = Location.find_by(id: params[:id].to_s)
-    render_missing "site", back: locations_path, sql: Location.where(id: params[:id].to_s).limit(1).to_sql unless @location
+    render_missing Location, "site", back: locations_path unless @location
   end
 
   # Clamped to valid coordinates before they reach the SQL.
   def latitude(default)
-    (params[:lat].presence || default).to_f.clamp(-90.0, 90.0)
+    (params[:lat].to_s.presence || default).to_f.clamp(-90.0, 90.0)
   end
 
   def longitude(default)
-    (params[:lon].presence || default).to_f.clamp(-180.0, 180.0)
+    (params[:lon].to_s.presence || default).to_f.clamp(-180.0, 180.0)
   end
 
   def location_params

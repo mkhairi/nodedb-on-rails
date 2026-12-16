@@ -1,4 +1,4 @@
-<% content_for :lead do %><%= render "map", data: { points: map_points(@locations) } %><% end %>
+<% content_for :lead do %><%= render "map", data: { points: map_points(@locations), origin: [@lat, @lon] } %><% end %>
 <%= render layout: "shared/about", locals: {
       title: "Route a user to the nearest edge site",
       scenario: "The platform serves traffic from #{pluralize(@locations.size, "edge site")}. When a user connects, the router needs the closest sites in order. Sites store latitude and longitude as plain floats, and NodeDB measures the geodesic distance in the query. The Radius map page lists every site inside a service radius.",

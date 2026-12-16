@@ -1,14 +1,16 @@
-<%# locals: rows %>
+<%# locals: rows, current (id of the open site, which gets no link) %>
 <table class="table">
   <thead><tr><th>site</th><th class="@max-md:hidden">lat, lon</th><th class="text-end">distance</th></tr></thead>
   <tbody>
     <% rows.each do |row| %>
-      <tr>
-        <td><%= link_to row["name"].presence || "(unnamed)", location_path(row["id"]), class: "underline underline-offset-4" %></td>
+      <% name = row["name"].presence || "(unnamed)" %>
+      <% here = row["id"] == local_assigns[:current] %>
+      <tr class="<%= "text-muted-foreground" if here %>">
+        <td><%= here ? "#{name} (this site)" : link_to(name, location_path(row["id"]), class: "underline underline-offset-4") %></td>
         <td class="font-mono text-xs text-muted-foreground @max-md:hidden"><%= row["lat"] %>, <%= row["lon"] %></td>
         <td class="text-end tabular-nums"><%= number_with_delimiter((row["dist_m"] / 1000.0).round) %> km</td>
       </tr>
     <% end %>
-    <% if rows.empty? %><tr><td colspan="3" class="text-muted-foreground">No other site yet.</td></tr><% end %>
+    <% if rows.empty? %><tr><td colspan="3" class="text-muted-foreground">No site yet.</td></tr><% end %>
   </tbody>
 </table>

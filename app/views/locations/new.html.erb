@@ -3,6 +3,7 @@
 <div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
   <%= form_with model: @location, url: locations_path, id: "location-form", class: "mx-auto w-full max-w-3xl space-y-6 px-6 py-8", data: { turbo_frame: "_top" } do |f| %>
     <%= render "shared/errors", record: @location %>
+    <p class="text-sm text-muted-foreground">Click the map or drag the marker to set the place.</p>
     <div role="group" class="field">
       <%= f.label :name %>
       <%= f.text_field :name, class: "input", autofocus: true, "aria-invalid": (true if @location.errors[:name].any?) %>
@@ -17,6 +18,5 @@
         <%= f.number_field :lon, step: "any", min: -180, max: 180, class: "input" %>
       </div>
     </div>
-    <p class="text-sm text-muted-foreground">Click the map or drag the marker to set the place.</p>
   <% end %>
 </div>

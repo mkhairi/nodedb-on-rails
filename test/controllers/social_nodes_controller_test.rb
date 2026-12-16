@@ -164,6 +164,20 @@ class SocialNodesControllerTest < ActionDispatch::IntegrationTest
     assert_select "#path", 0
   end
 
+  test "a parameter that is not a string is no server error" do
+    get social_nodes_path, params: { a: ["x"], b: ["y"] }
+    assert_response :success
+    get social_node_path(SocialNode.first), params: { depth: ["1"] }
+    assert_response :success
+  end
+
+  test "the connect form keeps the use case open on a small screen" do
+    get social_nodes_path, params: { pane: "about" }
+    assert_select "#connections input[type=hidden][name=pane][value=about]", 1
+    get social_nodes_path
+    assert_select "#connections input[name=pane]", 0
+  end
+
   test "an unknown id answers 404 beside the list" do
     [-> { get social_node_path("no-such-person") }, -> { delete social_node_path("no-such-person") }].each do |request|
       request.call
@@ -173,7 +187,7 @@ class SocialNodesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "create keeps the list on an error and opens the new person" do
-    id = "p_new_#{SecureRandom.hex(3)}"
+    id = "p.new_#{SecureRandom.hex(3)}" # a dot is part of the id, not a format
     get new_social_node_path
     assert_split detail: /Add a person/
     post social_nodes_path, params: { social_node: { id: "", name: "x" } }
@@ -181,6 +195,8 @@ class SocialNodesControllerTest < ActionDispatch::IntegrationTest
     assert_split detail: /Id is required/
     post social_nodes_path, params: { social_node: { id: id, name: "x" } }
     assert_redirected_to social_node_path(id)
+    follow_redirect!
+    assert_select "#{row(social_node_path(id))}[aria-current=page]", 1
     delete social_node_path(id)
     assert_redirected_to social_nodes_path
     assert_nil SocialNode.find_by(id: id)

@@ -41,9 +41,12 @@ class LocationsControllerTest < ActionDispatch::IntegrationTest
       assert_select "#{row(location_path(site))}[aria-current=page]", 1
       assert_select "#map[data-focus='#{site.id}']", 1
       sql  = Location.nearest_sql(lat: 0.0, lon: -150.0, limit: 4)
-      near = Location.distance_rows(sql).map { |r| r["id"] } - [site.id]
+      rows = Location.distance_rows(sql).map { |r| r["id"] }
+      assert_equal site.id, rows.first
       assert_select "#detail .query-line code", text: sql
-      assert_equal near.map { |id| location_path(id) }, css_select("#nearest tbody a").map { |a| a["href"] }
+      # All rows of the query. The first one is the open site, so it has no link.
+      assert_select "#nearest tbody tr", rows.size
+      assert_equal rows.drop(1).map { |id| location_path(id) }, css_select("#nearest tbody a").map { |a| a["href"] }
     end
   end
 
@@ -124,6 +127,13 @@ class LocationsControllerTest < ActionDispatch::IntegrationTest
     refute_includes response.body, far.name
   ensure
     [near, mid, far].compact.each(&:destroy)
+  end
+
+  test "the map marks the point of the nearest query" do
+    get locations_path, params: { lat: 3.139, lon: ["101"] }
+    assert_response :success
+    assert_select "#map[data-origin]", 1
+    assert_equal 3.139, JSON.parse(css_select("#map").first["data-origin"]).first
   end
 
   test "out-of-range coordinates and an infinite radius are clamped" do

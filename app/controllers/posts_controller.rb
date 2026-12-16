@@ -57,7 +57,7 @@ class PostsController < ApplicationController
 
   def set_post
     @post = Post.find_by(id: params[:id].to_s)
-    render_missing "post", back: posts_path(@filter), sql: Post.where(id: params[:id].to_s).limit(1).to_sql unless @post
+    render_missing Post, "post", back: posts_path(@filter) unless @post
   end
 
   def post_params

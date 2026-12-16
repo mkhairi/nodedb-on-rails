@@ -16,7 +16,8 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
 
   def with_posts(*attributes)
     marker = "zq#{SecureRandom.hex(4)}"
-    posts  = attributes.map { |a| Post.create!(topic: "t_#{marker}", **a, title: "#{marker} #{a[:title]}", body: a[:body].gsub("MARK", marker)) }
+    posts  = []
+    attributes.each { |a| posts << Post.create!(topic: "t_#{marker}", **a, title: "#{marker} #{a[:title]}", body: a[:body].gsub("MARK", marker)) }
     yield marker, *posts
   ensure
     posts&.each { |post| Post.where(id: post.id).delete_all }

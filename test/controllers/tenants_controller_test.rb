@@ -55,24 +55,16 @@ class TenantsControllerTest < ActionDispatch::IntegrationTest
   end
 
   # A lost connection also makes the isolation query fail, so it must
-  # not count as proof.
-  test "a session that cannot connect is an error, not an isolation proof" do
-    Tenant.find_or_provision!(NAME)
-    TenantSession.class_eval do
-      alias_method :real_connect, :connect_with_retry
-      define_method(:connect_with_retry) { |**| raise PG::ConnectionBad, "connection refused" }
-    end
-    get tenant_path(NAME)
-    assert_response :service_unavailable
-    assert_split detail: /Cannot open a session as t_#{NAME}/
-    assert_select "#detail", text: /connection refused/
-    assert_select "#detail", text: /Blocked, as expected/, count: 0
-    assert_select row(tenant_path(NAME))
-  ensure
-    TenantSession.class_eval do
-      alias_method :connect_with_retry, :real_connect
-      private :connect_with_retry
-      remove_method :real_connect
+  # not count as proof. The page opens three connections.
+  [1, 3].each do |failing|
+    test "connection #{failing} of a tenant page that fails is an error, not an isolation proof" do
+      Tenant.find_or_provision!(NAME)
+      failing_connection(failing) { get tenant_path(NAME) }
+      assert_response :service_unavailable
+      assert_split detail: /Cannot open a session as t_#{NAME}/
+      assert_select "#detail", text: /connection refused/
+      assert_select "#detail", text: /Blocked, as expected/, count: 0
+      assert_select row(tenant_path(NAME))
     end
   end
 
@@ -81,5 +73,24 @@ class TenantsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to tenants_path
     assert_match(/Failed/, flash[:alert])
     assert_nil Tenant.find_by(id: "bad name; drop")
+  end
+
+  private
+
+  def failing_connection(number)
+    calls = 0
+    TenantSession.class_eval do
+      alias_method :real_connect, :connect_with_retry
+      define_method(:connect_with_retry) do |**|
+        (calls += 1) == number ? raise(PG::ConnectionBad, "connection refused") : real_connect
+      end
+    end
+    yield
+  ensure
+    TenantSession.class_eval do
+      alias_method :connect_with_retry, :real_connect
+      private :connect_with_retry
+      remove_method :real_connect
+    end
   end
 end

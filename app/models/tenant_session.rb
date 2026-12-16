@@ -52,13 +52,14 @@ class TenantSession
 
   # Isolation proof: the default tenant's collections must be invisible
   # from this session. Returns the server error message (expected) or
-  # nil if the query unexpectedly succeeds.
+  # nil if the query unexpectedly succeeds. Only "does not exist" is
+  # proof. Every other error goes to the caller.
   def isolation_error
     with_conn do |c|
       c.exec(ISOLATION_SQL)
       nil
     end
-  rescue PG::Error => e
+  rescue PG::UndefinedTable => e
     e.message.lines.first&.strip
   end
 

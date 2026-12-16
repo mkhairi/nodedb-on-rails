@@ -6,8 +6,8 @@ class SocialNodesController < ApplicationController
   before_action :set_node, only: %i[show destroy]
 
   def index
-    @person_a = params[:a].presence
-    @person_b = params[:b].presence
+    @person_a = params[:a].to_s.presence
+    @person_b = params[:b].to_s.presence
     # The use case shows example ids until two people are picked.
     @path_sql   = SocialNode.path_sql(@person_a || "alice", @person_b || "lena")
     @mutual_sql = SocialNode.mutual_sql(@person_a || "alice", @person_b || "lena")
@@ -18,7 +18,7 @@ class SocialNodesController < ApplicationController
   end
 
   def show
-    @depth        = (params[:depth].presence || 2).to_i.clamp(1, 6)
+    @depth        = (params[:depth].to_s.presence || 2).to_i.clamp(1, 6)
     @follows      = SocialNode.graph_traverse(from: @node.id, depth: 1, direction: :out)
     @followers    = SocialNode.graph_traverse(from: @node.id, depth: 1, direction: :in)
     @traverse_sql = SocialNode.traverse_sql(@node.id, depth: @depth)
@@ -119,7 +119,7 @@ class SocialNodesController < ApplicationController
 
   def set_node
     @node = SocialNode.find_by(id: params[:id].to_s)
-    render_missing "person", back: social_nodes_path, sql: SocialNode.where(id: params[:id].to_s).limit(1).to_sql unless @node
+    render_missing SocialNode, "person", back: social_nodes_path unless @node
   end
 
   def node_params
