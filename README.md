@@ -54,11 +54,11 @@ widget.
 | -------- | ------- |
 | Ruby     | 4.0.1 (mise-managed) |
 | Rails    | 8.1.4.1 |
-| Puma     | 8.1.4 |
+| Puma     | 8.2.0 |
 | Adapter  | `activerecord-nodedb-adapter` 0.1.0.alpha.24 |
 | Core lib | `nodedb-ruby` 0.1.0.alpha.17 |
 | NodeDB   | **0.7.1, upstream `main` at `7e636b3ff` or newer** — local source build (`../nodedb`), pgwire `127.0.0.1:6432`, native `:6433` |
-| UI       | Basecoat 1.4.5, Tailwind CSS browser 4.3.5, Tabler Icons 3.56.0, Turbo 8.0.23 (CDN, pinned with SRI) |
+| UI       | Basecoat 1.4.6, Tailwind CSS browser 4.3.5, Tabler Icons 3.59.0, Turbo 8.0.23 (CDN, pinned with SRI) |
 
 ## Layout
 

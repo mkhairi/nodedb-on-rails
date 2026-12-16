@@ -154,8 +154,8 @@
 </div>
 
 <script id="apexcharts-cdn"
-        src="https://cdn.jsdelivr.net/npm/apexcharts@5.16.0/dist/apexcharts.min.js"
-        integrity="sha384-ev+0gnMiCR/xVXDO/DIRntnh/SqpByfMpm3uB8SFR/IkPnsSdZHnyi/NDdUZUXOv"
+        src="https://cdn.jsdelivr.net/npm/apexcharts@8.10.1/dist/apexcharts.min.js"
+        integrity="sha384-tjShcqjx0E7P4TAUQ/VxPV6GgdeXBZuLtoHFCqvkX0Pns877kl1FwUJzyda5ZhFS"
         crossorigin="anonymous"></script>
 <script>
   (function () {
@@ -205,7 +205,7 @@
       // on a narrow screen.
       xaxis: { type: "category", title: { text: "lon" }, tooltip: { enabled: false },
                labels: { rotate: 0, formatter: v => (cells[0].data.length > 16 && v % 5 !== 0) ? "" : v } },
-      yaxis: { title: { text: "lat" } },
+      yaxis: { title: { text: "lat" }, labels: { formatter: v => v } },
       tooltip: {
         ...look().tooltip,
         // Reads the parsed series, which still has null for a blank cell.
