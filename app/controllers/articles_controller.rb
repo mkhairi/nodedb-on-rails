@@ -64,6 +64,6 @@ class ArticlesController < ApplicationController
     @list          = Article.workflow(**@filter)
     @articles      = @list.to_a
     @status_counts = Article.status_counts
-    @sections      = Article.distinct.pluck(:section).compact.sort
+    @sections      = Article.distinct.pluck(:section).compact_blank.sort
   end
 end

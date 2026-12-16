@@ -25,8 +25,10 @@
       })();
     </script>
     <script>
-      // Split pages. In <head>, so Turbo runs it once.
+      // Split pages. Turbo runs <head> scripts again after an error response.
       (function () {
+        if (window.nodedbSplit) return;
+        window.nodedbSplit = true;
         var KEY = "nodedb-split", root = document.documentElement;
         function rows() { return document.querySelectorAll("#list-pane a[data-turbo-frame=detail]"); }
         function current() { return document.querySelector("#list-pane a[data-turbo-frame=detail][aria-current]"); }
@@ -55,20 +57,26 @@
           if (e.target.id !== "detail") return;
           var last = current(), path = new URL(e.target.src, location).pathname;
           rows().forEach(function (a) {
-            if (a.pathname === path) a.setAttribute("aria-current", "page");
+            if (path === a.pathname || path === a.pathname + "/edit") a.setAttribute("aria-current", "page");
             else a.removeAttribute("aria-current");
           });
-          document.querySelectorAll("#list-pane [role=alert]").forEach(function (a) { a.remove(); });
+          document.querySelectorAll("#list-pane [data-flash]").forEach(function (a) { a.remove(); });
+          if (e.target.contains(document.activeElement)) return; // a form took the focus
           var close = e.target.querySelector("[data-split-close]");
           if (!current() && last && last.offsetParent) last.focus();
           else if (close && close.offsetParent && !document.getElementById("list-pane").offsetParent) close.focus();
+        });
+        // A cached page holds the divider size of its time.
+        document.addEventListener("turbo:before-render", function (e) {
+          var divider = e.detail.newBody.querySelector(".split > [role=separator]");
+          if (divider) divider.removeAttribute("aria-valuenow");
         });
         document.addEventListener("turbo:load", function () {
           var row = current();
           if (row) row.scrollIntoView({ block: "nearest" });
         });
         document.addEventListener("keydown", function (e) {
-          if (e.key !== "Escape" || e.defaultPrevented || e.target.closest("input, textarea, select, dialog")) return;
+          if (e.key !== "Escape" || e.defaultPrevented || e.target.closest("input, textarea, select, dialog, .sidebar")) return;
           var close = document.querySelector("#detail [data-split-close=esc]");
           if (close) close.click();
         });
@@ -271,25 +279,25 @@
             <h3 id="group-label-engines">Engines</h3>
             <ul>
               <% [
-                ["articles",  articles_path,      "ti-files",            "Articles"],
-                ["posts",     posts_path,         "ti-search",           "Posts (FTS)"],
-                ["locations", locations_path,     "ti-map-pin",          "Locations & Map",
+                [articles_path,      "ti-files",            "Articles"],
+                [posts_path,         "ti-search",           "Posts (FTS)"],
+                [locations_path,     "ti-map-pin",          "Locations & Map",
                   [["Radius map", near_locations_path]]],
-                ["social",    social_nodes_path,  "ti-affiliate",        "Social Graph",
+                [social_nodes_path,  "ti-affiliate",        "Social Graph",
                   [["3D graph", graph_social_nodes_path], ["Recommendations", recommend_social_nodes_path]]],
-                ["metrics",   metrics_path,       "ti-chart-line",       "Timeseries"],
-                ["columnar",  page_views_path,    "ti-columns",          "Columnar"],
-                ["array",     elevation_grids_path, "ti-grid-dots",      "Array"],
-                ["vectors",   embeddings_path,    "ti-vector-triangle",  "Vector search",
+                [metrics_path,       "ti-chart-line",       "Timeseries"],
+                [page_views_path,    "ti-columns",          "Columnar"],
+                [elevation_grids_path, "ti-grid-dots",      "Array"],
+                [embeddings_path,    "ti-vector-triangle",  "Vector search",
                   [["Hybrid search", hybrid_embeddings_path], ["Sparse search", sparse_docs_path]]],
-                ["crdt",      crdt_notes_path,    "ti-git-merge",        "CRDT notes"],
-                ["feed",      order_feed_path,    "ti-broadcast",        "Order feed"],
-                ["kv",        kv_sessions_path,   "ti-key",              "KV Store"],
-                ["files",     stored_files_path,  "ti-file-upload",      "File store"],
-                ["audit",     audit_logs_path,    "ti-clock-hour-3",     "Audit (bitemporal)"],
-                ["tenants",   tenants_path,       "ti-building-community", "Tenants"],
-                ["info",      server_info_path,   "ti-server",           "Server info"]
-              ].each do |slug, path, icon, label, subs| %>
+                [crdt_notes_path,    "ti-git-merge",        "CRDT notes"],
+                [order_feed_path,    "ti-broadcast",        "Order feed"],
+                [kv_sessions_path,   "ti-key",              "KV Store"],
+                [stored_files_path,  "ti-file-upload",      "File store"],
+                [audit_logs_path,    "ti-clock-hour-3",     "Audit (bitemporal)"],
+                [tenants_path,       "ti-building-community", "Tenants"],
+                [server_info_path,   "ti-server",           "Server info"]
+              ].each do |path, icon, label, subs| %>
                 <% sub_active = Array(subs).find { |_, sub_path| current_page?(sub_path) } %>
                 <% active = !sub_active && (request.path == path || request.path.start_with?("#{path}/")) %>
                 <li>

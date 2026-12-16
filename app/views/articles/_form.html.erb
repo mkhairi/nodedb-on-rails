@@ -19,7 +19,7 @@
     <% end %>
     <div role="group" class="field">
       <%= f.label :title %>
-      <%= f.text_field :title, class: "input", "aria-invalid": (true if article.errors[:title].any?) %>
+      <%= f.text_field :title, class: "input", autofocus: true, "aria-invalid": (true if article.errors[:title].any?) %>
     </div>
     <div role="group" class="field">
       <%= f.label :body %>

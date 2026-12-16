@@ -29,7 +29,7 @@
         <span class="truncate text-sm font-medium"><%= article.title %></span>
       </span>
       <% if article.body.present? %>
-        <span class="line-clamp-2 text-sm text-muted-foreground group-aria-[current=page]:text-foreground @md:line-clamp-1"><%= article.body.squish %></span>
+        <span class="line-clamp-2 text-sm text-muted-foreground group-aria-[current=page]:text-foreground @md:line-clamp-1"><%= truncate(article.body.squish, length: 200) %></span>
       <% end %>
       <span class="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground group-aria-[current=page]:text-foreground">
         <span class="font-medium <%= status_color(article.status) %>"><%= article.status %></span>

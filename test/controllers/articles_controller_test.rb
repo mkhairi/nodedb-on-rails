@@ -79,6 +79,51 @@ class ArticlesControllerTest < ActionDispatch::IntegrationTest
     get article_path("no-such-article")
     assert_response :not_found
     assert_split detail: /no-such-article/
+
+    [-> { get edit_article_path("no-such-article") },
+     -> { patch article_path("no-such-article"), params: { article: { title: "x" } } },
+     -> { delete article_path("no-such-article") },
+     -> { get "/articles/no-such-article.json" }].each do |request|
+      request.call
+      assert_response :not_found
+    end
+  end
+
+  test "a filter that is not a string is ignored" do
+    get articles_path, params: { status: ["review"], q: { a: "b" } }
+    assert_response :success
+    assert_select "#workflow a[aria-current=page]", text: /All/
+  end
+
+  test "a write keeps the filter" do
+    with_articles({ title: "one" }) do |marker, one|
+      filter = { section: marker }
+      patch article_path(one, filter), params: { article: { title: "#{marker} new" } }
+      assert_redirected_to article_path(one, filter)
+      delete article_path(one, filter)
+      assert_redirected_to articles_path(filter)
+    end
+  end
+
+  # Below lg the CSS shows the detail pane only if it holds [data-open].
+  test "an open pane is marked for small screens, the use case only on request" do
+    with_articles({ title: "one" }) do |_marker, one|
+      [article_path(one), edit_article_path(one), new_article_path, articles_path(pane: "about")].each do |path|
+        get path
+        assert_select "#detail [data-open]", 1, path
+      end
+      get articles_path
+      assert_select "#detail [data-open]", 0
+    end
+  end
+
+  test "each pane ends in the SQL that painted it" do
+    with_articles({ title: "one" }) do |marker, one|
+      get article_path(one), params: { section: marker }
+      assert_select "#list-pane .query-line code", text: Article.workflow(section: marker).to_sql
+      assert_select "#list-pane .query-line summary", text: /1 row/
+      assert_select "#detail .query-line code", text: Article.where(id: one.id).limit(1).to_sql
+    end
   end
 
   test "the forms open in the detail pane, and an invalid one keeps the list" do
@@ -113,7 +158,7 @@ class ArticlesControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "GET /articles/search renders the search form" do
+  test "GET /articles/search without a query returns 200" do
     get search_articles_path
     assert_response :success
   end
