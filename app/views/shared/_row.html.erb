@@ -1,0 +1,18 @@
+<%# One row of a list pane. locals: href, title, icon (markup), current.
+    Optional: excerpt, meta and aside (text or markup of the last line). %>
+<%= link_to href, data: { turbo_frame: "detail" }, "aria-current": ("page" if current),
+      class: "group flex flex-col gap-1 border-b px-3 py-2.5 outline-none transition-colors duration-100 hover:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground aria-[current=page]:bg-muted aria-[current=page]:shadow-[inset_2px_0_0_var(--color-foreground)] motion-reduce:transition-none" do %>
+  <span class="flex min-w-0 items-center gap-2">
+    <%= icon %>
+    <span class="truncate text-sm font-medium"><%= title %></span>
+  </span>
+  <% if local_assigns[:excerpt].present? %>
+    <span class="line-clamp-2 text-sm text-muted-foreground group-aria-[current=page]:text-foreground @md:line-clamp-1"><%= truncate(excerpt.squish, length: 200) %></span>
+  <% end %>
+  <% if local_assigns[:meta].present? || local_assigns[:aside].present? %>
+    <span class="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground group-aria-[current=page]:text-foreground">
+      <span class="truncate font-mono"><%= local_assigns[:meta] %></span>
+      <span class="ml-auto shrink-0 pl-3 font-mono tabular-nums"><%= local_assigns[:aside] %></span>
+    </span>
+  <% end %>
+<% end %>

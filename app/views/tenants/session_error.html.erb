@@ -1,0 +1,8 @@
+<%= render layout: "shared/detail_header", locals: { back: tenants_path, esc: true } do %>
+  <span class="truncate font-mono text-sm"><%= @tenant.id %></span>
+<% end %>
+<div class="mx-auto w-full max-w-3xl flex-1 space-y-4 px-6 py-8">
+  <h2 class="text-2xl font-semibold tracking-tight wrap-anywhere">Cannot open a session as <%= @tenant.username %></h2>
+  <p class="max-w-[65ch] leading-7">This page runs its queries over a pgwire connection of the tenant user. The connection failed, so there is nothing to show and no proof of isolation.</p>
+  <pre class="whitespace-pre-wrap wrap-anywhere"><code><%= @session_error %></code></pre>
+</div>

@@ -18,7 +18,8 @@ class TenantsControllerTest < ActionDispatch::IntegrationTest
   test "GET /tenants renders" do
     get tenants_path
     assert_response :success
-    assert_match(/MULTI-TENANCY/, response.body)
+    assert_split detail: /Use case/
+    assert_select "#list-pane form[data-turbo-frame=_top] input[name=name]"
   end
 
   test "provision (or reuse) and isolated playground" do
@@ -34,10 +35,45 @@ class TenantsControllerTest < ActionDispatch::IntegrationTest
     # 'collection "articles" does not exist'.
     assert_match(/table not found: articles|collection (&quot;|")articles(&quot;|") does not exist/, response.body)
 
+    assert_split detail: /Blocked, as expected/
+    assert_select "#{row(tenant_path(NAME))}[aria-current=page]", text: /t_#{NAME}/
+    assert_select "#detail .query-line code", text: TenantSession::NOTES_SQL
+    assert_select "#detail .query-line summary", text: /t_#{NAME}/
+
     marker = "note #{SecureRandom.hex(3)}"
     post add_note_tenant_path(NAME), params: { body: marker }
     follow_redirect!
     assert_match(marker, response.body)
+  end
+
+  test "an unknown tenant answers 404 beside the list" do
+    get tenant_path("no_such_tenant")
+    assert_response :not_found
+    assert_split detail: /no_such_tenant/
+    post add_note_tenant_path("no_such_tenant"), params: { body: "x" }
+    assert_response :not_found
+  end
+
+  # A lost connection also makes the isolation query fail, so it must
+  # not count as proof.
+  test "a session that cannot connect is an error, not an isolation proof" do
+    Tenant.find_or_provision!(NAME)
+    TenantSession.class_eval do
+      alias_method :real_connect, :connect_with_retry
+      define_method(:connect_with_retry) { |**| raise PG::ConnectionBad, "connection refused" }
+    end
+    get tenant_path(NAME)
+    assert_response :service_unavailable
+    assert_split detail: /Cannot open a session as t_#{NAME}/
+    assert_select "#detail", text: /connection refused/
+    assert_select "#detail", text: /Blocked, as expected/, count: 0
+    assert_select row(tenant_path(NAME))
+  ensure
+    TenantSession.class_eval do
+      alias_method :connect_with_retry, :real_connect
+      private :connect_with_retry
+      remove_method :real_connect
+    end
   end
 
   test "rejects invalid tenant names" do

@@ -1,130 +1,28 @@
-<div class="mb-6 flex flex-wrap items-center justify-between gap-4 print:hidden">
-  <div>
-    <h1 class="text-2xl font-semibold tracking-tight">Locations &amp; Map</h1>
-    <p class="text-muted-foreground"><%= pluralize(@locations.size, "pin") %> · document_strict + <code>ST_Distance</code></p>
-  </div>
-  <div class="flex flex-wrap gap-2">
-    <%= link_to near_locations_path, class: "btn", data: { variant: "outline" } do %><i class="ti ti-current-location mr-1"></i> Find near<% end %>
-    <%= link_to new_location_path, class: "btn" do %><i class="ti ti-plus mr-1"></i> Pin location<% end %>
-  </div>
-</div>
-
-<%= render "shared/use_case",
-      title: "route a user to the nearest edge site",
-      scenario: "The platform serves traffic from #{pluralize(@locations.size, 'edge site')}. When a user connects, the router needs the closest sites in order, and the Find near page lists every site inside a service radius. Sites store latitude and longitude as plain floats, and NodeDB measures the geodesic distance in the query.",
-      features: ["document_strict", "ST_Point()", "ST_Distance()", "ORDER BY distance"],
-      queries: [["Nearest #{@limit} sites", @nearest_sql]] %>
-
-<div class="card mt-4" id="nearest">
-  <header><h2>Nearest sites</h2></header>
-  <section>
-    <%= form_with url: locations_path, method: :get, local: true, class: "grid gap-2 md:grid-cols-4" do |f| %>
+<% content_for :lead do %><%= render "map", data: { points: map_points(@locations) } %><% end %>
+<%= render layout: "shared/about", locals: {
+      title: "Route a user to the nearest edge site",
+      scenario: "The platform serves traffic from #{pluralize(@locations.size, "edge site")}. When a user connects, the router needs the closest sites in order. Sites store latitude and longitude as plain floats, and NodeDB measures the geodesic distance in the query. The Radius map page lists every site inside a service radius.",
+      features: ["document_strict", "ST_Point()", "ST_Distance()", "ORDER BY distance"]
+    } do %>
+  <section class="space-y-3" id="nearest">
+    <h3 class="text-sm font-medium">Nearest sites</h3>
+    <%= form_with url: locations_path, method: :get, class: "grid items-end gap-2 @lg:grid-cols-4" do |f| %>
+      <%= f.hidden_field :pane, value: "about" if params[:pane] == "about" %>
       <div role="group" class="field">
         <%= f.label :lat, "User lat" %>
-        <%= f.number_field :lat, step: "any", value: @lat, class: "input" %>
+        <%= f.number_field :lat, step: "any", min: -90, max: 90, value: @lat, class: "input" %>
       </div>
       <div role="group" class="field">
         <%= f.label :lon, "User lon" %>
-        <%= f.number_field :lon, step: "any", value: @lon, class: "input" %>
+        <%= f.number_field :lon, step: "any", min: -180, max: 180, value: @lon, class: "input" %>
       </div>
       <div role="group" class="field">
         <%= f.label :limit, "How many" %>
         <%= f.number_field :limit, min: 1, max: 10, value: @limit, class: "input" %>
       </div>
-      <div class="flex items-end">
-        <%= f.submit "Find nearest", class: "btn w-full", data: { variant: "outline" } %>
-      </div>
+      <%= f.button "Find nearest", type: :submit, name: nil, class: "btn", data: { variant: "outline" } %>
     <% end %>
-    <div class="table-container mt-4">
-      <table class="table">
-        <thead><tr><th>#</th><th>Site</th><th>Lat, lon</th><th class="text-end">Distance</th></tr></thead>
-        <tbody>
-          <% @nearest.each_with_index do |row, i| %>
-            <tr>
-              <td class="text-muted-foreground"><%= i + 1 %></td>
-              <td><%= link_to row["name"].presence || "(unnamed)", location_path(row["id"]) %></td>
-              <td><code><%= row["lat"] %>, <%= row["lon"] %></code></td>
-              <td class="text-end"><span class="badge" data-variant="outline"><%= number_with_delimiter((row["dist_m"] / 1000.0).round) %> km</span></td>
-            </tr>
-          <% end %>
-          <% if @nearest.empty? %>
-            <tr><td colspan="4" class="text-muted-foreground text-center">No sites yet.</td></tr>
-          <% end %>
-        </tbody>
-      </table>
-    </div>
+    <pre><code><%= @nearest_sql %></code></pre>
+    <%= render "nearest", rows: @nearest %>
   </section>
-</div>
-
-<div class="mt-4 grid gap-4 lg:grid-cols-3">
-  <aside>
-    <div class="card">
-      <header>
-        <h2>Pins</h2>
-      </header>
-      <% if @locations.any? %>
-        <div class="divide-y border-t" id="pin-list">
-          <% @locations.each do |loc| %>
-            <div class="flex items-center px-4 py-2 hover:bg-muted/50"
-                 data-loc-id="<%= loc.id %>" data-lat="<%= loc.lat %>" data-lon="<%= loc.lon %>" style="cursor: pointer;">
-              <div class="mr-2"><span class="flex size-6 items-center justify-center rounded-full bg-muted text-muted-foreground"><i class="ti ti-map-pin"></i></span></div>
-              <div class="flex-1">
-                <div class="font-semibold"><%= loc.name.presence || "(unnamed)" %></div>
-                <div class="text-sm text-muted-foreground"><code><%= loc.lat %>, <%= loc.lon %></code></div>
-              </div>
-              <div class="ml-2">
-                <%= button_to location_path(loc.id), method: :delete, data: { turbo_confirm: "Sure?", variant: "ghost", size: "icon-sm" }, class: "btn text-destructive" do %>
-                  <i class="ti ti-trash"></i>
-                <% end %>
-              </div>
-            </div>
-          <% end %>
-        </div>
-      <% else %>
-        <section>
-          <div class="flex flex-col items-center gap-2 py-12 text-center text-muted-foreground">
-            <i class="ti ti-map-pin-off text-3xl"></i>
-            <div>No pins yet. <%= link_to "Add one", new_location_path %>.</div>
-          </div>
-        </section>
-      <% end %>
-    </div>
-  </aside>
-
-  <section class="lg:col-span-2">
-    <div class="card overflow-hidden">
-      <div id="map" style="height: 600px;"></div>
-    </div>
-  </section>
-</div>
-
-<%= javascript_include_tag "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" %>
-<%= stylesheet_link_tag "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" %>
-<script>
-  // Boot when Leaflet is ready: DOMContentLoaded never fires on Turbo Drive
-  // visits, and the leaflet.js include loads async under a body swap.
-  (function boot() {
-    if (!window.L) return setTimeout(boot, 50);
-    const m = L.map("map").setView([20, 0], 2);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "&copy; OSM" }).addTo(m);
-    const points = <%= @locations.map { |l| { name: l.name, id: l.id, lat: l.lat, lon: l.lon } }.to_json.html_safe %>;
-    const markersById = {};
-    points.forEach(p => {
-      const mk = L.marker([p.lat, p.lon]).addTo(m).bindPopup(`<a href="/locations/${p.id}">${p.name || "(unnamed)"}</a>`);
-      markersById[p.id] = mk;
-    });
-    if (points.length) {
-      m.fitBounds(L.featureGroup(Object.values(markersById)).getBounds(), { padding: [30, 30], maxZoom: 6 });
-    }
-    document.querySelectorAll("#pin-list [data-loc-id]").forEach(el => {
-      el.addEventListener("click", evt => {
-        if (evt.target.closest(".btn")) return;
-        const id  = el.dataset.locId;
-        const lat = +el.dataset.lat;
-        const lon = +el.dataset.lon;
-        m.flyTo([lat, lon], 8, { duration: 0.5 });
-        markersById[id]?.openPopup();
-      });
-    });
-  })();
-</script>
+<% end %>

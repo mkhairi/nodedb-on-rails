@@ -1,0 +1,76 @@
+<%= render layout: "shared/toolbar", locals: { icon: "ti-map-pin", title: "Locations", engine: "ST_Distance", about: locations_path(pane: "about") } do %>
+  <%= link_to new_location_path, class: "btn pointer-coarse:h-11", data: { turbo_frame: "detail", size: "sm" } do %>
+    <i class="ti ti-plus"></i><span class="max-sm:sr-only">Pin location</span>
+  <% end %>
+<% end %>
+<%# In <head>, so a click on a site swaps the pane without a new Leaflet. The
+    script draws the #map that the pane brings, from its data attributes. %>
+<% content_for :head do %>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    (function () {
+      if (window.nodedbMap) return;
+      window.nodedbMap = true;
+      var map, resize;
+
+      function boot() {
+        var el = document.getElementById("map");
+        if (!el || el._leaflet_id) return;
+        if (!window.L) return setTimeout(boot, 50);
+        if (map) { resize.disconnect(); map.remove(); }
+        el.replaceChildren(); // a cached page brings the old tiles
+
+        map = L.map(el);
+        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "&copy; OSM" }).addTo(map);
+        var show = el.dataset.pick ? pick(el) : sites(el);
+
+        // The divider moves the edge of the map, and a hidden pane has no size.
+        var fitted = false;
+        resize = new ResizeObserver(function () {
+          if (!el.offsetWidth) return;
+          map.invalidateSize();
+          if (!fitted) { fitted = true; show(); }
+        });
+        resize.observe(el);
+      }
+
+      // Every site as a marker. A popup links to the site.
+      function sites(el) {
+        var points = JSON.parse(el.dataset.points), focus;
+        var markers = points.map(function (p) {
+          var link = document.createElement("a");
+          link.href = "/locations/" + encodeURIComponent(p.id);
+          link.textContent = p.name || "(unnamed)"; // text: a name is not markup
+          var marker = L.marker([p.lat, p.lon], { alt: p.name || "site" }).addTo(map).bindPopup(link);
+          if (p.id === el.dataset.focus) focus = marker;
+          return marker;
+        });
+        return function () {
+          if (focus) { map.setView(focus.getLatLng(), 5); focus.openPopup(); }
+          else if (markers.length) map.fitBounds(L.featureGroup(markers).getBounds(), { padding: [30, 30], maxZoom: 6 });
+          else map.setView([20, 0], 2);
+        };
+      }
+
+      // One marker that writes its place into the form, and follows it.
+      function pick() {
+        var form = document.getElementById("location-form");
+        var lat = form.elements["location[lat]"], lon = form.elements["location[lon]"];
+        var marker = L.marker([+lat.value, +lon.value], { draggable: true, alt: "new site" }).addTo(map);
+        function write(at) { at = at.wrap(); marker.setLatLng(at); lat.value = at.lat.toFixed(6); lon.value = at.lng.toFixed(6); }
+        marker.on("dragend", function () { write(marker.getLatLng()); });
+        map.on("click", function (e) { write(e.latlng); });
+        form.addEventListener("change", function () {
+          if (!lat.value || !lon.value) return;
+          marker.setLatLng([+lat.value, +lon.value]);
+          map.panTo(marker.getLatLng());
+        });
+        return function () { map.setView(marker.getLatLng(), 4); };
+      }
+
+      document.addEventListener("turbo:load", boot);
+      document.addEventListener("turbo:frame-load", boot);
+    })();
+  </script>
+<% end %>

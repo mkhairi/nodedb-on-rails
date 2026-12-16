@@ -10,6 +10,90 @@ class LocationsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  def with_location(name: "geo_#{SecureRandom.hex(4)}", lat: 0.0, lon: -150.0)
+    location = Location.create!(name: name, lat: lat, lon: lon)
+    yield location
+  ensure
+    Location.where(id: location.id).delete_all if location
+  end
+
+  def points = JSON.parse(css_select("#detail #map").first["data-points"])
+
+  test "GET /locations shows the list, the map of all sites and the use case" do
+    with_location do |site|
+      get locations_path
+      assert_split detail: /Use case/
+      assert_select row(location_path(site)), text: /#{site.name}/
+      assert_select "#list-pane .query-line summary", text: /#{Location.count} rows/
+      assert_includes points, { "id" => site.id, "name" => site.name, "lat" => 0.0, "lon" => -150.0 }
+      assert_select "#map[data-focus]", 0
+      # Leaflet loads once per page, not on each swap of the frame.
+      assert_select "head script[src*=leaflet]", 1
+      assert_select "#detail script", 0
+    end
+  end
+
+  test "an open site is in the focus of the map and lists its nearest neighbours" do
+    with_location do |site|
+      get location_path(site)
+      assert_response :success
+      assert_split detail: /#{site.name}/
+      assert_select "#{row(location_path(site))}[aria-current=page]", 1
+      assert_select "#map[data-focus='#{site.id}']", 1
+      sql  = Location.nearest_sql(lat: 0.0, lon: -150.0, limit: 4)
+      near = Location.distance_rows(sql).map { |r| r["id"] } - [site.id]
+      assert_select "#detail .query-line code", text: sql
+      assert_equal near.map { |id| location_path(id) }, css_select("#nearest tbody a").map { |a| a["href"] }
+    end
+  end
+
+  test "a site name is data, never markup" do
+    with_location(name: "<img src=x onerror=alert(1)>") do |site|
+      [locations_path, location_path(site)].each do |path|
+        get path
+        assert_select "img[onerror]", 0
+        assert_includes points.map { |point| point["name"] }, site.name
+      end
+    end
+  end
+
+  test "the form has a map picker, keeps the list on an error, and opens the new site" do
+    name = "geo_#{SecureRandom.hex(4)}"
+    get new_location_path
+    assert_split detail: /Pin a location/
+    assert_select "#map[data-pick]", 1
+    assert_select "#detail form[data-turbo-frame=_top] input[name='location[lat]']"
+
+    post locations_path, params: { location: { name: "", lat: 1.5, lon: 2.5 } }
+    assert_response :unprocessable_entity
+    assert_split detail: /Name can't be blank/
+    assert_select "input[name='location[lat]'][value='1.5']"
+
+    post locations_path, params: { location: { name: name, lat: 1.5, lon: 2.5 } }
+    site = Location.find_by(name: name)
+    assert_redirected_to location_path(site)
+    delete location_path(site)
+    assert_redirected_to locations_path
+    assert_nil Location.find_by(id: site.id)
+  ensure
+    Location.where(name: name).delete_all
+  end
+
+  test "an unknown id answers 404 beside the list" do
+    get location_path("no-such-site")
+    assert_response :not_found
+    assert_split detail: /no-such-site/
+    delete location_path("no-such-site")
+    assert_response :not_found
+  end
+
+  test "the nearest form keeps the use case open on a small screen" do
+    get locations_path, params: { pane: "about" }
+    assert_select "#nearest input[type=hidden][name=pane][value=about]", 1
+    get locations_path
+    assert_select "#nearest input[name=pane]", 0
+  end
+
   test "GET /locations renders the use-case panel and the nearest sites" do
     get locations_path, params: { lat: 3.139, lon: 101.6869, limit: 2 }
     assert_response :success
@@ -82,6 +166,7 @@ class LocationsControllerTest < ActionDispatch::IntegrationTest
     get near_locations_path
     assert_response :success
     assert_select "#near-map[data-url][data-meters]"
+    assert_select ".split", 0
     assert_select "#sidebar a[aria-current=page]", count: 1, text: /Radius map/
   end
 end

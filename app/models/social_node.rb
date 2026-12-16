@@ -9,6 +9,11 @@ class SocialNode < ApplicationRecord
   attribute :id,   :string
   attribute :name, :string
 
+  # The statement behind graph_traverse(direction: :out).
+  def self.traverse_sql(from, depth:)
+    NodeDB::SQL::Graph.traverse(in_collection: table_name, from: connection.quote(from), depth: depth, direction: :out)
+  end
+
   # Shortest chain of follows from one person to another. NodeDB returns
   # one row whose `result` is a JSON array of node ids, empty when no
   # path fits inside MAX_DEPTH.

@@ -1,0 +1,13 @@
+<%# locals: ids, empty (text for nobody), arrows (true for a path). An edge can
+    name an id that has no document, so that id gets no link. %>
+<% if ids.empty? %>
+  <p class="text-sm text-muted-foreground"><%= empty %></p>
+<% else %>
+  <div class="flex flex-wrap items-center gap-2">
+    <% ids.each_with_index do |id, i| %>
+      <% if local_assigns[:arrows] && i.positive? %><i class="ti ti-arrow-right text-muted-foreground" aria-label="follows"></i><% end %>
+      <% if @names.key?(id) %><%= link_to @names[id], social_node_path(id), class: "btn pointer-coarse:h-11", data: { variant: "secondary", size: "sm" } %>
+      <% else %><span class="badge font-mono" data-variant="outline"><%= id %></span><% end %>
+    <% end %>
+  </div>
+<% end %>

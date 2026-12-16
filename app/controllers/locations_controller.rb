@@ -1,11 +1,14 @@
 class LocationsController < ApplicationController
   Hit = Data.define(:id, :name, :lat, :lon, :distance_m)
 
+  layout "split", except: :near
+
+  # The split pages show the list beside the detail pane.
+  before_action :load_list, except: %i[map near]
   before_action :set_location, only: %i[show destroy]
 
   # A user in Jakarta by default: which edge sites are closest?
   def index
-    @locations   = Location.all.to_a
     @lat         = latitude(-6.2088)
     @lon         = longitude(106.8456)
     @limit       = (params[:limit].presence || 3).to_i.clamp(1, 10)
@@ -13,7 +16,11 @@ class LocationsController < ApplicationController
     @nearest     = Location.distance_rows(@nearest_sql)
   end
 
-  def show; end
+  # The site itself is its own closest site, so ask for one row more.
+  def show
+    @nearest_sql = Location.nearest_sql(lat: @location.lat, lon: @location.lon, limit: 4)
+    @nearest     = Location.distance_rows(@nearest_sql)
+  end
 
   def new
     @location = Location.new(lat: 40.7128, lon: -74.0060)
@@ -22,7 +29,7 @@ class LocationsController < ApplicationController
   def create
     @location = Location.new(location_params)
     if @location.save
-      redirect_to locations_path, notice: "Location pinned."
+      redirect_to location_path(@location), notice: "Location pinned."
     else
       render :new, status: :unprocessable_entity
     end
@@ -61,8 +68,14 @@ class LocationsController < ApplicationController
 
   private
 
+  def load_list
+    @list      = Location.order(:name)
+    @locations = @list.to_a
+  end
+
   def set_location
-    @location = Location.find(params[:id])
+    @location = Location.find_by(id: params[:id].to_s)
+    render_missing "site", back: locations_path, sql: Location.where(id: params[:id].to_s).limit(1).to_sql unless @location
   end
 
   # Clamped to valid coordinates before they reach the SQL.

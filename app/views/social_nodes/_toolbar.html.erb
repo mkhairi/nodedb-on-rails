@@ -1,0 +1,5 @@
+<%= render layout: "shared/toolbar", locals: { icon: "ti-affiliate", title: "Social graph", engine: "graph overlay", about: social_nodes_path(pane: "about") } do %>
+  <%= link_to new_social_node_path, class: "btn pointer-coarse:h-11", data: { turbo_frame: "detail", size: "sm" } do %>
+    <i class="ti ti-plus"></i><span class="max-sm:sr-only">Add person</span>
+  <% end %>
+<% end %>

@@ -3,20 +3,25 @@
 # isolation boundary through a per-request tenant session (see
 # TenantSession for the approach notes).
 class TenantsController < ApplicationController
-  def index
-    @tenants  = Tenant.all.sort_by(&:id)
-    @counters = safe_counters
-  end
+  layout "split"
 
+  # Every page shows the list beside the detail pane.
+  before_action :load_list
+  before_action :set_tenant, only: %i[show add_note]
+
+  def index; end
+
+  # A lost connection also makes the isolation query fail, so it gets its
+  # own page and never counts as proof.
   def show
-    @tenant = Tenant.find(params[:id])
     session = @tenant.session
     @collections     = session.collections
     @notes           = session.notes
     @isolation_error = session.isolation_error
     @counters        = @tenant.counters
-  rescue ActiveRecord::RecordNotFound
-    redirect_to tenants_path, alert: "Unknown tenant."
+  rescue PG::Error => e
+    @session_error = e.message.strip
+    render :session_error, status: :service_unavailable
   end
 
   def create
@@ -27,12 +32,22 @@ class TenantsController < ApplicationController
   end
 
   def add_note
-    tenant = Tenant.find(params[:id])
-    tenant.session.add_note!(params[:body].presence || "hello from #{tenant.id}")
-    redirect_to tenant_path(tenant), notice: "Note written inside tenant '#{tenant.id}'."
+    @tenant.session.add_note!(params[:body].presence || "hello from #{@tenant.id}")
+    redirect_to tenant_path(@tenant), notice: "Note written inside tenant '#{@tenant.id}'."
   end
 
   private
+
+  def load_list
+    @list        = Tenant.order(:id)
+    @tenants     = @list.to_a
+    @server_rows = safe_counters
+  end
+
+  def set_tenant
+    @tenant = Tenant.find_by(id: params[:id].to_s)
+    render_missing "tenant", back: tenants_path, sql: Tenant.where(id: params[:id].to_s).limit(1).to_sql unless @tenant
+  end
 
   # SHOW TENANTS rows keyed by name; fails closed on stricter builds.
   def safe_counters

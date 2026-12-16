@@ -1,0 +1,8 @@
+<%# Bar on top of a form pane. locals: back, heading, form (id of the form). %>
+<%= render layout: "shared/detail_header", locals: { back: back } do %>
+  <h2 class="truncate text-sm font-medium"><%= heading %></h2>
+  <div class="ml-auto flex items-center gap-1">
+    <%= link_to "Cancel", back, class: "btn pointer-coarse:h-11", data: { variant: "ghost", size: "sm" } %>
+    <button type="submit" form="<%= form %>" class="btn pointer-coarse:h-11" data-size="sm">Save</button>
+  </div>
+<% end %>

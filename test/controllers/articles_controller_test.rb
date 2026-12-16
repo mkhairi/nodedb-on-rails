@@ -9,14 +9,6 @@ class ArticlesControllerTest < ActionDispatch::IntegrationTest
     assert_match(/Articles/, response.body)
   end
 
-  # The list pane, and the detail pane that Turbo swaps on a click.
-  def assert_split(detail:)
-    assert_select ".resizable > *", 3
-    assert_select ".resizable > #list-pane[id] + [role=separator][aria-controls=list-pane][aria-label]"
-    assert_select "turbo-frame#detail[data-turbo-action=advance]", 1
-    assert_select "#detail", text: detail
-  end
-
   def item(article) = "#list-pane a[href^='#{article_path(article)}']"
 
   def with_articles(*attributes)

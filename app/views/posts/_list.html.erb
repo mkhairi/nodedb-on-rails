@@ -1,0 +1,36 @@
+<header class="shrink-0 border-b">
+  <%= form_with url: posts_path, method: :get, class: "space-y-2 px-3 py-2" do |f| %>
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="relative min-w-32 flex-1">
+        <i class="ti ti-search pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true"></i>
+        <%= f.search_field :q, value: @filter[:q], class: "input h-8 pl-8 pointer-coarse:h-11", placeholder: "Search text", "aria-label": "Search text" %>
+      </div>
+      <%= f.select :topic, @facets.map { |topic, n| ["#{topic} (#{n})", topic] }, { selected: @filter[:topic], include_blank: "All topics" },
+            { id: "facets", class: "select h-8 w-auto max-w-40 pointer-coarse:h-11 @max-xs:w-full @max-xs:max-w-none", "aria-label": "Topic", onchange: "this.form.requestSubmit()" } %>
+    </div>
+    <div class="flex h-6 items-center justify-between gap-2 text-sm pointer-coarse:h-11">
+      <label class="flex items-center gap-2">
+        <%= f.check_box :fuzzy, { checked: @fuzzy, class: "input", onchange: "this.form.requestSubmit()" }, "1", nil %> Fuzzy
+      </label>
+      <span class="truncate text-muted-foreground"><%= @filter[:q] ? pluralize(@posts.size, "hit") : pluralize(@posts.size, "post") %></span>
+    </div>
+  <% end %>
+</header>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <% @posts.each do |post| %>
+    <%= render "shared/row", href: post_path(post, @filter), current: post.id == @post&.id,
+          icon: tag.i(class: "ti ti-message shrink-0 text-muted-foreground group-aria-[current=page]:text-foreground", "aria-hidden": true),
+          title: post.title.presence || "(no title)", excerpt: post.body, meta: post.topic, aside: (post_score(post) if @filter[:q]) %>
+  <% end %>
+  <% if @posts.empty? %>
+    <div class="space-y-3 px-3 py-6 text-sm">
+      <p><%= @filter[:q] ? "No post matches “#{@filter[:q]}”." : "No posts yet." %></p>
+      <div class="flex flex-wrap gap-2">
+        <% if @filter[:q] && !@fuzzy %><%= link_to "Try fuzzy", posts_path(**@filter, fuzzy: 1), class: "btn pointer-coarse:h-11", data: { size: "sm" } %><% end %>
+        <% if @filter.any? %><%= link_to "Clear", posts_path, class: "btn pointer-coarse:h-11", data: { variant: "outline", size: "sm" } %>
+        <% else %><%= link_to "Write the first one", new_post_path, class: "btn pointer-coarse:h-11", data: { turbo_frame: "detail", variant: "outline", size: "sm" } %><% end %>
+      </div>
+    </div>
+  <% end %>
+</div>
+<%= render "shared/query_line", sql: @list_sql, rows: @posts.size %>

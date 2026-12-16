@@ -1,17 +1,29 @@
-<div class="mb-6 flex flex-wrap items-center justify-between gap-4 print:hidden">
-  <div>
-    <h1 class="text-2xl font-semibold tracking-tight"><%= @post.title %></h1>
-    <div class="text-sm text-muted-foreground"><code><%= @post.id %></code></div>
-  </div>
-  <div class="flex flex-wrap gap-2">
-    <%= link_to posts_path, class: "btn", data: { variant: "outline" } do %><i class="ti ti-arrow-left mr-1"></i> All<% end %>
-    <%= link_to edit_post_path(@post), class: "btn" do %><i class="ti ti-edit mr-1"></i> Edit<% end %>
-    <%= button_to post_path(@post), method: :delete, data: { turbo_confirm: "Sure?", variant: "ghost" }, class: "btn text-destructive" do %>
-      <i class="ti ti-trash mr-1"></i> Delete
+<%= render layout: "shared/detail_header", locals: { back: posts_path(@filter), esc: true } do %>
+  <%= link_to edit_post_path(@post, @filter), class: "btn pointer-coarse:h-11", data: { variant: "outline", size: "sm" } do %><i class="ti ti-edit"></i>Edit<% end %>
+  <%= button_to post_path(@post, @filter), method: :delete, form: { data: { turbo_frame: "_top", turbo_confirm: "Delete this post?" } },
+        class: "btn text-destructive pointer-coarse:h-11", data: { variant: "ghost", size: "sm" } do %><i class="ti ti-trash"></i>Delete<% end %>
+<% end %>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <article class="mx-auto w-full max-w-3xl space-y-8 px-6 py-8">
+    <%= render "shared/flash" %>
+    <div class="space-y-3">
+      <h2 class="text-2xl font-semibold tracking-tight text-balance wrap-anywhere"><%= @post.title.presence || "(no title)" %></h2>
+      <% if @post.topic.present? %><span class="badge font-mono" data-variant="secondary"><%= @post.topic %></span><% end %>
+    </div>
+    <% if @rank %>
+      <section class="space-y-2" id="match">
+        <h3 class="text-sm font-medium">Match for “<%= @filter[:q] %>”</h3>
+        <p class="text-sm">
+          <%= @rank + 1 %> of <%= @posts.size %><% if @fuzzy %>, by a fuzzy search, which returns no score.
+          <% else %>, <span class="font-mono"><%= post_score(@posts[@rank]) %></span>. The marks show the exact words. The index also matches other forms of a word.<% end %>
+        </p>
+      </section>
     <% end %>
-  </div>
+    <% if @post.body.present? %>
+      <div class="max-w-[65ch] text-base leading-7 whitespace-pre-wrap wrap-anywhere"><%= @rank && !@fuzzy ? mark_terms(@post.body, @filter[:q]) : @post.body %></div>
+    <% else %>
+      <p class="text-muted-foreground">This post has no body yet.</p>
+    <% end %>
+  </article>
 </div>
-
-<div class="card mt-4">
-  <section style="white-space: pre-wrap;"><%= @post.body %></section>
-</div>
+<%= render "shared/query_line", sql: Post.where(id: @post.id).limit(1).to_sql, rows: 1 %>

@@ -11,6 +11,9 @@ class TenantSession
               "(id TEXT PRIMARY KEY, body TEXT, created_at TEXT) " \
               "WITH (engine='document_strict')".freeze
 
+  NOTES_SQL     = "SELECT id, body, created_at FROM tenant_notes".freeze
+  ISOLATION_SQL = "SELECT id FROM articles LIMIT 1".freeze
+
   def initialize(tenant)
     @tenant = tenant
   end
@@ -22,7 +25,7 @@ class TenantSession
   def notes
     with_conn do |c|
       ensure_notes(c)
-      c.exec("SELECT id, body, created_at FROM tenant_notes").to_a
+      c.exec(NOTES_SQL).to_a
         .sort_by { |r| r["created_at"].to_s }
     end
   end
@@ -50,9 +53,9 @@ class TenantSession
   # Isolation proof: the default tenant's collections must be invisible
   # from this session. Returns the server error message (expected) or
   # nil if the query unexpectedly succeeds.
-  def isolation_error(collection = "articles")
+  def isolation_error
     with_conn do |c|
-      c.exec("SELECT id FROM #{collection} LIMIT 1")
+      c.exec(ISOLATION_SQL)
       nil
     end
   rescue PG::Error => e
@@ -81,7 +84,8 @@ class TenantSession
     cfg = ActiveRecord::Base.connection_pool.db_config.configuration_hash
     NodeDB::Connection.connect(
       host:     cfg[:host] || "localhost",
-      port:     6432, # tenant playground stays on pgwire
+      # The tenant session stays on pgwire, also if the app runs on native.
+      port:     cfg[:transport].to_s == "native" ? 6432 : cfg[:port] || 6432,
       dbname:   cfg[:database],
       user:     @tenant.username,
       password: @tenant.password

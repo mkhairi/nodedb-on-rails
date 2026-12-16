@@ -1,30 +1,19 @@
-<div class="mb-6 flex flex-wrap items-center justify-between gap-4 print:hidden">
-  <div>
-    <h1 class="text-2xl font-semibold tracking-tight"><%= @location.name %></h1>
-    <p class="text-sm text-muted-foreground"><code><%= @location.id %></code> · <%= @location.lat %>, <%= @location.lon %></p>
-  </div>
-  <div class="flex flex-wrap gap-2">
-    <%= link_to locations_path, class: "btn", data: { variant: "outline" } do %><i class="ti ti-arrow-left mr-1"></i> All<% end %>
-    <%= button_to location_path(@location.id), method: :delete, data: { turbo_confirm: "Sure?", variant: "ghost" }, class: "btn text-destructive" do %>
-      <i class="ti ti-trash mr-1"></i> Delete
-    <% end %>
+<%= render layout: "shared/detail_header", locals: { back: locations_path, esc: true } do %>
+  <%= button_to location_path(@location), method: :delete, form: { data: { turbo_frame: "_top", turbo_confirm: "Delete this site?" } },
+        class: "btn text-destructive pointer-coarse:h-11", data: { variant: "ghost", size: "sm" } do %><i class="ti ti-trash"></i>Delete<% end %>
+<% end %>
+<%= render "map", data: { points: map_points(@locations), focus: @location.id } %>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <div class="mx-auto w-full max-w-3xl space-y-8 px-6 py-8">
+    <%= render "shared/flash" %>
+    <div class="space-y-2">
+      <h2 class="text-2xl font-semibold tracking-tight text-balance wrap-anywhere"><%= @location.name %></h2>
+      <p class="font-mono text-sm text-muted-foreground"><%= @location.lat %>, <%= @location.lon %></p>
+    </div>
+    <section class="space-y-2" id="nearest">
+      <h3 class="text-sm font-medium">Nearest other sites</h3>
+      <%= render "nearest", rows: @nearest.reject { |row| row["id"] == @location.id }.first(3) %>
+    </section>
   </div>
 </div>
-
-<div class="card mt-4 overflow-hidden">
-  <div id="map" style="height: 420px;"></div>
-</div>
-
-<%= javascript_include_tag "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" %>
-<%= stylesheet_link_tag "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" %>
-<script>
-  // Boot when Leaflet is ready: DOMContentLoaded never fires on Turbo Drive
-  // visits, and the leaflet.js include loads async under a body swap.
-  (function boot() {
-    if (!window.L) return setTimeout(boot, 50);
-    const lat = <%= @location.lat %>, lon = <%= @location.lon %>;
-    const m = L.map("map").setView([lat, lon], 10);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "&copy; OSM" }).addTo(m);
-    L.marker([lat, lon]).addTo(m).bindPopup(<%= @location.name.to_json.html_safe %>).openPopup();
-  })();
-</script>
+<%= render "shared/query_line", sql: @nearest_sql, rows: @nearest.size %>
