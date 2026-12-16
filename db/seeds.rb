@@ -288,6 +288,14 @@ puts "==> crdt_notes (CRDT collection) — survey field notes"
 (CrdtNote.pluck(:id) - CrdtNote::SAMPLES.map { |s| s[:id] }).each { |id| CrdtNote.where(id: id).delete_all }
 CrdtNote.seed!
 
+puts "==> feed_orders (change stream) — live order feed with three consumer groups"
+# The stream goes first and comes back empty, so every station starts with the
+# events of these writes only.
+FeedStation.drop!
+[FeedOrder, FeedReceipt].each { |model| clear_collection(model) }
+FeedStation.ensure!
+FeedOrder.place!(6).first(3).each { |id| FeedOrder.advance!(id, "cooking") }
+
 puts "==> kv_sessions — sessions with a TTL, a counter and config state"
 KvSession.all.each { |row| KvSession.kv_delete(row.key) }
 # Sessions expire on their own: NodeDB drops the key when the TTL runs out.
@@ -378,6 +386,7 @@ puts "  elevation     : #{ElevationGrid.cell_count} " \
 puts "  embeddings    : #{Embedding::SAMPLES.size} seeded across #{Embedding::TOPICS.size} topics"
 puts "  sparse_docs   : #{SparseDoc.count} (#{SparseDoc::SAMPLES.size} seeded)"
 puts "  crdt_notes    : #{CrdtNote.count} (#{CrdtNote::SAMPLES.size} seeded)"
+puts "  feed_orders   : #{FeedOrder.count}"
 puts "  kv_sessions   : #{conn.execute('SELECT key FROM kv_sessions').to_a.size}"
 puts "  stored_files  : #{StoredFile.count}"
 puts "  audit_logs    : #{AuditLog.count} " \

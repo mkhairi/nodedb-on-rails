@@ -38,6 +38,7 @@ over both the pgwire and native transports.
 | `/embeddings/hybrid` | hybrid search: `bm25_score` and `vector_distance` ranks fused with `rrf_score`. Use case: article search that reads words and meaning |
 | `/sparse_docs` | sparse vector search: a `SPARSEVECTOR` column ranked by `sparse_score` dot product, plain AR writes. Use case: support-article search with weighted keywords from a fixed vocabulary |
 | `/crdt_notes` | CRDT collection (`WITH (crdt='true')`), plain AR writes keyed by id, `crdt_state` snapshot size. Use case: field notes a survey crew edits, one field per write |
+| `/order_feed` | change stream with three consumer groups (`CREATE CHANGE STREAM`, `SELECT * FROM STREAM`, `COMMIT OFFSET`), raw SQL because the gems have no helper for it. Use case: one order reaches a kitchen, a courier and a billing desk, and a crash redelivers events without a second receipt |
 | `/kv_sessions` | KV engine (`NodeDB::KV`). Use case: sessions with a TTL, a `KV_INCR` counter and `RATE_CHECK` rate limits |
 | `/audit_logs` | bitemporal collection — plain AR writes + `NodeDB::Bitemporal` time-travel reads. Use case: a deploy trail that keeps its corrections, read `AS OF SYSTEM TIME` |
 | `/stored_files` | file store — metadata in document_strict, body in kv, storage summed per content type |
@@ -70,11 +71,11 @@ nodedb-on-rails/
 │   └── database.yml               # adapter: nodedb; transport/port/db via NODEDB_* env
 ├── app/
 │   ├── controllers/               # articles, posts, locations, social_nodes, metrics, page_views,
-│   │                              # elevation_grids, embeddings, sparse_docs, crdt_notes, kv_sessions, audit_logs, tenants, server_info
+│   │                              # elevation_grids, embeddings, sparse_docs, crdt_notes, order_feeds, kv_sessions, audit_logs, tenants, server_info
 │   ├── models/                    # one model per engine + Tenant/TenantSession pair
 │   └── views/                     # Tabler-based pages, one folder per demo
-├── db/migrate/                    # 001-017 — engine-aware create_* helpers per collection, plus column additions
-├── scripts/feature_smoke.rb       # 70-check end-to-end engine smoke (both transports)
+├── db/migrate/                    # 001-018 — engine-aware create_* helpers per collection, plus column additions
+├── scripts/feature_smoke.rb       # 73-check end-to-end engine smoke (both transports)
 └── lib/tasks/test_both_transports.rake
 ```
 
@@ -128,8 +129,8 @@ bundle exec ruby bin/setup
 NODEDB_TRANSPORT=native bundle exec rails server -p 3737 -b 127.0.0.1
 ```
 
-The native transport matches pgwire on `7e636b3ff` (retested
-2026-12-16): `feature_smoke` passes 70/70 and the minitest suite is green
+The native transport matches pgwire on `1db539229` (retested
+2026-12-16): `feature_smoke` passes 73/73 and the minitest suite is green
 on both legs (`rake test:both_transports`). pgwire remains the
 documented primary transport — the hand-rolled native client will be
 replaced by NodeDB's official SDK once one ships. `/server_info` shows
@@ -310,10 +311,10 @@ use of this demo are summarised under *Operating notes* above.
 ## Test results
 
 Verified against upstream `main`, both transports. The first three lines
-were run on `7e636b3ff` (2026-12-16), the last on 2026-07-05:
+were run on `1db539229` (2026-12-16), the last on 2026-07-05:
 
-- `scripts/feature_smoke.rb` — **70/70** over pgwire, **70/70** over native
+- `scripts/feature_smoke.rb` — **73/73** over pgwire, **73/73** over native
   (every engine end-to-end, including the tenants isolation proof)
-- `rake test:both_transports` — **130 runs, 0 failures, 0 skips** on both legs
+- `rake test:both_transports` — **140 runs, 0 failures, 0 skips** on both legs
 - Adapter RSpec suite — **243 examples, 0 failures**
 - CRUD walkthrough — all 7 REST verbs pass against a live NodeDB build

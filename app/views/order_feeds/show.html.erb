@@ -1,0 +1,68 @@
+<% kitchen = FeedStation.new("kitchen") %>
+<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+  <div>
+    <h1 class="text-2xl font-semibold tracking-tight">Live order feed</h1>
+    <div class="text-muted-foreground">NodeDB change stream (<code><%= FeedStation.stream %></code>) on <code><%= FeedOrder.table_name %></code> · three consumer groups</div>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <%= button_to "Place an order", order_feed_path, class: "btn min-h-11" %>
+    <%= button_to "Rush hour: 50 orders", rush_order_feed_path, class: "btn min-h-11", data: { variant: "outline" } %>
+  </div>
+</div>
+
+<% if @error %>
+  <div class="alert mt-4" role="alert">
+    <i class="ti ti-alert-circle"></i>
+    <h2><%= @error %></h2>
+  </div>
+<% end %>
+
+<%= render "shared/use_case",
+      title: "one order reaches a kitchen, a courier desk and a billing desk",
+      scenario: "Each order write sends one event to a change stream. The kitchen, the courier and billing are consumer groups, so each one has its own position and receives every event. A station saves a receipt for each event and then commits its position. Press Crash to skip the commit: the next batch holds the same events again, and the receipts count 2x with no second row.",
+      features: ["CHANGE STREAM", "CONSUMER GROUP", "COMMIT OFFSET", "at-least-once delivery", "INSERT ... ON CONFLICT"],
+      queries: [
+        ["The stream and one consumer group", "CREATE CHANGE STREAM #{FeedStation.stream} ON #{FeedOrder.table_name}\nCREATE CONSUMER GROUP kitchen ON #{FeedStation.stream}"],
+        ["Read the next batch. A read does not move the position", kitchen.queue_sql(FeedStation::BATCH)],
+        ["Save the receipts", "INSERT INTO #{FeedReceipt.table_name} (id, station, order_id, event_type, deliveries, handled_at)\nVALUES ('kitchen:0:6:2:o-7f3a11bc', 'kitchen', 'o-7f3a11bc', 'INSERT', 1, '2026-12-16 08:00:00')\nON CONFLICT (id) DO UPDATE SET deliveries = deliveries + 1, handled_at = EXCLUDED.handled_at"],
+        ["Commit the last event of the batch", kitchen.commit_sql("partition" => "197", "offset" => "0:6:2")]
+      ] %>
+
+<% unless @error %>
+  <p class="text-muted-foreground mt-4 mb-0 text-sm" id="feed-status">Updates every 2 s.</p>
+  <div id="feed"><%= render "live" %></div>
+
+  <script>
+    (() => {
+      const status = document.getElementById("feed-status");
+      let errors = 0, stopped = false, timer;
+      // A morph keeps the buttons in place, so a refresh does not take the
+      // focus or a half-done click away.
+      const tick = async () => {
+        try {
+          if (!document.hidden) {
+            const res = await fetch("<%= live_order_feed_path %>");
+            const body = await res.text();
+            if (stopped) return;
+            if (!res.ok) throw new Error(body);
+            Turbo.renderStreamMessage(`<turbo-stream action="update" method="morph" target="feed"><template>${body}</template></turbo-stream>`);
+            errors = 0;
+            status.textContent = "Updates every 2 s. Last update " + new Date().toLocaleTimeString() + ".";
+          }
+        } catch (e) {
+          if (stopped) return;
+          if (++errors === 3) {
+            status.textContent = "Updates paused after 3 errors. Reload the page to start again. Last error: " + e.message;
+            return;
+          }
+        }
+        timer = setTimeout(tick, 2000);
+      };
+      // The first refresh comes early: an event reaches the stream a few
+      // milliseconds after the write that led to this page.
+      timer = setTimeout(tick, 300);
+      // Turbo keeps this script alive across visits, so stop the old loop.
+      document.addEventListener("turbo:before-render", () => { stopped = true; clearTimeout(timer); }, { once: true });
+    })();
+  </script>
+<% end %>

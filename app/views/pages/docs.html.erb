@@ -17,7 +17,7 @@
           <% [
             %w[Setup setup], %w[Transports transports], %w[Documents documents],
             ["Full-text search", "fts"], %w[Spatial spatial], %w[Graph graph],
-            %w[Timeseries timeseries], %w[Columnar columnar], %w[Array array], %w[Vector vector], ["Hybrid search", "hybrid"], ["Sparse search", "sparse"], ["CRDT notes", "crdt"], ["Key-value", "kv"],
+            %w[Timeseries timeseries], %w[Columnar columnar], %w[Array array], %w[Vector vector], ["Hybrid search", "hybrid"], ["Sparse search", "sparse"], ["CRDT notes", "crdt"], ["Change streams", "feed"], ["Key-value", "kv"],
             %w[Bitemporal bitemporal], %w[Tenants tenants],
             ["Adapter features", "adapter"], ["Operating notes", "operating-notes"]
           ].each do |label, anchor| %>
@@ -357,6 +357,36 @@ SELECT crdt_state('crdt_notes', 'cn_01')</code></pre>
         so the schema dump writes <code>create_collection</code> without the
         crdt option and a schema load recreates a plain collection. <code>bin/setup</code> runs
         the migrations, so migration 017 is the source of truth.</p>
+      </section>
+    </div>
+
+    <div class="card mt-4" id="feed">
+      <header><h2>Change streams — <%= link_to "Order feed", order_feed_path %></h2></header>
+      <section>
+        <p>A change stream turns each write on a collection into an event. A
+        consumer group reads the stream with its own position, so each group
+        receives every event. Migration 018 creates the two collections, and
+        <code>FeedStation.ensure!</code> creates the stream and the groups.</p>
+<pre><code>CREATE CHANGE STREAM feed_events ON feed_orders
+CREATE CONSUMER GROUP kitchen ON feed_events
+
+SELECT * FROM STREAM feed_events CONSUMER GROUP kitchen LIMIT 10
+COMMIT OFFSET PARTITION 197 AT 0:6:2 ON feed_events CONSUMER GROUP kitchen</code></pre>
+        <p>Use case: a kitchen, a courier desk and a billing desk each handle
+        every order. A station reads a batch, saves one receipt per event and
+        then commits its position. Delivery is at least once: a crash between
+        the two sends the same batch again. The receipt id holds the station
+        and the event, so a redelivery counts up on the same row.</p>
+<pre><code>FeedReceipt.upsert_all(rows, unique_by: :id,
+  on_duplicate: Arel.sql("deliveries = deliveries + 1, handled_at = EXCLUDED.handled_at"))</code></pre>
+        <p class="text-muted-foreground text-sm mb-0">Notes: a read does not
+        move the position, only a commit does. A commit acknowledges the event
+        and every earlier one, and a commit behind the current position raises
+        <code>offset regression</code>. An event reaches the stream a few
+        milliseconds after its write. The events of one multi-row
+        <code>INSERT</code> do not keep the order of its rows. The schema dump holds
+        no change stream, so run <code>db/seeds.rb</code> after a schema
+        load.</p>
       </section>
     </div>
 

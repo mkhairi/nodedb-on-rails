@@ -40,6 +40,7 @@ class FeatureSmoke
       section_hybrid_search
       section_sparse_search
       section_crdt_notes
+      section_order_feed
       section_idiomatic_where
       section_natural_key_pk
       section_bitemporal_audit
@@ -701,6 +702,60 @@ class FeatureSmoke
     record("crdt.delete", (gone ? :ok : :fail), "state_size=#{CrdtNote.state_size('c1', table: coll).inspect}")
   ensure
     @conn.execute("DROP COLLECTION #{coll} PURGE") rescue nil
+  end
+
+  # Own collections and stream, swapped into the app models, so the demo
+  # orders and the positions of the demo stations stay untouched.
+  def section_order_feed
+    puts
+    puts "=== Change stream (consumer groups) ==="
+    saved = [FeedOrder.table_name, FeedReceipt.table_name, FeedStation.stream]
+    tag   = SecureRandom.hex(3)
+    FeedOrder.table_name, FeedReceipt.table_name, FeedStation.stream = "smoke_fo_#{tag}", "smoke_fr_#{tag}", "smoke_fe_#{tag}"
+    begin
+      @conn.create_document_strict(FeedOrder.table_name.to_sym) do |t|
+        t.column :id,        "TEXT PRIMARY KEY"
+        t.column :customer,  :text
+        t.column :total,     :decimal
+        t.column :status,    :text
+        t.column :placed_at, :datetime
+      end
+      @conn.create_document_strict(FeedReceipt.table_name.to_sym) do |t|
+        t.column :id,         "TEXT PRIMARY KEY"
+        t.column :station,    :text
+        t.column :order_id,   :text
+        t.column :event_type, :text
+        t.column :deliveries, :integer
+        t.column :handled_at, :datetime
+      end
+      FeedStation.ensure!
+      FeedOrder.place!(3)
+      deadline = 5.seconds.from_now
+      sleep 0.01 until FeedStation.new("billing").queue.size == 3 || Time.current > deadline
+    rescue => e
+      detail = "setup: #{e.class}: #{e.message[0, 200]}"
+      %w[feed.deliver feed.redeliver feed.replay].each { |name| record(name, :error, detail) }
+      return
+    end
+
+    kitchen    = FeedStation.new("kitchen")
+    deliveries = -> { FeedReceipt.where(station: "kitchen").pluck(:deliveries) }
+    sizes = FeedStation.all.map { |station| station.queue.size }
+    record("feed.deliver", (sizes == [3, 3, 3] ? :ok : :fail), "queues=#{sizes.inspect}")
+
+    kitchen.process!(commit: false)
+    kitchen.process!
+    ok = deliveries.call == [2, 2, 2] && kitchen.queue.empty?
+    record("feed.redeliver", (ok ? :ok : :fail), "deliveries=#{deliveries.call.inspect} queue=#{kitchen.queue.size}")
+
+    kitchen.replay!
+    replayed = kitchen.queue.size
+    kitchen.process!
+    record("feed.replay", (replayed == 3 && deliveries.call == [3, 3, 3] ? :ok : :fail), "replayed=#{replayed} deliveries=#{deliveries.call.inspect}")
+  ensure
+    FeedStation.drop! rescue nil
+    [FeedOrder, FeedReceipt].each { |model| @conn.execute("DROP COLLECTION #{model.table_name} PURGE") rescue nil }
+    FeedOrder.table_name, FeedReceipt.table_name, FeedStation.stream = saved
   end
 end
 
