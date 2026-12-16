@@ -1,102 +1,36 @@
-<div class="mb-6 flex flex-wrap items-center justify-between gap-4 print:hidden">
-  <div>
-    <h1 class="text-2xl font-semibold tracking-tight">Articles</h1>
-    <div class="text-muted-foreground"><%= pluralize(@articles.size, "article") %></div>
-  </div>
-  <div class="flex gap-2">
-    <%= link_to new_article_path, class: "btn" do %>
-      <i class="ti ti-plus mr-1"></i> New article
-    <% end %>
-  </div>
-</div>
-
-<%= render "shared/use_case",
-      title: "knowledge base with an editorial workflow",
+<%= render layout: "shared/about", locals: {
+      title: "Knowledge base with an editorial workflow",
       scenario: "A docs team writes help articles for a developer platform. Each article moves from draft to review to published, and belongs to one section. The collection is document_strict, so every row has the same typed columns, and plain ActiveRecord reads and writes it.",
-      features: ["document_strict", "ALTER COLLECTION ADD COLUMN", "column DEFAULT", "GROUP BY", "DESCRIBE"],
-      queries: [
-        ["Workflow filter (ActiveRecord)", @filter.to_sql],
-        ["Articles per status", Article::STATUS_COUNTS_SQL],
-        ["Collection schema", Article::DESCRIBE_SQL]
-      ] %>
-
-<div class="mt-4 grid gap-4 lg:grid-cols-3">
-  <div class="card h-full lg:col-span-2" id="workflow">
-    <header><h2>Workflow</h2></header>
-    <section>
-      <div class="flex flex-wrap gap-2">
-        <%= link_to "All", articles_path, class: "btn", data: { variant: (@status || @section ? "outline" : "secondary"), size: "sm" } %>
-        <% Article::STATUSES.each do |status| %>
-          <%= link_to articles_path(status: status, section: @section), class: "btn", data: { variant: (@status == status ? "secondary" : "outline"), size: "sm" } do %>
-            <%= status %> <span class="badge ml-1" data-variant="outline"><%= @status_counts.fetch(status, 0) %></span>
-          <% end %>
-        <% end %>
-      </div>
-      <% if @sections.any? %>
-        <div class="mt-3 flex flex-wrap items-center gap-2">
-          <span class="text-sm text-muted-foreground">Section</span>
-          <% @sections.each do |section| %>
-            <%= link_to section, articles_path(status: @status, section: (@section == section ? nil : section)), class: "btn", data: { variant: (@section == section ? "secondary" : "ghost"), size: "sm" } %>
-          <% end %>
-        </div>
-      <% end %>
-    </section>
-  </div>
-
-  <div class="card h-full" id="schema">
-    <header><h2>Schema</h2></header>
-    <section>
-      <div class="table-container">
-        <table class="table">
-          <thead><tr><th>Field</th><th>Type</th></tr></thead>
-          <tbody>
-            <% @schema.each do |row| %>
-              <tr><td><code><%= row["field"] %></code></td><td class="text-sm text-muted-foreground"><%= row["type"] %></td></tr>
-            <% end %>
-          </tbody>
-        </table>
-      </div>
-    </section>
-  </div>
-</div>
-
-<div class="card mt-4">
-  <section class="border-b py-3">
-    <%= form_with url: search_articles_path, method: :get, local: true, class: "flex gap-2" do |f| %>
-      <div class="flex-1">
-        <%= f.text_field :q, value: @query, placeholder: "Search title…", class: "input" %>
-      </div>
-      <div><%= f.submit "Search", class: "btn", data: { variant: "outline" } %></div>
-    <% end %>
+      features: ["document_strict", "ALTER COLLECTION ADD COLUMN", "column DEFAULT", "GROUP BY", "DESCRIBE"]
+    } do %>
+  <section class="space-y-2">
+    <h3 class="text-sm font-medium">Workflow filter <span class="font-normal text-muted-foreground">drives the list</span></h3>
+    <pre><code><%= @list.to_sql %></code></pre>
   </section>
-  <% if @articles.any? %>
-    <div class="table-container">
+  <div class="grid gap-8 @3xl:grid-cols-2">
+    <section class="space-y-2" id="status-counts">
+      <h3 class="text-sm font-medium">Articles per status</h3>
+      <pre><code><%= Article::STATUS_COUNTS_SQL %></code></pre>
       <table class="table">
-        <thead><tr><th>ID</th><th>Title</th><th>Status</th><th>Section</th><th class="w-px">Actions</th></tr></thead>
+        <thead><tr><th>status</th><th class="text-end">n</th></tr></thead>
         <tbody>
-          <% @articles.each do |article| %>
-            <tr>
-              <td class="text-muted-foreground"><code><%= article.id&.first(8) %></code></td>
-              <td><%= link_to article.title, article %></td>
-              <td><span class="badge" data-variant="outline"><%= article.status %></span></td>
-              <td class="text-muted-foreground"><%= article.section %></td>
-              <td>
-                <div class="flex flex-nowrap gap-2">
-                  <%= link_to "Edit", edit_article_path(article), class: "btn", data: { variant: "outline", size: "sm" } %>
-                  <%= button_to "Delete", article_path(article), method: :delete, data: { turbo_confirm: "Sure?", variant: "ghost", size: "sm" }, class: "btn text-destructive" %>
-                </div>
-              </td>
-            </tr>
+          <% @status_counts.each do |status, n| %>
+            <tr><td><span class="inline-flex items-center gap-2"><%= status_icon(status) %><%= status %></span></td><td class="text-end"><%= n %></td></tr>
           <% end %>
         </tbody>
       </table>
-    </div>
-  <% else %>
-    <section>
-      <div class="flex flex-col items-center gap-2 py-12 text-muted-foreground">
-        <i class="ti ti-files-off text-4xl"></i>
-        <div>No articles match. <%= link_to "Write one", new_article_path %>.</div>
-      </div>
     </section>
-  <% end %>
-</div>
+    <section class="space-y-2" id="schema">
+      <h3 class="text-sm font-medium">Collection schema</h3>
+      <pre><code><%= Article::DESCRIBE_SQL %></code></pre>
+      <table class="table">
+        <thead><tr><th>field</th><th>type</th></tr></thead>
+        <tbody>
+          <% @schema.each do |row| %>
+            <tr><td><code><%= row["field"] %></code></td><td class="font-mono text-xs text-muted-foreground"><%= row["type"] %></td></tr>
+          <% end %>
+        </tbody>
+      </table>
+    </section>
+  </div>
+<% end %>

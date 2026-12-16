@@ -1,15 +1,23 @@
 class ArticlesController < ApplicationController
+  layout "split"
+
+  # Every page shows the list beside the detail pane.
+  before_action :load_list
   before_action :set_article, only: %i[show edit update destroy]
 
   def index
-    @status   = params[:status].presence
-    @section  = params[:section].presence
-    @filter   = Article.workflow(status: @status, section: @section)
-    @articles = @filter.to_a
-    load_use_case
+    @schema = Article.schema_rows
   end
 
-  def show; end
+  # Kept for old links: the list itself takes ?q=.
+  def search
+    index
+    render :index
+  end
+
+  def show
+    @schema = Article.schema_rows
+  end
 
   def new
     @article = Article.new
@@ -18,7 +26,7 @@ class ArticlesController < ApplicationController
   def create
     @article = Article.new(article_params)
     if @article.save
-      redirect_to @article, notice: "Article created."
+      redirect_to article_path(@article, @filter), notice: "Article created."
     else
       render :new, status: :unprocessable_entity
     end
@@ -28,7 +36,7 @@ class ArticlesController < ApplicationController
 
   def update
     if @article.update(article_params)
-      redirect_to @article, notice: "Article updated."
+      redirect_to article_path(@article, @filter), notice: "Article updated."
     else
       render :edit, status: :unprocessable_entity
     end
@@ -36,35 +44,26 @@ class ArticlesController < ApplicationController
 
   def destroy
     @article.destroy
-    redirect_to articles_path, notice: "Article deleted.", status: :see_other
-  end
-
-  def search
-    @query = params[:q].to_s
-    @articles = if @query.present?
-      Article.where("title LIKE ?", "%#{@query}%").to_a
-    else
-      []
-    end
-    load_use_case
-    render :index
+    redirect_to articles_path(@filter), notice: "Article deleted.", status: :see_other
   end
 
   private
 
   def set_article
-    @article = Article.find(params[:id])
+    @article = Article.find_by(id: params[:id].to_s)
+    render :missing, status: :not_found unless @article
   end
 
   def article_params
     params.expect(article: %i[title body status section])
   end
 
-  # Data behind the use-case panel and the workflow widgets.
-  def load_use_case
-    @filter      ||= Article.workflow
+  # @filter goes into every list link, so it survives a click and a reload.
+  def load_list
+    @filter        = params.permit(:status, :section, :q).to_h.compact_blank.symbolize_keys
+    @list          = Article.workflow(**@filter)
+    @articles      = @list.to_a
     @status_counts = Article.status_counts
-    @sections      = Article.distinct.pluck(:section).compact.sort
-    @schema        = Article.schema_rows
+    @sections      = Article.distinct.pluck(:section).compact_blank.sort
   end
 end

@@ -9,13 +9,156 @@ class ArticlesControllerTest < ActionDispatch::IntegrationTest
     assert_match(/Articles/, response.body)
   end
 
-  test "GET /articles returns 200 and renders the table" do
-    get articles_path
-    assert_response :success
-    assert_match(/Articles/, response.body)
+  # The list pane, and the detail pane that Turbo swaps on a click.
+  def assert_split(detail:)
+    assert_select ".resizable > *", 3
+    assert_select ".resizable > #list-pane[id] + [role=separator][aria-controls=list-pane][aria-label]"
+    assert_select "turbo-frame#detail[data-turbo-action=advance]", 1
+    assert_select "#detail", text: detail
   end
 
-  test "GET /articles/search renders the search form" do
+  def item(article) = "#list-pane a[href^='#{article_path(article)}']"
+
+  def with_articles(*attributes)
+    marker   = "wf_#{SecureRandom.hex(4)}"
+    articles = attributes.map { |a| Article.create!(body: "Body of #{a[:title]}", section: marker, **a, title: "#{marker} #{a[:title]}") }
+    yield marker, *articles
+  ensure
+    articles&.each { |a| Article.where(id: a.id).delete_all }
+  end
+
+  test "GET /articles shows the list beside the use case" do
+    with_articles({ title: "one" }) do |_marker, one|
+      get articles_path
+      assert_response :success
+      assert_split detail: /Use case/
+      assert_select item(one), text: /#{one.title}/
+      assert_select "#{item(one)}[data-turbo-frame=detail]"
+      assert_select "#list-pane a[data-turbo-frame=detail][aria-current]", 0
+    end
+  end
+
+  test "GET /articles/:id keeps the list and marks the open article" do
+    with_articles({ title: "one" }, { title: "two" }) do |_marker, one, two|
+      get article_path(one)
+      assert_response :success
+      assert_split detail: /#{one.body}/
+      assert_select "#{item(one)}[aria-current=page]"
+      assert_select item(two)
+      assert_select "#list-pane a[data-turbo-frame=detail][aria-current]", 1
+      assert_select "#sidebar a[aria-current=page][href='#{articles_path}']", 1
+      assert_select "#use-case", 0
+      assert_select "#detail form[action='#{article_path(one)}'][data-turbo-frame=_top] button", text: /Delete/
+    end
+  end
+
+  test "the filter follows the reader into an article and back" do
+    with_articles({ title: "one" }, { title: "two", status: "review" }) do |marker, one, two|
+      filter = { status: "review", section: marker, q: marker }
+      get articles_path, params: filter
+      assert_select "#list-pane a[href='#{article_path(two, filter)}']"
+      assert_select item(one), 0
+
+      get article_path(two), params: filter
+      assert_select item(two)
+      assert_select item(one), 0
+      assert_select "#detail a[href='#{articles_path(filter)}'][aria-label=Close]"
+    end
+  end
+
+  test "an article outside the filter still opens" do
+    with_articles({ title: "one" }) do |marker, one|
+      get article_path(one), params: { status: "review", section: marker }
+      assert_response :success
+      assert_split detail: /#{one.body}/
+      assert_select item(one), 0
+    end
+  end
+
+  test "an unknown id answers 404 beside the list" do
+    get article_path("no-such-article")
+    assert_response :not_found
+    assert_split detail: /no-such-article/
+
+    [-> { get edit_article_path("no-such-article") },
+     -> { patch article_path("no-such-article"), params: { article: { title: "x" } } },
+     -> { delete article_path("no-such-article") },
+     -> { get "/articles/no-such-article.json" }].each do |request|
+      request.call
+      assert_response :not_found
+    end
+  end
+
+  test "a filter that is not a string is ignored" do
+    get articles_path, params: { status: ["review"], q: { a: "b" } }
+    assert_response :success
+    assert_select "#workflow a[aria-current=page]", text: /All/
+  end
+
+  test "a write keeps the filter" do
+    with_articles({ title: "one" }) do |marker, one|
+      filter = { section: marker }
+      patch article_path(one, filter), params: { article: { title: "#{marker} new" } }
+      assert_redirected_to article_path(one, filter)
+      delete article_path(one, filter)
+      assert_redirected_to articles_path(filter)
+    end
+  end
+
+  # Below lg the CSS shows the detail pane only if it holds [data-open].
+  test "an open pane is marked for small screens, the use case only on request" do
+    with_articles({ title: "one" }) do |_marker, one|
+      [article_path(one), edit_article_path(one), new_article_path, articles_path(pane: "about")].each do |path|
+        get path
+        assert_select "#detail [data-open]", 1, path
+      end
+      get articles_path
+      assert_select "#detail [data-open]", 0
+    end
+  end
+
+  test "each pane ends in the SQL that painted it" do
+    with_articles({ title: "one" }) do |marker, one|
+      get article_path(one), params: { section: marker }
+      assert_select "#list-pane .query-line code", text: Article.workflow(section: marker).to_sql
+      assert_select "#list-pane .query-line summary", text: /1 row/
+      assert_select "#detail .query-line code", text: Article.where(id: one.id).limit(1).to_sql
+    end
+  end
+
+  test "the forms open in the detail pane, and an invalid one keeps the list" do
+    with_articles({ title: "one" }) do |_marker, one|
+      [new_article_path, edit_article_path(one)].each do |path|
+        get path
+        assert_response :success
+        assert_split detail: /Title/
+        assert_select "#detail form[data-turbo-frame=_top] input[name='article[title]']"
+      end
+      patch article_path(one), params: { article: { title: "" } }
+      assert_response :unprocessable_entity
+      assert_split detail: /Title can't be blank/
+      assert_select item(one)
+      post articles_path, params: { article: { title: "" } }
+      assert_response :unprocessable_entity
+      assert_split detail: /Title can't be blank/
+      assert_select "#sidebar a[aria-current=page][href='#{articles_path}']", 1
+      assert_select "#detail .field > input[aria-invalid=true][name='article[title]']", 1
+    end
+  end
+
+  test "DELETE removes the row from the list" do
+    with_articles({ title: "one" }, { title: "two" }) do |_marker, one, two|
+      delete article_path(one)
+      follow_redirect!
+      assert_select item(one), 0
+      assert_select item(two)
+      # Below lg the list is the only visible pane, so it shows the message too.
+      assert_select "#detail [role=alert]", text: /Article deleted/
+      assert_select "#list-pane [role=alert]", text: /Article deleted/
+    end
+  end
+
+  test "GET /articles/search without a query returns 200" do
     get search_articles_path
     assert_response :success
   end
@@ -53,10 +196,14 @@ class ArticlesControllerTest < ActionDispatch::IntegrationTest
     article&.destroy
   end
 
-  test "GET /articles/search keeps the panel" do
-    get search_articles_path, params: { q: "Quickstart" }
-    assert_response :success
-    assert_select "#use-case"
+  test "GET /articles/search filters the list and keeps the panel" do
+    with_articles({ title: "one" }, { title: "two" }) do |_marker, one, two|
+      get search_articles_path, params: { q: one.title }
+      assert_response :success
+      assert_select "#use-case"
+      assert_select item(one)
+      assert_select item(two), 0
+    end
   end
 
   test "GET /articles/new shows the form" do

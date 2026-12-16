@@ -1,0 +1,5 @@
+<%= render layout: "shared/toolbar", locals: { icon: "ti-files", title: "Articles", engine: "document_strict", about: articles_path(**@filter, pane: "about") } do %>
+  <%= link_to new_article_path(@filter), class: "btn pointer-coarse:h-11", data: { turbo_frame: "detail", size: "sm" } do %>
+    <i class="ti ti-plus"></i><span class="max-sm:sr-only">New article</span>
+  <% end %>
+<% end %>

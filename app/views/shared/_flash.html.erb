@@ -1,0 +1,7 @@
+<% flash.each do |key, msg| %>
+  <% destructive = key.to_s == "alert" %>
+  <div class="alert mb-4" <%= 'data-variant="destructive"'.html_safe if destructive %> role="alert">
+    <i class="ti <%= destructive ? 'ti-alert-circle' : 'ti-check' %>"></i>
+    <h2><%= msg %></h2>
+  </div>
+<% end %>

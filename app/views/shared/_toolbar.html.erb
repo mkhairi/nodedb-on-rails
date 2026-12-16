@@ -1,0 +1,17 @@
+<%# Top bar of a split page. locals: icon, title, engine, about (path that
+    shows the use case). The block holds the page's own actions. %>
+<header class="flex h-12 shrink-0 items-center gap-2 border-b bg-background px-3">
+  <button type="button" class="btn pointer-coarse:size-11" data-variant="ghost" data-size="icon-sm"
+          aria-label="Toggle sidebar" aria-controls="sidebar"
+          onclick="document.getElementById('sidebar')?.toggle()"><i class="ti ti-layout-sidebar"></i></button>
+  <span class="h-4 w-px bg-border" aria-hidden="true"></span>
+  <i class="ti <%= icon %> text-muted-foreground" aria-hidden="true"></i>
+  <h1 class="truncate text-sm font-semibold"><%= title %></h1>
+  <span class="badge font-mono max-sm:hidden" data-variant="outline"><%= engine %></span>
+  <div class="ml-auto flex items-center gap-1">
+    <%= link_to about, class: "btn pointer-coarse:h-11", data: { turbo_frame: "detail", variant: "ghost", size: "sm" } do %>
+      <i class="ti ti-bulb"></i><span class="max-sm:sr-only">Use case</span>
+    <% end %>
+    <%= yield %>
+  </div>
+</header>

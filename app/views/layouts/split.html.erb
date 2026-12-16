@@ -1,0 +1,26 @@
+<%# List beside detail, full width. A controller sets `layout "split"` and has
+    two partials: _toolbar and _list. The view itself is the detail pane.
+    A list link targets the "detail" frame, so a click swaps only that pane,
+    and the URL of the item still renders both.
+    Below lg one pane shows: the detail pane if the view has [data-open].
+    The divider sends no event, so a map or a graph in the detail pane needs a
+    ResizeObserver on its own container. %>
+<% content_for :split do %>
+  <%= render "toolbar" %>
+  <div class="resizable split group/split min-h-0 flex-1 max-lg:block">
+    <section id="list-pane" aria-label="<%= controller_name.humanize %> list"
+             class="@container flex h-full min-h-0 flex-col max-lg:group-has-[[data-open]]/split:hidden">
+      <% if flash.any? %><div class="shrink-0 px-3 pt-3 lg:hidden" data-flash><%= render "shared/flash" %></div><% end %>
+      <%= render "list" %>
+    </section>
+    <div role="separator" aria-label="List width" aria-controls="list-pane" aria-valuemin="20" aria-valuemax="50"
+         class="transition-colors duration-150 before:w-3 hover:bg-foreground/30 hover:after:bg-foreground/50 focus-visible:outline-foreground active:bg-foreground/40 motion-reduce:transition-none max-lg:hidden"></div>
+    <section id="detail-pane" aria-label="Detail"
+             class="@container flex h-full min-h-0 flex-col max-lg:group-not-has-[[data-open]]/split:hidden">
+      <turbo-frame id="detail" data-turbo-action="advance" class="flex min-h-0 flex-1 flex-col">
+        <%= yield %>
+      </turbo-frame>
+    </section>
+  </div>
+<% end %>
+<%= render template: "layouts/application" %>
