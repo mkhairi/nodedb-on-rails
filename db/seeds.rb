@@ -283,8 +283,8 @@ clear_collection(SparseDoc)
 SparseDoc.seed!
 
 puts "==> crdt_notes (CRDT collection) — survey field notes"
-# A delete leaves its history in the collection state, so the samples update
-# in place instead of a delete and re-insert. Other notes go, one id at a time.
+# The samples update in place, so an unchanged one sends no write. Other notes
+# go, one id at a time.
 (CrdtNote.pluck(:id) - CrdtNote::SAMPLES.map { |s| s[:id] }).each { |id| CrdtNote.where(id: id).delete_all }
 CrdtNote.seed!
 

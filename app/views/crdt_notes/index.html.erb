@@ -15,11 +15,11 @@
 
 <%= render "shared/use_case",
       title: "field notes a survey crew edits from several devices",
-      scenario: "A survey crew keeps field notes that several devices edit. The notes live in a CRDT collection: the server keeps the collection as one Loro CRDT document and records each SQL write as an operation in it. Each edit on this page changes one field of one note, keyed by id, and the flash reports the size of the CRDT state before and after the write.",
-      features: ["CRDT collection", "Loro document", "crdt_state", "single-field UPDATE", "plain ActiveRecord writes"],
+      scenario: "A survey crew keeps field notes that several devices edit. The notes live in a CRDT collection: the server records each SQL write as a Loro CRDT operation, and each note has its own CRDT state. Each edit on this page changes one field of one note, keyed by id, and the flash reports the size of that note's CRDT state before and after the write.",
+      features: ["CRDT collection", "Loro snapshot", "crdt_state", "single-field UPDATE", "plain ActiveRecord writes"],
       queries: [
         ["Every note", CrdtNote::LIST_SQL],
-        (["CRDT state of the collection, read through one note id", @state_sql] if @state_sql),
+        (["CRDT state of one note", @state_sql] if @state_sql),
         (["Edit one field, keyed by id (values shown inlined)", CrdtNote.update_sql(first.id, "title", first.title)] if first)
       ].compact %>
 
@@ -30,12 +30,12 @@
   </header>
   <section>
     <% if @state %>
-      <p class="mb-1"><span class="text-2xl font-semibold" id="state-bytes"><%= number_with_delimiter(@state) %></span> <span class="text-muted-foreground">state (bytes), read through <code><%= @state_id %></code></span></p>
+      <p class="mb-1"><span class="text-2xl font-semibold" id="state-bytes"><%= number_with_delimiter(@state) %></span> <span class="text-muted-foreground">bytes, the state of <code><%= @state_id %></code></span></p>
       <p class="text-muted-foreground text-sm mb-0">
-        The state covers the whole collection: every note id returns the same snapshot. The snapshot arrives as text with U+FFFD in place of bytes that are not valid UTF-8, so the count is a size indicator.
+        <code>crdt_state</code> returns the Loro snapshot of one note as hex. An edit of one note leaves the state of the others unchanged.
       </p>
     <% else %>
-      <p class="text-muted-foreground mb-0">No note to read the state through. Run <code>bin/rails runner db/seeds.rb</code> or add a note.</p>
+      <p class="text-muted-foreground mb-0">No note to show the state of. Run <code>bin/rails runner db/seeds.rb</code> or add a note.</p>
     <% end %>
   </section>
 </div>
@@ -101,7 +101,7 @@
       </div>
     <% end %>
     <p class="text-muted-foreground text-sm mt-2 mb-0">
-      The id is <code>note-</code> plus 8 hex characters. A delete leaves the note's history in the collection state.
+      The id is <code>note-</code> plus 8 hex characters.
     </p>
   </section>
 </div>

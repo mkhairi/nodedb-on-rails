@@ -1,9 +1,8 @@
 require "test_helper"
 
-# CRDT collection page. A delete leaves its history in the collection state,
-# so every write here enlarges the shared crdt_notes state. The model tests
-# use throwaway CRDT collections that they drop. Notes a test writes on
-# crdt_notes have a t_cn_ id or title and go in teardown, one id per statement.
+# CRDT collection page. The model tests use throwaway CRDT collections that
+# they drop. Notes a test writes on crdt_notes have a t_cn_ id or title and go
+# in teardown, one id per statement.
 class CrdtNotesControllerTest < ActionDispatch::IntegrationTest
   setup do
     @ids    = []
@@ -69,8 +68,6 @@ class CrdtNotesControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Body stays.", note.body
     refute_equal before, CrdtNote.state(note.id)
 
-    # The growth check runs on a throwaway collection: the shared demo state
-    # keeps the history of every write for good.
     patch crdt_note_path(note.id), params: { field: "body", value: "Body edited." }
     follow_redirect!
     assert_match(/\AUpdated body of #{note.id}\. State (grew from \d+ to|shrank from \d+ to|stayed at) \d+ bytes\.\z/, flash[:notice].to_s)
@@ -134,18 +131,20 @@ class CrdtNotesControllerTest < ActionDispatch::IntegrationTest
     assert_match(/No note with id #{note.id}/, flash[:alert].to_s)
   end
 
-  test "crdt_state returns one loro snapshot for the whole collection" do
+  test "crdt_state returns the loro snapshot of one note" do
     name, klass = throwaway_collection
     klass.create!(id: "a", title: "A", body: "first")
     klass.create!(id: "b", title: "B", body: "second")
 
     state = CrdtNote.state("a", table: name)
     assert state.start_with?("loro")
-    assert_equal state, CrdtNote.state("b", table: name)
+    other = CrdtNote.state("b", table: name)
+    refute_equal state, other
 
-    # An edit through one note changes the state read through the other.
+    # An edit of one note changes its own state and not the other one.
     klass.find("b").update!(body: "second, edited")
-    refute_equal state, CrdtNote.state("a", table: name)
+    refute_equal other, CrdtNote.state("b", table: name)
+    assert_equal state, CrdtNote.state("a", table: name)
 
     # 400 hex characters grow the state by far more than the noise of a small edit.
     before = CrdtNote.state_size("a", table: name)

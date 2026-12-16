@@ -621,7 +621,7 @@ class FeatureSmoke
   end
 
   # Own temp collection, so the demo docs stay untouched. SparseDoc builds the
-  # literals and runs its ranking subquery against the temp collection.
+  # literals and runs its ranking query against the temp collection.
   def section_sparse_search
     puts
     puts "=== Sparse search (SPARSEVECTOR + sparse_score) ==="

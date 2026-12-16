@@ -2,8 +2,8 @@
 
 > ## ⚠️ ALPHA DEMO — DO NOT USE IN PRODUCTION
 >
-> Depends on `activerecord-nodedb-adapter` (**`0.1.0.alpha.21`**) and
-> `nodedb-ruby` (**`0.1.0.alpha.15`**), both **experimental and never
+> Depends on `activerecord-nodedb-adapter` (**`0.1.0.alpha.24`**) and
+> `nodedb-ruby` (**`0.1.0.alpha.17`**), both **experimental and never
 > tested in production**. This app exists solely as an end-to-end smoke
 > test for the adapter stack.
 >
@@ -55,9 +55,9 @@ widget.
 | Ruby     | 4.0.1 (mise-managed) |
 | Rails    | 8.1.4.1 |
 | Puma     | 8.1.4 |
-| Adapter  | `activerecord-nodedb-adapter` 0.1.0.alpha.21 |
-| Core lib | `nodedb-ruby` 0.1.0.alpha.15 |
-| NodeDB   | **0.7.0-dev, upstream `main` at `cab3268e4` or newer** — local source build (`../nodedb`), pgwire `127.0.0.1:6432`, native `:6433` |
+| Adapter  | `activerecord-nodedb-adapter` 0.1.0.alpha.24 |
+| Core lib | `nodedb-ruby` 0.1.0.alpha.17 |
+| NodeDB   | **0.7.1, upstream `main` at `7e636b3ff` or newer** — local source build (`../nodedb`), pgwire `127.0.0.1:6432`, native `:6433` |
 | UI       | Basecoat 1.4.5, Tailwind CSS browser 4.3.5, Tabler Icons 3.56.0, Turbo 8.0.23 (CDN, pinned with SRI) |
 
 ## Layout
@@ -80,12 +80,10 @@ nodedb-on-rails/
 
 ## Setup
 
-NodeDB **0.7.0-dev, upstream `main` at `05905cb68` or newer**, must be
-running. Builds before `05905cb68` ignore the vector index metric, so
-the embeddings page shows squared L2. Builds before `0a23cba1a` return
-stale or missing columns from prepared statements. Builds up to `7d4db168f` have no `current_database()`, so
-`rails db:migrate` fails on them. A pre-0.4 data directory makes the
-daemon panic at boot.
+NodeDB **0.7.1, upstream `main` at `7e636b3ff` or newer**, must be
+running. Until NodeDB 1.0, this app supports only the latest NodeDB
+build. NodeDB can change its on-disk format between builds, so start
+with a fresh data directory.
 The adapter pulls the auto-generated superuser password from
 `~/.local/share/nodedb/.superuser_password`.
 
@@ -130,14 +128,12 @@ bundle exec ruby bin/setup
 NODEDB_TRANSPORT=native bundle exec rails server -p 3737 -b 127.0.0.1
 ```
 
-The native transport matches pgwire on current upstream (retested
-2026-12-14): `feature_smoke` passes 70/70 on pgwire and on native. The
-native leg needs `nodedb-ruby` 0.1.0.alpha.15 or later, which decodes
-geometry, timestamp and numeric cells to the text pgwire returns. The minitest suite is green on both legs
-(`rake test:both_transports`). pgwire remains the documented primary
-transport — the hand-rolled native client will be replaced by
-NodeDB's official SDK once one ships. `/server_info` shows the active
-transport.
+The native transport matches pgwire on `7e636b3ff` (retested
+2026-12-16): `feature_smoke` passes 70/70 and the minitest suite is green
+on both legs (`rake test:both_transports`). pgwire remains the
+documented primary transport — the hand-rolled native client will be
+replaced by NodeDB's official SDK once one ships. `/server_info` shows
+the active transport.
 
 ### Operating notes (current upstream)
 
@@ -313,11 +309,11 @@ use of this demo are summarised under *Operating notes* above.
 
 ## Test results
 
-Verified against upstream `main`, both transports. The first two lines
-were run on `05905cb68` (2026-12-14), the last two on 2026-07-05:
+Verified against upstream `main`, both transports. The first three lines
+were run on `7e636b3ff` (2026-12-16), the last on 2026-07-05:
 
 - `scripts/feature_smoke.rb` — **70/70** over pgwire, **70/70** over native
   (every engine end-to-end, including the tenants isolation proof)
-- `rake test:both_transports` — **128 runs, 0 failures, 0 skips** on both legs
-- Adapter RSpec suite — **92 examples, 0 failures**
+- `rake test:both_transports` — **130 runs, 0 failures, 0 skips** on both legs
+- Adapter RSpec suite — **243 examples, 0 failures**
 - CRUD walkthrough — all 7 REST verbs pass against a live NodeDB build
