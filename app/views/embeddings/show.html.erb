@@ -14,8 +14,8 @@
     </section>
     <section class="space-y-2" id="nearest">
       <h3 class="text-sm font-medium">Nearest articles</h3>
-      <%= render "neighbours", rows: @nearest, current: @point[:id] %>
+      <% if @nearest %><%= render "neighbours", rows: @nearest, current: @point[:id] %><% else %><p class="text-sm">This article has no vector of 3 numbers, so it has no neighbours.</p><% end %>
     </section>
   </div>
 </div>
-<%= render "shared/query_line", sql: @nearest_sql, rows: @nearest.size %>
+<%= render "shared/query_line", sql: @nearest_sql, rows: @nearest.size if @nearest %>

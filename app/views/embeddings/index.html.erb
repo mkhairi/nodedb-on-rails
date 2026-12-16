@@ -5,7 +5,7 @@
 <% end %>
 <%= render layout: "shared/about", locals: {
       title: "Article catalog for semantic search",
-      scenario: "A docs site stores one embedding per article. The title and the topic are undeclared fields of the same schemaless document, so the catalog needs no schema change to gain a field. Readers browse by topic with plain SQL and search by meaning through the vector index. On this build a cosine index ranks by squared L2 distance, so results rank by L2.",
+      scenario: "A docs site stores one embedding per article. The title and the topic are undeclared fields of the same schemaless document, so the catalog needs no schema change to gain a field. Readers browse by topic with plain SQL and search by meaning through the vector index. The index ranks by cosine distance.",
       features: ["schemaless collection", "undeclared fields", "GROUP BY", "CREATE VECTOR INDEX", "SEARCH ... USING VECTOR"]
     } do %>
   <section class="space-y-3" id="axes">
@@ -102,7 +102,7 @@
                                   .map(r => ({ source: "__query", target: r.id, hit: true }));
         graph.graphData({ nodes, links: axes.concat(links) });
         hits.innerHTML = body.results.map(r =>
-          `<li class="flex justify-between gap-2"><span>${esc(r.title)}</span>` +
+          `<li class="flex justify-between gap-2"><span>${esc(r.title || "(untitled)")}</span>` +
           `<span class="badge" data-variant="outline">${r.distance == null ? "n/a" : r.distance.toFixed(4)}</span></li>`).join("");
         status.textContent = `Query [${q.map(v => v.toFixed(2)).join(", ")}]: ${body.results.length} nearest neighbours.`;
       } catch (e) {

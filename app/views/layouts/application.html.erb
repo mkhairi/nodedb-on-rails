@@ -65,6 +65,7 @@
           var close = e.target.querySelector("[data-split-close]");
           if (!current() && last && last.offsetParent) last.focus();
           else if (close && close.offsetParent && !document.getElementById("list-pane").offsetParent) close.focus();
+          else if (document.activeElement === document.body && current()) current().focus(); // the link was in the old pane
         });
         // A cached page holds the divider size of its time.
         document.addEventListener("turbo:before-render", function (e) {

@@ -6,7 +6,7 @@
     <% end %>
     <div role="group" class="field">
       <%= f.label :title, "Title" %>
-      <%= f.text_field :title, value: params[:title], class: "input", autofocus: true %>
+      <%= f.text_field :title, value: params[:title], class: "input", autofocus: !@error %>
     </div>
     <div class="grid gap-4 @md:grid-cols-2">
       <div role="group" class="field">
@@ -15,7 +15,7 @@
       </div>
       <div role="group" class="field">
         <%= f.label :embedding, "Vector (3 numbers)" %>
-        <%= f.text_field :embedding, value: params[:embedding], class: "input", placeholder: "0.1, 0.2, 0.3", "aria-invalid": (true if @error) %>
+        <%= f.text_field :embedding, value: params[:embedding], class: "input", placeholder: "0.1, 0.2, 0.3", autofocus: @error.present?, "aria-invalid": (true if @error) %>
       </div>
     </div>
     <p class="text-sm text-muted-foreground">The three numbers are the weights on the systems, ml and product axes.</p>

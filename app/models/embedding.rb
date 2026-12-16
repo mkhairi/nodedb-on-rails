@@ -9,8 +9,8 @@ class Embedding < ApplicationRecord
 
   # The `embeddings` collection is schemaless, so `title` and `topic`
   # are undeclared fields. Vector SEARCH returns them with the id, the
-  # surrogate and the distance, and a plain scan reads them too. The
-  # demo's catalog is this fixed seed set (also used by db/seeds.rb).
+  # surrogate and the distance, and a plain scan reads them too. db/seeds.rb
+  # inserts this fixed set.
   # Three "topic" axes: [systems, ml, product]. Titles cluster so a
   # query vector lands on a coherent neighbourhood rather than an
   # arbitrary row — searching [0.9, 0.1, 0.1] should return the

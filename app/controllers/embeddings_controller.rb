@@ -5,7 +5,7 @@ class EmbeddingsController < ApplicationController
   layout "split"
 
   # The split pages show the list beside the detail pane.
-  before_action :load_list, unless: -> { request.format.json? }
+  before_action :load_list, unless: -> { request.format.json? && action_name.in?(%w[index search]) }
 
   def index
     respond_to do |format|
@@ -22,6 +22,7 @@ class EmbeddingsController < ApplicationController
   def show
     @point = @points.find { |point| point[:id] == params[:id] }
     return render_missing(Embedding, "article", back: embeddings_path) unless @point
+    return unless @point[:vec].size == 3 # the view says so
 
     @nearest_sql = Embedding.nearest_sql(@point[:vec], limit: 6)
     @nearest     = neighbours(@nearest_sql)
@@ -57,7 +58,7 @@ class EmbeddingsController < ApplicationController
   # defaults give a result on the first GET. A topic outside
   # Embedding::TOPICS is ignored.
   def hybrid
-    @text   = params[:q].presence || "logging recovery"
+    @text   = params[:q].to_s.presence || "logging recovery"
     @vector = parse_vec(params[:vec].presence || "0.2, 0.9, 0.2")
     @topic  = params[:topic] if Embedding::TOPICS.include?(params[:topic])
     return @error = VECTOR_HINT unless @vector
@@ -99,7 +100,7 @@ class EmbeddingsController < ApplicationController
   # Topic is an undeclared field of the schemaless documents. The panel
   # shows the example SQL until a topic is picked.
   def load_use_case
-    @topic        = params[:topic].presence
+    @topic        = params[:topic].to_s.presence
     @topic_counts = Embedding.topic_counts
     @by_topic_sql = Embedding.by_topic_sql(@topic || Embedding::TOPICS.first)
     @by_topic     = @topic ? Embedding.connection.select_all(@by_topic_sql).to_a : []
@@ -117,6 +118,7 @@ class EmbeddingsController < ApplicationController
     parts = raw.to_s.split(",").map(&:strip)
     return nil unless parts.size == 3 && parts.all? { |p| p.match?(/\A-?\d+(\.\d+)?\z/) }
 
-    parts.map(&:to_f)
+    vector = parts.map(&:to_f)
+    vector if vector.all?(&:finite?) # hundreds of digits make an Infinity
   end
 end

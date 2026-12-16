@@ -19,6 +19,8 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
       assert_split detail: /Use case/
       assert_select row(embedding_path(id)), text: /#{title}.*systems.*-40\.0, -40\.0, -40\.0/m
       assert_select "#list-pane .query-line summary", text: /#{Embedding.points.size} rows/
+      titles = css_select("#list-pane > div a span.truncate.text-sm").map(&:text)
+      assert_equal titles.sort, titles
 
       get embedding_path(id)
       assert_split detail: /#{title}/
@@ -43,6 +45,8 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "an unknown id answers 404 beside the list" do
+    get embedding_path("no-such-article", format: :json)
+    assert_response :not_found
     get embedding_path("no-such-article")
     assert_response :not_found
     assert_split detail: /no-such-article/
@@ -100,6 +104,8 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
     rows = ActiveRecord::Base.connection.select_all(Embedding.by_topic_sql(topic)).to_a
     assert_equal ["posted"], rows.map { |row| row["title"] }
     assert_redirected_to embedding_path(rows.first["id"])
+    follow_redirect!
+    assert_split detail: /Article added/
   ensure
     rows.to_a.each { |row| ActiveRecord::Base.connection.execute("DELETE FROM embeddings WHERE id = '#{row['id']}'") rescue nil }
   end
@@ -142,6 +148,14 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "#search .alert", text: /A vector needs 3 comma-separated numbers/
     assert_select "#search table", 0
+    assert_split detail: /Use case/
+
+    # Float("9" * 400) is Infinity, which no vector holds.
+    [search_embeddings_path(q: "#{"9" * 400},1,1"), hybrid_embeddings_path(vec: "#{"9" * 400},1,1")].each do |path|
+      get path
+      assert_response :success
+      assert_select "#detail .alert", text: /A vector needs 3 comma-separated numbers/
+    end
   end
 
   test "GET /embeddings.json returns every vector as floats" do

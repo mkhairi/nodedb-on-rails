@@ -93,10 +93,13 @@ class SparseDocsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "{0: 1.0, 11: 2.0}", doc.terms
     assert_select "#terms code", text: doc.terms
     assert_select "#terms .badge", text: "cache x 2"
+    assert_select "#detail form[data-turbo-frame=_top][data-turbo-confirm] button", text: "Delete"
 
     delete sparse_doc_path(doc.id)
     assert_redirected_to sparse_docs_path
     assert_nil SparseDoc.find_by(id: doc.id)
+    follow_redirect!
+    assert_split detail: /#{marker} notes deleted/
 
     delete sparse_doc_path(doc.id)
     assert_response :not_found
@@ -117,6 +120,7 @@ class SparseDocsControllerTest < ActionDispatch::IntegrationTest
       post sparse_docs_path, params: { sparse_doc: params }
       assert_response :unprocessable_entity
       assert_split detail: pattern
+      assert_select "#list-pane [aria-current]", 0
     end
     assert_equal total, SparseDoc.count
   end
