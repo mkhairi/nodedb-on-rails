@@ -1,0 +1,35 @@
+<%# No Esc here: it would drop the text of a field that is not saved. %>
+<%= render layout: "shared/detail_header", locals: { back: crdt_notes_path } do %>
+  <%= button_to crdt_note_path(@note), method: :delete, form: { data: { turbo_frame: "_top", turbo_confirm: "Delete this note?" } },
+        class: "btn text-destructive pointer-coarse:h-11", data: { variant: "ghost", size: "sm" } do %><i class="ti ti-trash"></i>Delete<% end %>
+<% end %>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <div class="mx-auto w-full max-w-3xl space-y-8 px-6 py-8">
+    <%= render "shared/flash" %>
+    <%= render "shared/errors", record: @note %>
+    <div class="space-y-2">
+      <h2 class="text-2xl font-semibold tracking-tight text-balance wrap-anywhere"><%= @note.title_in_database.presence || "(no title)" %></h2>
+      <p class="font-mono text-sm text-muted-foreground"><%= @note.id %></p>
+    </div>
+    <section class="space-y-2" id="state">
+      <h3 class="text-sm font-medium">CRDT state</h3>
+      <p><span class="text-2xl font-semibold tabular-nums" id="state-bytes"><%= number_with_delimiter(@state) %></span> bytes
+        <span class="text-sm text-muted-foreground">in the Loro snapshot of this note. An edit of another note leaves it as it is.</span></p>
+    </section>
+    <% CrdtNote::FIELDS.each do |field| %>
+      <% body = field == "body" %>
+      <%= form_with url: crdt_note_path(@note), method: :patch, id: "edit-#{field}", class: "space-y-2", data: { turbo_frame: "_top" } do |f| %>
+        <%= hidden_field_tag :field, field, id: nil %>
+        <%= label_tag "value_#{field}", field.capitalize, class: "block text-sm font-medium" %>
+        <div class="flex items-start gap-2 @max-md:flex-col">
+          <% attrs = { id: "value_#{field}", maxlength: (body ? CrdtNote::BODY_MAX : CrdtNote::TITLE_MAX), required: !body, "aria-invalid": (true if @note.errors[field].any?) } %>
+          <%= body ? text_area_tag(:value, @note.body, class: "textarea min-h-24 w-full", **attrs) : text_field_tag(:value, @note.title, class: "input w-full", **attrs) %>
+          <%= f.button "Save", type: :submit, name: nil, class: "btn pointer-coarse:h-11 @max-md:w-full", "aria-label": "Save the #{field}", data: { variant: "outline" } %>
+        </div>
+        <pre class="whitespace-pre-wrap wrap-anywhere"><code><%= CrdtNote.update_sql(@note.id, field, @note.attribute_in_database(field).to_s.truncate(80)) %></code></pre>
+      <% end %>
+    <% end %>
+    <p class="text-sm text-muted-foreground">Each Save sends one <code>UPDATE</code> like the one under its field. A value that did not change sends nothing. A longer value grows the state, and a much shorter one can shrink it.</p>
+  </div>
+</div>
+<%= render "shared/query_line", sql: CrdtNote.state_sql(@note.id), rows: 1 %>

@@ -3,77 +3,139 @@ require "test_helper"
 # Bitemporal demo collection. Reads and writes are plain ActiveRecord
 # on current upstream; time-travel reads via NodeDB::Bitemporal.
 class AuditLogsControllerTest < ActionDispatch::IntegrationTest
-  setup { skip_if_daemon_down! }
-
-  test "GET /audit_logs renders current entries and version history" do
-    get audit_logs_path
-    assert_response :success
-    assert_match(/BITEMPORAL/, response.body)
-    assert_match(/Version history/, response.body)
+  setup do
+    @actor = "t_#{SecureRandom.hex(4)}"
+    skip_if_daemon_down!
   end
 
-  test "GET /audit_logs renders the use-case panel" do
-    get audit_logs_path
-    assert_response :success
-    assert_select "#use-case pre code", minimum: 2
-    assert_match(/AS OF SYSTEM TIME NULL WHERE id = /, response.body)
-    assert_select "#trail"
-    assert_select "#as-of"
+  # Bitemporal: the versions of a deleted entry stay by design.
+  teardown { AuditLog.where(actor: @actor).each(&:destroy) }
+
+  def entry(context = "before")
+    AuditLog.create!(actor: @actor, action: "scale", target: "web-02", context: context, recorded_at: Time.current.iso8601)
   end
 
-  test "a corrected entry keeps its trail and the log reads as of each commit" do
-    marker = "corr_#{SecureRandom.hex(4)}"
-    log = AuditLog.record!(actor: marker, action: "scale", target: "web-02",
-                           context: "before #{marker}", recorded_at: Time.current.iso8601)
-    log.update!(context: "after #{marker}")
+  # An entry with one correction, and the commit times of both versions.
+  def corrected_entry
+    log = entry
+    sleep 0.01
+    log.update!(context: "after")
+    [log, *AuditLog.trail(log.id).map { |v| v["_ts_system"].to_i }]
+  end
 
-    trail = AuditLog.trail(log.id)
-    assert_equal ["before #{marker}", "after #{marker}"], trail.map { |v| v["context"] }
-    first_ms, last_ms = trail.map { |v| v["_ts_system"].to_i }
+  test "the list is the log now and marks a corrected entry" do
+    plain = entry
+    log,  = corrected_entry
+    get audit_logs_path
+    assert_response :success
+    assert_split detail: /A deploy trail that keeps its corrections/
+    assert_select "#{row(audit_log_path(log))} .ti-history", 1
+    assert_select row(audit_log_path(log)), text: /#{@actor} · scale.*web-02.*2 versions/m
+    assert_select "#{row(audit_log_path(plain))} .ti-point", 1
+    assert_select row(audit_log_path(plain)), text: /version/, count: 0
+    assert_select "#list-pane header", text: /\d+ entries, now/
+    assert_select "#as-of", 0
+    assert_equal AuditLog.count, css_select("#list-pane a[data-turbo-frame=detail]").size
+  end
+
+  test "the default pane opens the trail and the commit of a corrected entry" do
+    corrected_entry
+    get audit_logs_path
+    example = css_select("#trail-example a").first["href"]
+    id      = example.delete_prefix("#{audit_logs_path}/")
+    first   = AuditLog.trail(id).first["_ts_system"]
+    assert_select "#trail-example pre", text: AuditLog.history_sql(id)
+    assert_select "#as-of-example pre", text: AuditLog.as_of_sql(first)
+    assert_select "#as-of-example a[data-turbo-frame=_top][href=?]", audit_logs_path(as_of: first), 1
+  end
+
+  test "an entry shows its versions and each one lists the log as of its commit" do
+    log, first_ms, last_ms = corrected_entry
     assert_operator first_ms, :<, last_ms
 
-    context_at = ->(ms) { AuditLog.rows_as_of(ms).find { |row| row["id"] == log.id }&.fetch("context") }
-    assert_nil context_at.(first_ms - 1)
-    assert_equal "before #{marker}", context_at.(first_ms)
-    assert_equal "before #{marker}", context_at.(last_ms - 1)
-    assert_equal "after #{marker}",  context_at.(last_ms)
-
-    get audit_logs_path, params: { history: log.id, as_of: first_ms }
+    get audit_log_path(log)
     assert_response :success
-    assert_select "#trail tbody tr", count: 2
-    assert_select "#as-of", text: /before #{marker}/
-    assert_select "#as-of", text: /after #{marker}/, count: 0
-    assert_includes response.body, CGI.escapeHTML(AuditLog.as_of_sql(first_ms))
-  ensure
-    # Bitemporal: earlier versions stay in the version history by design.
-    AuditLog.where(actor: marker).each(&:destroy)
+    assert_split detail: /#{@actor} · scale/
+    assert_select "#{row(audit_log_path(log))}[aria-current=page]", 1
+    assert_select "#context pre", text: "after"
+    assert_select "#trail tbody tr", 2
+    assert_select "#trail tbody tr.bg-muted", text: /after/, count: 1
+    assert_select "#detail .query-line code", text: AuditLog.history_sql(log.id)
+    assert_equal [first_ms, last_ms].map { |ms| audit_log_path(log, as_of: ms) }, css_select("#trail a[data-turbo-frame=_top]").map { |a| a["href"] }
   end
 
-  test "GET /audit_logs with an unknown history id says so" do
-    get audit_logs_path, params: { history: "no-such-entry" }
+  test "as_of shows the list and the entry as they stood at that commit" do
+    log, first_ms, last_ms = corrected_entry
+    later = entry("later")
+
+    get audit_log_path(log, as_of: last_ms - 1)
+    assert_select "#context pre", text: "before"
+    assert_select "#trail tbody tr.bg-muted", text: /before/, count: 1
+    assert_select "#as-of", text: /As of \d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.#{format("%03d", (last_ms - 1) % 1000)}/
+    assert_select "#as-of a[href='#{audit_logs_path}']", text: "Now"
+    # A row and the Close button keep the time.
+    assert_select "#list-pane a[aria-current=page][href=?]", audit_log_path(log, as_of: last_ms - 1), 1
+    assert_select "#detail a[aria-label=Close][href=?]", audit_logs_path(as_of: last_ms - 1), 1
+    assert_select row(audit_log_path(later)), 0
+    assert_select "#list-pane .query-line code", text: "#{AuditLog.as_of_sql(last_ms - 1)} ORDER BY recorded_at DESC"
+
+    get audit_log_path(log, as_of: last_ms)
+    assert_select "#context pre", text: "after"
+
+    get audit_log_path(log, as_of: first_ms - 1)
     assert_response :success
-    assert_select "#trail-missing", text: /No entry with the id/
+    assert_select row(audit_log_path(log)), 0
+    assert_select "#context h3", text: /of the first version, which is newer than/
+    assert_select "#trail tbody tr.bg-muted", 0
   end
 
-  test "GET /audit_logs ignores a malformed as_of" do
-    get audit_logs_path, params: { as_of: "yesterday; DROP" }
+  test "a deleted entry leaves the list and keeps its versions" do
+    log, first_ms, = corrected_entry
+    log.destroy
+    get audit_log_path(log)
     assert_response :success
+    assert_select "#deleted"
+    assert_select "#trail tbody tr", 2
+    assert_select row(audit_log_path(log)), 0
+    get audit_log_path(log, as_of: first_ms)
+    assert_select "#{row(audit_log_path(log))}[aria-current=page]", 1
   end
 
-  test "POST /audit_logs records an entry readable through the model" do
-    marker = "test_#{SecureRandom.hex(4)}"
-    post audit_logs_path, params: { actor: marker, action_name: "created", target: "/t" }
-    assert_redirected_to audit_logs_path
+  test "an unknown id answers 404 beside the list" do
+    get audit_log_path("no-such-entry")
+    assert_response :not_found
+    assert_split detail: /No entry has this id/
+  end
 
-    entries = AuditLog.where(actor: marker).to_a
-    assert_equal 1, entries.size
-    assert_equal "created", entries.first.action
+  test "a malformed as_of shows the log now and an old one shows an empty log" do
+    ["yesterday; DROP", "9" * 40, ["1"], "-5"].each do |value|
+      get audit_logs_path, params: { as_of: value }
+      assert_response :success
+      assert_select "#as-of", 0
+    end
+    get audit_logs_path, params: { as_of: "0" }
+    assert_select "#as-of", text: /1970-01-01 00:00:00\.000, 0 entries/
+    assert_select "#list-pane", text: /The log was empty at that time/
+  end
 
-    versions = AuditLog.versions.select { |v| v["actor"] == marker }
-    assert_operator versions.size, :>=, 1
-    assert versions.all? { |v| v.key?("_ts_system") }
-  ensure
-    # Bitemporal: earlier versions stay in the version history by design.
-    AuditLog.where(actor: marker).each(&:destroy)
+  test "a new entry opens, and an empty context becomes an object" do
+    get new_audit_log_path
+    assert_split detail: /Record an entry/
+    post audit_logs_path, params: { audit_log: { actor: @actor, action: "created", target: "/t", context: "" } }
+    log = AuditLog.find_by(actor: @actor)
+    assert_redirected_to audit_log_path(log)
+    assert_equal ["created", "/t", "{}"], [log.action, log.target, log.context]
+    follow_redirect!
+    assert_split detail: /Entry recorded/
+    assert_select "#trail h3", text: /never corrected/
+  end
+
+  test "an invalid entry keeps the typed text" do
+    post audit_logs_path, params: { audit_log: { actor: @actor, action: "", target: "", context: '{"a":1}' } }
+    assert_response :unprocessable_entity
+    assert_split detail: /2 errors/
+    assert_select "#audit-form input[name='audit_log[actor]'][value=?]", @actor
+    assert_select "#audit-form input[aria-invalid=true]", 2
+    assert_nil AuditLog.find_by(actor: @actor)
   end
 end

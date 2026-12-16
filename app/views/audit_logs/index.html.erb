@@ -1,207 +1,24 @@
-<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
-  <div>
-    <h1 class="text-2xl font-semibold tracking-tight">
-      Audit logs
-      <span class="badge text-green-600 ml-2" data-variant="outline">BITEMPORAL</span>
-    </h1>
-    <div class="text-muted-foreground">
-      NodeDB <code>BITEMPORAL</code> collection: every committed
-      version of every row is retained. Reads <em>and</em> writes are
-      plain ActiveRecord (<code>create!</code> persists and versions
-      inside AR's transaction); the version trail below comes from
-      <code>AuditLog.versions</code> — the
-      <code>NodeDB::Bitemporal</code> concern's
-      <code>AS OF SYSTEM TIME NULL</code> scan.
-    </div>
-  </div>
-</div>
-
-<%= render "shared/use_case",
-      title: "deploy trail that keeps its corrections",
+<%= render layout: "shared/about", locals: {
+      title: "A deploy trail that keeps its corrections",
       scenario: "A platform team logs every deploy, rollback and flag change. An entry is sometimes corrected later, and an auditor needs both answers: what the log says now, and what it said on the day. The collection is bitemporal, so an UPDATE adds a version and the old one stays readable.",
-      features: ["BITEMPORAL collection", "AS OF SYSTEM TIME <ms>", "AS OF SYSTEM TIME NULL", "_ts_system", "plain ActiveRecord writes"],
-      queries: [
-        ["Every version of one entry (AuditLog.history)", @history_sql],
-        ["The log as it stood at one commit (AuditLog.as_of)", @as_of_sql]
-      ] %>
-
-<div class="mt-4 grid gap-4 lg:grid-cols-2">
-  <div class="card h-full" id="trail">
-    <header>
-      <h2>One entry through time</h2>
-      <div class="card-action text-muted-foreground text-sm">oldest corrected entries first</div>
-    </header>
-    <section>
-      <% if @corrected.any? %>
-        <div class="flex flex-wrap gap-2">
-          <% @corrected.each do |id, versions| %>
-            <%= link_to audit_logs_path(history: id), class: "btn", data: { variant: (@history_id == id ? "secondary" : "outline"), size: "sm" } do %>
-              <%= versions.first["actor"] %> · <%= versions.first["action"] %>
-            <% end %>
-          <% end %>
-        </div>
-      <% end %>
-      <% if @trail.any? %>
-        <div class="table-container mt-4">
-          <table class="table">
-            <thead><tr><th>Committed (UTC)</th><th>Context</th><th></th></tr></thead>
-            <tbody>
-              <% @trail.each_with_index do |v, i| %>
-                <tr>
-                  <td class="text-sm"><code><%= Time.at(v["_ts_system"].to_i / 1000.0).utc.strftime("%Y-%m-%d %H:%M:%S.%L") %></code></td>
-                  <td class="text-sm">
-                    <code><%= v["context"] %></code>
-                    <% if i == @trail.size - 1 %><span class="badge ml-1 text-green-600" data-variant="outline">current</span><% end %>
-                  </td>
-                  <td class="text-end"><%= link_to "Log as of", audit_logs_path(history: @history_id, as_of: v["_ts_system"]), class: "btn", data: { variant: "ghost", size: "sm" } %></td>
-                </tr>
-              <% end %>
-            </tbody>
-          </table>
-        </div>
-      <% elsif params[:history].present? %>
-        <p class="text-muted-foreground mt-4 mb-0" id="trail-missing">No entry with the id <code><%= params[:history] %></code>.</p>
-      <% else %>
-        <p class="text-muted-foreground mb-0">No entry has more than one version yet. Run <code>bin/rails runner db/seeds.rb</code> on a fresh data directory.</p>
-      <% end %>
+      features: ["BITEMPORAL collection", "AS OF SYSTEM TIME <ms>", "AS OF SYSTEM TIME NULL", "_ts_system", "plain ActiveRecord writes"]
+    } do %>
+  <% if @example %>
+    <section class="space-y-3" id="trail-example">
+      <h3 class="text-sm font-medium">Every version of one entry</h3>
+      <pre><code><%= AuditLog.history_sql(@example["id"]) %></code></pre>
+      <%= link_to "Open #{@example["actor"]} · #{@example["action"]}", audit_log_path(@example["id"], @filter), class: "btn pointer-coarse:h-11", data: { variant: "outline", size: "sm" } %>
     </section>
-  </div>
-
-  <div class="card h-full" id="as-of">
-    <header>
-      <h2>The log as of a commit</h2>
-      <% if @as_of_ms %>
-        <div class="card-action text-muted-foreground text-sm">
-          <code><%= Time.at(@as_of_ms / 1000.0).utc.strftime("%Y-%m-%d %H:%M:%S.%L") %></code> · <%= pluralize(@as_of_rows.size, "row") %> at that time
-        </div>
-      <% end %>
-    </header>
-    <section>
-      <% if @as_of_ms %>
-        <div class="table-container table-scroll">
-          <table class="table">
-            <thead><tr><th>Actor</th><th>Action</th><th>Context</th></tr></thead>
-            <tbody>
-              <% @as_of_rows.each do |row| %>
-                <tr>
-                  <td><%= row["actor"] %></td>
-                  <td><span class="badge text-blue-600" data-variant="outline"><%= row["action"] %></span></td>
-                  <td class="text-muted-foreground text-sm"><code><%= row["context"] %></code></td>
-                </tr>
-              <% end %>
-              <% if @as_of_rows.empty? %>
-                <tr><td colspan="3" class="text-muted-foreground text-center">The log was empty at that time.</td></tr>
-              <% end %>
-            </tbody>
-          </table>
-        </div>
-      <% else %>
-        <p class="text-muted-foreground mb-0">Pick a commit from an entry's trail.</p>
-      <% end %>
+    <section class="space-y-3" id="as-of-example">
+      <h3 class="text-sm font-medium">The log as it stood at one commit <span class="font-normal text-muted-foreground">before the correction</span></h3>
+      <pre><code><%= AuditLog.as_of_sql(@example["_ts_system"]) %></code></pre>
+      <%= link_to "List as of this commit", audit_logs_path(as_of: @example["_ts_system"]), class: "btn pointer-coarse:h-11", data: { turbo_frame: "_top", variant: "outline", size: "sm" } %>
     </section>
-  </div>
-</div>
-
-<%= form_with url: audit_logs_path, method: :post, local: true, class: "card mt-4" do |f| %>
-  <section>
-    <div class="grid gap-2 md:grid-cols-4">
-      <div role="group" class="field">
-        <%= f.label :actor %>
-        <%= f.text_field :actor, class: "input", placeholder: "user@example.com" %>
-      </div>
-      <div role="group" class="field">
-        <%= f.label :action_name, "Action" %>
-        <%= f.text_field :action_name, class: "input", placeholder: "viewed" %>
-      </div>
-      <div role="group" class="field">
-        <%= f.label :target %>
-        <%= f.text_field :target, class: "input", placeholder: "/articles/42" %>
-      </div>
-      <div role="group" class="field">
-        <%= f.label :context %>
-        <%= f.text_field :context, class: "input", placeholder: "{}" %>
-      </div>
-    </div>
-  </section>
-  <footer class="justify-end">
-    <%= f.submit "Record audit entry", class: "btn" %>
-  </footer>
+  <% else %>
+    <p>No entry of this list has more than one version. Run <code>bin/rails runner db/seeds.rb</code> on a fresh data directory.</p>
+  <% end %>
+  <p class="text-sm text-muted-foreground">
+    The collection holds <%= pluralize(@versions.sum { |_, versions| versions.size }, "committed version") %> of <%= pluralize(@versions.size, "entry") %>, deleted ones included.
+    This page only adds entries. The corrections come from the seed data.
+  </p>
 <% end %>
-
-<div class="card mt-4">
-  <header>
-    <h2>Current entries</h2>
-    <div class="card-action text-muted-foreground text-sm"><%= @logs.size %> rows · plain ActiveRecord</div>
-  </header>
-  <section>
-    <div class="table-container table-scroll">
-      <table class="table">
-        <thead>
-          <tr>
-            <th>Recorded at (UTC)</th>
-            <th>Actor</th>
-            <th>Action</th>
-            <th>Target</th>
-            <th>Context</th>
-            <th>Document id</th>
-          </tr>
-        </thead>
-        <tbody>
-          <% @logs.each do |log| %>
-            <tr>
-              <td class="text-muted-foreground text-sm" title="<%= log.recorded_at %>"><%= log.recorded_at.to_s.sub("T", " ").delete_suffix("Z") %></td>
-              <td><%= log.actor %></td>
-              <td><span class="badge text-blue-600" data-variant="outline"><%= log.action %></span></td>
-              <td><code><%= log.target %></code></td>
-              <td class="text-muted-foreground max-w-64 truncate text-sm" title="<%= log.context %>"><code><%= log.context %></code></td>
-              <td class="text-muted-foreground text-sm"><code><%= log.id %></code></td>
-            </tr>
-          <% end %>
-          <% if @logs.empty? %>
-            <tr>
-              <td colspan="6" class="text-muted-foreground text-center">
-                No entries yet — record one above.
-              </td>
-            </tr>
-          <% end %>
-        </tbody>
-      </table>
-    </div>
-  </section>
-</div>
-
-<div class="card mt-4">
-  <header>
-    <h2>Version history <span class="badge text-purple-600 ml-2" data-variant="outline">AS OF SYSTEM TIME NULL</span></h2>
-    <div class="card-action text-muted-foreground text-sm"><%= @versions.size %> committed versions</div>
-  </header>
-  <section>
-    <div class="table-container table-scroll">
-      <table class="table">
-        <thead>
-          <tr>
-            <th>System commit (ms)</th>
-            <th>Actor</th>
-            <th>Action</th>
-            <th>Target</th>
-            <th>Document id</th>
-          </tr>
-        </thead>
-        <tbody>
-          <% @versions.each do |v| %>
-            <tr>
-              <td class="text-muted-foreground text-sm"><code><%= v["_ts_system"] %></code></td>
-              <td><%= v["actor"] %></td>
-              <td><span class="badge text-blue-600" data-variant="outline"><%= v["action"] %></span></td>
-              <td><code><%= v["target"] %></code></td>
-              <td class="text-muted-foreground text-sm"><code><%= v["id"] %></code></td>
-            </tr>
-          <% end %>
-          <% if @versions.empty? %>
-            <tr><td colspan="5" class="text-muted-foreground text-center">No versions yet.</td></tr>
-          <% end %>
-        </tbody>
-      </table>
-    </div>
-  </section>
-</div>

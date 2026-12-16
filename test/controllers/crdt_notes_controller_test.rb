@@ -37,98 +37,117 @@ class CrdtNotesControllerTest < ActionDispatch::IntegrationTest
     [name, klass]
   end
 
-  test "GET /crdt_notes renders the use-case panel, the state, the notes and the forms" do
-    note = create_note("t_cn_render")
+  STATE = /The state (grew from \d+ to|shrank from \d+ to|stayed at) \d+ bytes\.\z/
+
+  def patch_field(note, field, value) = patch(crdt_note_path(note), params: { field: field, value: value })
+
+  test "the list shows every note and the default pane shows the statements" do
+    note = create_note("t_cn_list")
     get crdt_notes_path
     assert_response :success
+    assert_split detail: /Field notes a survey crew edits/
+    assert_select row(crdt_note_path(note)), text: /t_cn_list.*Body stays\..*#{note.id}/m
+    assert_select "#list-pane .query-line code", text: CrdtNote::LIST_SQL
     first = CrdtNote.listing.first
-    assert_select "#use-case pre code", count: 3
-    assert_includes response.body, CGI.escapeHTML(CrdtNote::LIST_SQL)
-    assert_includes response.body, CGI.escapeHTML(CrdtNote.state_sql(first.id))
-    assert_includes response.body, CGI.escapeHTML(CrdtNote.update_sql(first.id, "title", first.title))
-    size = ActiveSupport::NumberHelper.number_to_delimited(CrdtNote.state_size(first.id))
-    assert_select "#state-bytes", text: size
-    assert_select "#notes input[name=value][value=?]", note.title
-    assert_select "#notes form input[name=field][value=body]", minimum: 1
-    assert_select "#add form"
+    assert_equal [CrdtNote::LIST_SQL, CrdtNote.state_sql(first.id), CrdtNote.update_sql(first.id, "title", first.title)],
+                 css_select("#use-case pre code").map(&:text)
     assert_select "#sidebar a[aria-current=page]", count: 1, text: /CRDT notes/
-    refute_select ".alert"
   end
 
-  test "PATCH changes only the named field and reports the state size around the write" do
+  test "a note shows its state size and one form per field" do
+    note = create_note("t_cn_show")
+    get crdt_note_path(note)
+    assert_response :success
+    assert_split detail: /t_cn_show/
+    assert_select "#{row(crdt_note_path(note))}[aria-current=page]", 1
+    assert_select "#state-bytes", text: ActiveSupport::NumberHelper.number_to_delimited(CrdtNote.state_size(note.id))
+    assert_select "#edit-title[data-turbo-frame=_top] input[name=value][value=t_cn_show]", 1
+    assert_select "#edit-body textarea[name=value]", text: "Body stays."
+    assert_select "#edit-title pre", text: CrdtNote.update_sql(note.id, "title", "t_cn_show")
+    assert_select "#detail .query-line code", text: CrdtNote.state_sql(note.id)
+  end
+
+  test "a save changes only its field and reports the state size around it" do
     note   = create_note("t_cn_title")
     before = CrdtNote.state(note.id)
 
-    patch crdt_note_path(note.id), params: { field: "title", value: "t_cn_title revised" }
-    assert_redirected_to crdt_notes_path
-    follow_redirect!
-    assert_match(/\AUpdated title of #{note.id}\. State (grew from \d+ to|shrank from \d+ to|stayed at) \d+ bytes\.\z/, flash[:notice].to_s)
-    note.reload
-    assert_equal "t_cn_title revised", note.title
-    assert_equal "Body stays.", note.body
+    patch_field(note, "title", " t_cn_title revised ")
+    assert_redirected_to crdt_note_path(note)
+    assert_match(/\AUpdated the title\. #{STATE}/, flash[:notice])
+    assert_equal ["t_cn_title revised", "Body stays."], note.reload.values_at(:title, :body)
     refute_equal before, CrdtNote.state(note.id)
 
-    patch crdt_note_path(note.id), params: { field: "body", value: "Body edited." }
-    follow_redirect!
-    assert_match(/\AUpdated body of #{note.id}\. State (grew from \d+ to|shrank from \d+ to|stayed at) \d+ bytes\.\z/, flash[:notice].to_s)
+    patch_field(note, "body", "Body edited.")
+    assert_match(/\AUpdated the body\. #{STATE}/, flash[:notice])
     assert_equal ["t_cn_title revised", "Body edited."], note.reload.values_at(:title, :body)
+    follow_redirect!
+    assert_split detail: /Updated the body/
   end
 
   test "an unchanged value sends no write and leaves the state as it is" do
     note   = create_note("t_cn_same")
     before = CrdtNote.state(note.id)
-    patch crdt_note_path(note.id), params: { field: "title", value: "t_cn_same" }
-    follow_redirect!
-    assert_match(/No change to title of #{note.id}\. State stays at \d+ bytes\./, flash[:notice].to_s)
+    patch_field(note, "title", "t_cn_same")
+    assert_match(/\ANo change to the title, so no UPDATE\. The state stays at \d+ bytes\.\z/, flash[:notice])
     assert_equal before, CrdtNote.state(note.id)
   end
 
-  test "invalid input writes nothing and redirects with an alert" do
+  test "an invalid value writes nothing and shows the error beside the list" do
     note   = create_note("t_cn_invalid")
     before = CrdtNote.state(note.id)
-    bad = [
-      [note.id,      { field: "id", value: "x" },                                 /Field must be one of title, body/],
-      [note.id,      { field: "title", value: "   " },                            /Title is required/],
-      [note.id,      { field: "title", value: "x" * (CrdtNote::TITLE_MAX + 1) },  /Title must be at most #{CrdtNote::TITLE_MAX}/],
-      [note.id,      { field: "body", value: "x" * (CrdtNote::BODY_MAX + 1) },    /Body must be at most #{CrdtNote::BODY_MAX}/],
-      ["t_cn_nope",  { field: "title", value: "x" },                              /No note with id t_cn_nope/]
-    ]
-    bad.each do |id, params, pattern|
-      patch crdt_note_path(id), params: params
-      assert_redirected_to crdt_notes_path
-      follow_redirect!
-      assert_match pattern, flash[:alert].to_s
+    { "title" => ["   ", "x" * (CrdtNote::TITLE_MAX + 1)], "body" => ["x" * (CrdtNote::BODY_MAX + 1)] }.each do |field, values|
+      values.each do |value|
+        patch_field(note, field, value)
+        assert_response :unprocessable_entity
+        assert_split detail: /1 error.*#{field.capitalize}/m
+        # The heading keeps the stored title, the field keeps the typed text.
+        assert_select "#detail h2", text: "t_cn_invalid"
+        assert_select "#edit-#{field} [name=value][aria-invalid=true]", 1
+        assert_select "#edit-title input[value=?]", value if field == "title" && value.strip.present?
+      end
     end
 
-    post crdt_notes_path, params: { title: " ", body: "x" }
-    follow_redirect!
-    assert_match(/Title is required/, flash[:alert].to_s)
+    patch_field(note, "id", "x")
+    assert_redirected_to crdt_note_path(note)
+    assert_match(/Field must be one of title, body/, flash[:alert])
 
-    assert_equal %w[t_cn_invalid Body\ stays.], note.reload.attributes.values_at("title", "body")
+    assert_equal ["t_cn_invalid", "Body stays."], note.reload.values_at(:title, :body)
     assert_equal before, CrdtNote.state(note.id)
   end
 
-  test "POST adds a note with a server-made id and DELETE removes it" do
+  test "a new note gets an id from the server and a delete removes it" do
+    get new_crdt_note_path
+    assert_split detail: /New note/
+
     marker = "t_cn_#{SecureRandom.hex(4)}"
-    post crdt_notes_path, params: { title: "#{marker} cairn", body: "Rebuilt the cairn.", id: "client-id" }
-    assert_redirected_to crdt_notes_path
-    note = CrdtNote.find_by(title: "#{marker} cairn")
+    post crdt_notes_path, params: { crdt_note: { title: marker, body: "Rebuilt the cairn.", id: "client-id" } }
+    note = CrdtNote.find_by(title: marker)
     assert note
     @ids << note.id
     assert_match(/\Anote-\h{8}\z/, note.id)
-    follow_redirect!
-    assert_match(/\AAdded #{note.id}\. State is \d+ bytes\.\z/, flash[:notice].to_s)
+    assert_redirected_to crdt_note_path(note)
 
-    delete crdt_note_path(note.id)
+    delete crdt_note_path(note)
     assert_redirected_to crdt_notes_path
-    follow_redirect!
-    assert_match(/Deleted #{note.id}/, flash[:notice].to_s)
     assert_nil CrdtNote.find_by(id: note.id)
     assert_nil CrdtNote.state_size(note.id)
+  end
 
-    delete crdt_note_path(note.id)
-    follow_redirect!
-    assert_match(/No note with id #{note.id}/, flash[:alert].to_s)
+  test "an invalid new note keeps the typed text" do
+    post crdt_notes_path, params: { crdt_note: { title: " ", body: "typed" } }
+    assert_response :unprocessable_entity
+    assert_split detail: /1 error/
+    assert_select "#note-form textarea", text: "typed"
+  end
+
+  test "an unknown id answers 404 beside the list" do
+    get crdt_note_path("t_cn_nope")
+    assert_response :not_found
+    assert_split detail: /No note has this id/
+    patch crdt_note_path("t_cn_nope"), params: { field: "title", value: "x" }
+    assert_response :not_found
+    delete crdt_note_path("t_cn_nope")
+    assert_response :not_found
   end
 
   test "crdt_state returns the loro snapshot of one note" do

@@ -1,0 +1,45 @@
+<%= render layout: "shared/detail_header", locals: { back: stored_files_path, esc: true } do %>
+  <% if @body %>
+    <%= link_to download_stored_file_path(@file), class: "btn pointer-coarse:h-11", data: { turbo: false, variant: "outline", size: "sm" } do %><i class="ti ti-download"></i>Download<% end %>
+  <% end %>
+  <%= button_to stored_file_path(@file), method: :delete, form: { data: { turbo_frame: "_top", turbo_confirm: "Delete this file?" } },
+        class: "btn text-destructive pointer-coarse:h-11", data: { variant: "ghost", size: "sm" } do %><i class="ti ti-trash"></i>Delete<% end %>
+<% end %>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <div class="mx-auto w-full max-w-3xl space-y-8 px-6 py-8">
+    <%= render "shared/flash" %>
+    <div class="space-y-2">
+      <h2 class="text-2xl font-semibold tracking-tight text-balance wrap-anywhere"><%= @file.filename %></h2>
+      <p class="font-mono text-sm text-muted-foreground wrap-anywhere"><%= [@file.content_type, number_to_human_size(@file.byte_size.to_i), @file.uploaded_at].compact_blank.join(" · ") %></p>
+    </div>
+    <section class="space-y-2" id="preview">
+      <% if @body.nil? %>
+        <div class="alert" data-variant="destructive" role="alert">
+          <i class="ti ti-alert-circle"></i>
+          <h2>The kv engine has no body for this file</h2>
+        </div>
+      <% elsif (text = text_preview(@file, @body)) %>
+        <h3 class="text-sm font-medium">Preview<% if @body.bytesize > StoredFilesHelper::PREVIEW_BYTES %> <span class="font-normal text-muted-foreground">the first 4 KB of <%= number_to_human_size(@body.bytesize) %></span><% end %></h3>
+        <pre class="whitespace-pre-wrap wrap-anywhere"><code><%= text %></code></pre>
+      <% elsif StoredFilesHelper::IMAGE_TYPES.include?(@file.content_type) %>
+        <h3 class="text-sm font-medium">Preview</h3>
+        <%= tag.img src: download_stored_file_path(@file), alt: "Preview of #{@file.filename}", loading: "lazy", class: "max-h-80 max-w-full rounded-md border object-contain" %>
+      <% else %>
+        <p class="text-sm text-muted-foreground">No preview for <code><%= @file.content_type %></code>.</p>
+      <% end %>
+    </section>
+    <section class="space-y-2">
+      <h3 class="text-sm font-medium">Metadata <span class="font-normal text-muted-foreground">one typed row in <code>stored_files</code></span></h3>
+      <table class="table" id="metadata">
+        <tbody>
+          <% @file.attributes.each do |column, value| %><tr><td class="text-muted-foreground"><%= column %></td><td class="w-full font-mono text-xs whitespace-normal wrap-anywhere"><%= value %></td></tr><% end %>
+        </tbody>
+      </table>
+    </section>
+    <section class="space-y-2">
+      <h3 class="text-sm font-medium">Body <span class="font-normal text-muted-foreground">one Base64 value in <code>file_blobs</code>, with the same id as its key</span></h3>
+      <pre class="whitespace-pre-wrap wrap-anywhere"><code><%= FileBlob.read_sql(@file.id) %></code></pre>
+    </section>
+  </div>
+</div>
+<%= render "shared/query_line", sql: StoredFile.where(id: @file.id).limit(1).to_sql, rows: 1 %>

@@ -1,0 +1,16 @@
+<header class="shrink-0 space-y-1.5 border-b px-3 py-2">
+  <%= form_with url: stored_files_path, multipart: true, id: "upload", class: "flex flex-wrap items-center gap-2", data: { turbo_frame: "_top" } do |f| %>
+    <%= f.file_field :file, class: "input h-8 min-w-40 flex-1 pointer-coarse:h-11", required: true, "aria-label": "File to store" %>
+    <%= f.button "Upload", type: :submit, name: nil, class: "btn pointer-coarse:h-11", data: { size: "sm" } %>
+  <% end %>
+  <p class="text-xs text-muted-foreground">Max <%= number_to_human_size(StoredFile::MAX_BYTES) %>, because the WAL caps a write at about 2 MB.</p>
+</header>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <% @files.each do |file| %>
+    <%= render "shared/row", href: stored_file_path(file), current: file.id == @file&.id,
+          icon: tag.i(class: "ti #{file_icon(file.content_type)} shrink-0 text-muted-foreground group-aria-[current=page]:text-foreground", "aria-hidden": true),
+          title: file.filename, meta: file.content_type, aside: number_to_human_size(file.byte_size.to_i) %>
+  <% end %>
+  <% if @files.empty? %><p class="px-3 py-6 text-sm">No files yet. Pick one above and upload it.</p><% end %>
+</div>
+<%= render "shared/query_line", sql: @list.to_sql, rows: @files.size %>

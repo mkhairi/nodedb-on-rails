@@ -1,39 +1,63 @@
 class StoredFilesController < ApplicationController
+  layout "split"
+
+  # Every page shows the list beside the detail pane.
+  before_action :load_list, except: :download
+  before_action :set_file, only: %i[show download destroy]
+
   def index
-    @files = StoredFile.order(uploaded_at: :desc).to_a
     @usage = StoredFile.usage
   end
 
   def create
     upload = params[:file]
-    if upload.blank?
-      redirect_to(stored_files_path, alert: "Pick a file first.") and return
-    end
+    return reject("Pick a file first.") unless upload.respond_to?(:read)
     if upload.size > StoredFile::MAX_BYTES
-      redirect_to(stored_files_path,
-        alert: "Too large (#{helpers.number_to_human_size(upload.size)}). " \
-               "Max #{helpers.number_to_human_size(StoredFile::MAX_BYTES)} — " \
-               "single kv value, NodeDB WAL caps writes at ~2 MB.") and return
+      return reject("Too large (#{helpers.number_to_human_size(upload.size)}). " \
+                    "Max #{helpers.number_to_human_size(StoredFile::MAX_BYTES)}: " \
+                    "the body is one kv value, and NodeDB's WAL caps a write at about 2 MB.")
     end
 
     file = StoredFile.store!(upload)
-    redirect_to stored_files_path, notice: "Stored #{file.filename}."
+    redirect_to stored_file_path(file), notice: "Stored #{file.filename}."
   rescue ActiveRecord::RecordInvalid => e
-    redirect_to stored_files_path, alert: e.message
+    reject(e.message)
   end
 
   def show
-    file = StoredFile.find(params[:id])
-    body = file.body
-    if body.nil?
-      redirect_to(stored_files_path, alert: "Blob missing for #{file.filename}.") and return
-    end
-    send_data body, filename: file.filename, type: file.content_type,
-                    disposition: params[:inline] ? "inline" : "attachment"
+    @body = @file.body
+  end
+
+  # Always an attachment. An uploaded page that renders here runs its scripts
+  # with the rights of this app.
+  def download
+    body = @file.body
+    return redirect_to(stored_file_path(@file), alert: "The kv engine has no body for this file.") if body.nil?
+
+    send_data body, filename: @file.filename, type: @file.content_type, disposition: "attachment"
   end
 
   def destroy
-    StoredFile.find(params[:id]).purge!
-    redirect_to stored_files_path, notice: "Deleted.", status: :see_other
+    @file.purge!
+    redirect_to stored_files_path, notice: "Deleted #{@file.filename}.", status: :see_other
+  end
+
+  private
+
+  def load_list
+    @list  = StoredFile.order(uploaded_at: :desc)
+    @files = @list.to_a
+  end
+
+  def set_file
+    @file = StoredFile.find_by(id: params[:id].to_s)
+    return if @file
+
+    load_list unless @files
+    render_missing StoredFile, "file", back: stored_files_path
+  end
+
+  def reject(message)
+    redirect_to stored_files_path, alert: message
   end
 end
