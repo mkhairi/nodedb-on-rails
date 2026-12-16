@@ -36,6 +36,11 @@ class SparseDocsControllerTest < ActionDispatch::IntegrationTest
     refute_select ".alert"
   end
 
+  test "the search is one top-level SELECT ordered by the score" do
+    assert_equal "SELECT id, title, sparse_score(terms, '{0: 1.0}') AS score FROM sparse_docs ORDER BY score DESC LIMIT 5",
+                 SparseDoc.search_sql({ 0 => 1.0 })
+  end
+
   test "a query ranks docs by dot product and lists the unknown words" do
     strong = create_doc("t_sp_strong", "backup " * 9)
     weak   = create_doc("t_sp_weak", "backup " * 6 + "security")
