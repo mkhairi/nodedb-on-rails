@@ -1,69 +1,44 @@
-<% content_for :toolbar do %>
-  <%= render layout: "shared/toolbar", locals: { icon: "ti-affiliate", title: "3D graph", engine: "PageRank" } do %><% end %>
+<%= render layout: "shared/detail_header", locals: { back: social_nodes_path, esc: true } do %>
+  <span class="text-sm font-medium">3D graph</span>
+  <button type="button" id="graph3d-reset" class="btn pointer-coarse:h-11" data-variant="outline" data-size="sm" hidden><i class="ti ti-refresh"></i>Global PageRank</button>
 <% end %>
-<% if @error %>
-  <div class="alert mt-4" role="alert" data-variant="destructive">
-    <i class="ti ti-alert-circle"></i>
-    <h2><%= @error %></h2>
-  </div>
-<% end %>
-
-<% if @stats %>
-  <div class="card mt-4">
-    <header>
-      <h2>Graph stats</h2>
-      <div class="card-action text-sm text-muted-foreground">SHOW GRAPH STATS — persistent O(1) edge-store counters</div>
-    </header>
-    <section>
-      <div class="grid gap-4 md:grid-cols-4">
-        <div>
-          <div class="text-muted-foreground">Nodes</div>
-          <div class="text-3xl font-semibold"><%= @stats["node_count"] %></div>
-        </div>
-        <div>
-          <div class="text-muted-foreground">Edges</div>
-          <div class="text-3xl font-semibold"><%= @stats["edge_count"] %></div>
-        </div>
-        <div>
-          <div class="text-muted-foreground">Distinct labels</div>
-          <div class="text-3xl font-semibold"><%= @stats["distinct_label_count"] %></div>
-        </div>
-        <div>
-          <div class="text-muted-foreground">Label breakdown</div>
-          <% if @stats_labels.any? %>
-            <div class="mt-1 flex flex-wrap gap-1">
-              <% @stats_labels.each do |entry| %>
-                <span class="badge" data-variant="secondary"><%= entry["label"] %> · <%= entry["count"] %></span>
-              <% end %>
-            </div>
-          <% else %>
-            <span class="text-muted-foreground">—</span>
-          <% end %>
-        </div>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <% if @error %>
+    <div class="px-6 pt-6">
+      <div class="alert" role="alert" data-variant="destructive">
+        <i class="ti ti-alert-circle"></i>
+        <h2><%= @error %></h2>
       </div>
-    </section>
-  </div>
-<% end %>
-
-<div class="card mt-4">
-  <header>
-    <h2>Follow graph in 3D</h2>
-    <p id="graph3d-status" class="text-sm text-muted-foreground">
-      Node size and colour show the global PageRank. Click a person to rerun PageRank personalized to them.
-    </p>
-  </header>
-  <section class="p-0">
-    <div class="relative">
-      <div id="graph3d" class="h-[70dvh] min-h-[520px] w-full overflow-hidden"
-           data-graph-url="<%= graph_social_nodes_path(format: :json) %>"
-           data-recommend-url="<%= recommend_social_nodes_path(format: :json) %>"></div>
-      <button type="button" id="graph3d-reset" class="btn absolute right-3 top-3" data-variant="secondary" hidden>
-        <i class="ti ti-refresh mr-1"></i> Global PageRank
-      </button>
     </div>
-  </section>
+  <% end %>
+  <p id="graph3d-status" role="status" class="px-6 py-3 text-sm text-muted-foreground">
+    Node size and colour show the global PageRank. Click a person to rerun PageRank personalized to them.
+  </p>
+  <div id="graph3d" class="h-[60dvh] min-h-80 w-full overflow-hidden bg-[#0f172a]"
+       data-graph-url="<%= graph_social_nodes_path(format: :json) %>"
+       data-recommend-url="<%= recommend_social_nodes_path(format: :json) %>"></div>
+  <div class="mx-auto w-full max-w-3xl space-y-8 px-6 py-8">
+    <% if @stats %>
+      <section class="space-y-2" id="graph-stats">
+        <h3 class="text-sm font-medium">Graph stats <span class="font-normal text-muted-foreground"><code>SHOW GRAPH STATS</code></span></h3>
+        <dl class="flex flex-wrap gap-x-10 gap-y-4">
+          <% { "Nodes" => @stats["node_count"], "Edges" => @stats["edge_count"], "Labels" => @stats["distinct_label_count"] }.each do |label, count| %>
+            <div><dt class="text-sm text-muted-foreground"><%= label %></dt><dd class="text-2xl font-semibold tabular-nums"><%= count %></dd></div>
+          <% end %>
+          <% if @stats_labels.any? %>
+            <div><dt class="text-sm text-muted-foreground">Edges per label</dt><dd class="flex flex-wrap gap-1 pt-1.5"><% @stats_labels.each do |entry| %><span class="badge" data-variant="secondary"><%= entry["label"] %> · <%= entry["count"] %></span><% end %></dd></div>
+          <% end %>
+        </dl>
+      </section>
+    <% end %>
+    <% if @ranks.any? %>
+      <section class="space-y-2">
+        <h3 class="text-sm font-medium">Global PageRank</h3>
+        <%= render "ranks", nodes: @nodes, ranks: @ranks %>
+      </section>
+    <% end %>
+  </div>
 </div>
-
 <script id="force-graph-cdn"
         src="https://cdn.jsdelivr.net/npm/3d-force-graph@1.80.3/dist/3d-force-graph.min.js"
         integrity="sha384-OBdwl5jfJ4mWfhK8CZ/4kcZ3HjfDy0xpNfoOOjWyKysRqQegTQkzYyNyFZXH26ya"
@@ -147,6 +122,7 @@
     });
 
     const start = () => {
+      if (!el.isConnected) return; // the pane changed while the library loaded
       try {
         graph = new ForceGraph3D(el)
           .width(el.clientWidth).height(el.clientHeight)
@@ -170,43 +146,20 @@
       timer = setInterval(() => load().catch(showError), 5000);
       resizer = new ResizeObserver(() => graph.width(el.clientWidth).height(el.clientHeight));
       resizer.observe(el);
-      // Stop polling and free the WebGL context when Turbo swaps the page.
-      document.addEventListener("turbo:before-render", () => {
+      // Stop polling and free the WebGL context when Turbo swaps the page or
+      // the pane.
+      const stop = () => {
+        if (!alive) return;
         alive = false;
         clearInterval(timer);
         resizer.disconnect();
         graph._destructor();
-      }, { once: true });
+      };
+      ["turbo:before-render", "turbo:before-frame-render"].forEach(type => document.addEventListener(type, stop, { once: true }));
     };
 
     if (window.ForceGraph3D) start();
     else document.getElementById("force-graph-cdn").addEventListener("load", start, { once: true });
   })();
 </script>
-
-<% sorted = @nodes.sort_by { |n| -(@pagerank[n.id] || 0.0) } %>
-<% max = sorted.map { |n| @pagerank[n.id] || 0.0 }.max || 1.0 %>
-<% max = 1.0 if max.zero? %>
-
-<div class="card mt-4">
-  <div class="table-container">
-    <table class="table">
-      <thead><tr><th>Node</th><th>Name</th><th>Score</th><th>Bar</th></tr></thead>
-      <tbody>
-      <% sorted.each do |n| %>
-        <% score = @pagerank[n.id] || 0.0 %>
-        <tr>
-          <td><code><%= n.id %></code></td>
-          <td><%= n.name %></td>
-          <td><span class="badge" data-variant="secondary"><%= score.round(5) %></span></td>
-          <td style="width: 30%;">
-            <div class="h-2 w-full overflow-hidden rounded-full bg-muted">
-              <div class="h-full rounded-full bg-primary" style="width: <%= ((score / max) * 100).round %>%"></div>
-            </div>
-          </td>
-        </tr>
-      <% end %>
-      </tbody>
-    </table>
-  </div>
-</div>
+<%= render "shared/query_line", sql: SocialNode.pagerank_sql, rows: @ranks.size unless @error %>
