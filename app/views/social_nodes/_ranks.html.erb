@@ -1,4 +1,5 @@
-<%# People by PageRank, highest first. locals: nodes, ranks. %>
+<%# People by PageRank, highest first. locals: nodes, ranks.
+    Reads @names. %>
 <% sorted = nodes.sort_by { |node| -(ranks[node.id] || 0.0) } %>
 <% max = sorted.map { |node| ranks[node.id] || 0.0 }.max.to_f.nonzero? || 1.0 %>
 <table class="table" id="ranks">

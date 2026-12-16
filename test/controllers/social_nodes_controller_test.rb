@@ -96,7 +96,7 @@ class SocialNodesControllerTest < ActionDispatch::IntegrationTest
     assert_select "#detail #graph3d[data-graph-url][data-recommend-url]", 1
     assert_select "#graph-stats dd", text: SocialNode.graph_stats.first["edge_count"].to_s
     assert_select "#ranks tbody tr", SocialNode.count
-    assert_select "#detail .query-line code", text: SocialNode.pagerank_sql
+    assert_select "#detail .query-line code", text: "GRAPH ALGO PAGERANK ON social_nodes DAMPING 0.85 ITERATIONS 20 TOLERANCE 0.0001"
   end
 
   test "the recommendations rank everybody but the seed" do
@@ -111,7 +111,7 @@ class SocialNodesControllerTest < ActionDispatch::IntegrationTest
       assert_select "#ranks tbody tr", SocialNode.count - 1
       # Ben is the only person ann follows.
       assert_select "#ranks tbody tr:first-child a[href=?]", social_node_path(ids["ben"]), 1
-      assert_select "#detail .query-line code", text: SocialNode.pagerank_sql(seed: ids["ann"])
+      assert_select "#detail .query-line code", text: /PERSONALIZATION \{"#{ids["ann"]}":1\.0\}\z/
     end
   end
 
@@ -133,6 +133,13 @@ class SocialNodesControllerTest < ActionDispatch::IntegrationTest
     ensure
       SocialNode.singleton_class.send(:remove_method, query)
     end
+  end
+
+  test "an unknown seed says that the ranking has no seed" do
+    get recommend_social_nodes_path, params: { seed: "nobody-#{SecureRandom.hex(3)}" }
+    assert_split detail: /No person has this id/
+    get recommend_social_nodes_path, params: { seed: SocialNode.first.id }
+    assert_select "#recommendations p", 0
   end
 
   test "the 3D graph reports an error beside the list" do

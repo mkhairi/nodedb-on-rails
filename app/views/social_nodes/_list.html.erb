@@ -1,10 +1,10 @@
-<% failed = @error && @nodes.empty? %>
+<% failed = @names.nil? %>
 <header class="flex h-12 shrink-0 items-center gap-1 border-b px-3 text-sm">
   <span class="mr-auto truncate text-muted-foreground"><%= failed ? "People" : pluralize(@nodes.size, "person") %></span>
   <% [["3D graph", graph_social_nodes_path, "ti-cube-3d-sphere"], ["Recommendations", recommend_social_nodes_path, "ti-sparkles"]].each do |label, path, icon| %>
     <%= link_to path, class: "btn pointer-coarse:h-11 aria-[current=page]:bg-muted", title: label, "aria-current": (current_page?(path) ? "page" : nil),
           data: { turbo_frame: "detail", variant: "ghost", size: "sm" } do %>
-      <i class="ti <%= icon %>"></i><span class="@max-sm:sr-only"><%= label %></span>
+      <i class="ti <%= icon %>" aria-hidden="true"></i><span class="@max-sm:sr-only"><%= label %></span>
     <% end %>
   <% end %>
 </header>

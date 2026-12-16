@@ -22,6 +22,7 @@
     <% elsif @seed %>
       <section class="space-y-2" id="recommendations">
         <h3 class="text-sm font-medium">Closest to <%= @names[@seed] || @seed %></h3>
+        <% unless @names.key?(@seed) %><p class="text-sm text-muted-foreground">No person has this id, so the ranking has no seed.</p><% end %>
         <% others = @nodes.reject { |node| node.id == @seed } %>
         <% if others.any? %><%= render "ranks", nodes: others, ranks: @ranks %><% else %><p class="text-sm">No other people to rank.</p><% end %>
       </section>

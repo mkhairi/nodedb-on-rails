@@ -1,5 +1,5 @@
 <%= render layout: "shared/detail_header", locals: { back: social_nodes_path, esc: true } do %>
-  <span class="text-sm font-medium">3D graph</span>
+  <h2 class="text-sm font-medium">3D graph</h2>
   <button type="button" id="graph3d-reset" class="btn pointer-coarse:h-11" data-variant="outline" data-size="sm" hidden><i class="ti ti-refresh"></i>Global PageRank</button>
 <% end %>
 <div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
@@ -39,10 +39,6 @@
     <% end %>
   </div>
 </div>
-<script id="force-graph-cdn"
-        src="https://cdn.jsdelivr.net/npm/3d-force-graph@1.80.3/dist/3d-force-graph.min.js"
-        integrity="sha384-OBdwl5jfJ4mWfhK8CZ/4kcZ3HjfDy0xpNfoOOjWyKysRqQegTQkzYyNyFZXH26ya"
-        crossorigin="anonymous"></script>
 <script>
   (() => {
     const el = document.getElementById("graph3d");
@@ -121,8 +117,20 @@
       status.textContent = "Global PageRank. Click a person to personalize it.";
     });
 
+    // 1.2 MB, so it loads with the first graph and stays for the next ones.
+    const library = () => window.nodedbForceGraph ||= new Promise((resolve, reject) => {
+      document.head.append(Object.assign(document.createElement("script"), {
+        src: "https://cdn.jsdelivr.net/npm/3d-force-graph@1.80.3/dist/3d-force-graph.min.js",
+        integrity: "sha384-OBdwl5jfJ4mWfhK8CZ/4kcZ3HjfDy0xpNfoOOjWyKysRqQegTQkzYyNyFZXH26ya",
+        crossOrigin: "anonymous",
+        onload: resolve,
+        onerror: () => { window.nodedbForceGraph = null; reject(); }
+      }));
+    });
+
     const start = () => {
       if (!el.isConnected) return; // the pane changed while the library loaded
+      reset.hidden = true; // a cached page can show it
       try {
         graph = new ForceGraph3D(el)
           .width(el.clientWidth).height(el.clientHeight)
@@ -146,20 +154,22 @@
       timer = setInterval(() => load().catch(showError), 5000);
       resizer = new ResizeObserver(() => graph.width(el.clientWidth).height(el.clientHeight));
       resizer.observe(el);
-      // Stop polling and free the WebGL context when Turbo swaps the page or
-      // the pane.
+      // Stop polling and free the WebGL context once the graph has left the
+      // page. Turbo also fires page events right after it swaps in this pane,
+      // so check the element and not the event.
+      const events = ["turbo:render", "turbo:frame-render"];
       const stop = () => {
-        if (!alive) return;
+        if (el.isConnected) return;
+        events.forEach(type => document.removeEventListener(type, stop));
         alive = false;
         clearInterval(timer);
         resizer.disconnect();
         graph._destructor();
       };
-      ["turbo:before-render", "turbo:before-frame-render"].forEach(type => document.addEventListener(type, stop, { once: true }));
+      events.forEach(type => document.addEventListener(type, stop));
     };
 
-    if (window.ForceGraph3D) start();
-    else document.getElementById("force-graph-cdn").addEventListener("load", start, { once: true });
+    library().then(start, () => { status.textContent = "The 3D library did not load."; });
   })();
 </script>
 <%= render "shared/query_line", sql: SocialNode.pagerank_sql, rows: @ranks.size unless @error %>

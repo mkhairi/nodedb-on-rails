@@ -2,7 +2,7 @@ class SocialNodesController < ApplicationController
   layout "split"
 
   # Every page shows the list beside the detail pane. graph and recommend load
-  # it in their own rescue, so they can report that it did not load.
+  # it inside the action, so their rescue reports a list that did not load.
   before_action :load_list, except: %i[graph recommend]
   before_action :set_node, only: %i[show destroy]
 
