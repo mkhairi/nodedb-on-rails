@@ -1,108 +1,73 @@
-<% content_for :toolbar do %>
-  <%= render layout: "shared/toolbar", locals: { icon: "ti-vector-triangle", title: "Vector search", engine: "vector" } do %>
-    <%= link_to hybrid_embeddings_path, class: "btn pointer-coarse:h-11", data: { variant: "outline", size: "sm" } do %><i class="ti ti-arrows-join"></i><span class="max-sm:sr-only">Hybrid search</span><% end %>
-  <% end %>
+<% content_for :lead do %>
+  <div id="vector3d" class="h-[45%] min-h-64 shrink-0 overflow-hidden border-b bg-[#0f172a] max-lg:h-64"
+       data-points-url="<%= embeddings_path(format: :json) %>"
+       data-search-url="<%= search_embeddings_path(format: :json) %>"></div>
 <% end %>
-<p class="max-w-[75ch] text-sm text-muted-foreground">NodeDB vector engine · <code>embeddings</code> · dim 3 · index declared <code>METRIC cosine</code>. The distance shown is the cosine distance.</p>
-
-<% if @error %>
-  <div class="alert mt-4" role="alert">
-    <i class="ti ti-alert-circle"></i>
-    <h2><%= @error %></h2>
-  </div>
-<% end %>
-
-<div class="alert mt-4 mb-0" role="alert">
-  <i class="ti ti-info-circle"></i>
-  <h2>Fixed seed catalog</h2>
-  <section>
-    <p>
-      NodeDB <code>SEARCH … USING VECTOR()</code> returns
-      <code>id</code>, <code>_surrogate</code>, <code>distance</code> and
-      the document fields. The catalog below is the fixed seed set. Works
-      identically over pgwire and native.
-    </p>
-  </section>
-</div>
-
-<% if @by_topic_sql %>
-  <%= render "shared/use_case",
-        title: "article catalog for semantic search",
-        scenario: "A docs site stores one embedding per article. The title and the topic are undeclared fields of the same schemaless document, so the catalog needs no schema change to gain a field. Readers browse by topic with plain SQL and search by meaning through the vector index. On this build a cosine index ranks by squared L2 distance, so results rank by L2.",
-        features: ["schemaless collection", "undeclared fields", "GROUP BY", "CREATE VECTOR INDEX", "SEARCH ... USING VECTOR"],
-        queries: [
-          ["Articles per topic", Embedding::TOPIC_COUNTS_SQL],
-          ["Articles in one topic#{' (example topic)' unless @topic}", @by_topic_sql],
-          ["Nearest-neighbour search (example vector)", NodeDB::SQL::Vector.search(table: "embeddings", column: "embedding", embedding: [0.9, 0.1, 0.1], limit: 5)]
-        ] %>
-
-  <div class="card mt-4" id="by-topic">
-    <header><h2>Browse by topic</h2></header>
-    <section>
-      <div class="flex flex-wrap gap-2">
-        <% @topic_counts.each do |topic, count| %>
-          <%= link_to embeddings_path(topic: topic), class: "btn", data: { variant: (@topic == topic ? "secondary" : "outline"), size: "sm" } do %>
-            <%= topic %> <span class="badge ml-1" data-variant="outline"><%= count %></span>
-          <% end %>
-        <% end %>
-        <% if @topic_counts.empty? %>
-          <span class="text-muted-foreground">No topics yet. Run <code>bin/rails runner db/seeds.rb</code>.</span>
-        <% end %>
-      </div>
-      <% if @topic %>
-        <div class="table-container mt-4">
-          <table class="table">
-            <thead><tr><th>ID</th><th>Title</th><th>Topic</th></tr></thead>
-            <tbody>
-              <% @by_topic.each do |row| %>
-                <tr>
-                  <td><code><%= row["id"] %></code></td>
-                  <td><%= row["title"] %></td>
-                  <td><span class="badge" data-variant="outline"><%= row["topic"] %></span></td>
-                </tr>
-              <% end %>
-              <% if @by_topic.empty? %>
-                <tr><td colspan="3" class="text-muted-foreground text-center">No articles in this topic.</td></tr>
-              <% end %>
-            </tbody>
-          </table>
-        </div>
-      <% end %>
-    </section>
-  </div>
-<% end %>
-
-<div class="card mt-4">
-  <header>
-    <h2>Vector space in 3D</h2>
-    <p class="text-sm text-muted-foreground">
-      Each document sits at its embedding on the systems, ml and product axes. Move the sliders:
-      every change runs <code>SEARCH ... USING VECTOR</code> and links the query to its 5 nearest neighbours.
-    </p>
-  </header>
-  <section class="grid gap-4 lg:grid-cols-3">
-    <div class="min-w-0 lg:col-span-2">
-      <div id="vector3d" class="h-[460px] w-full overflow-hidden rounded-md 2xl:h-[600px]"
-           data-points-url="<%= embeddings_path(format: :json) %>"
-           data-search-url="<%= search_embeddings_path(format: :json) %>"></div>
-    </div>
-    <div class="grid min-w-0 content-start gap-3">
+<%= render layout: "shared/about", locals: {
+      title: "Article catalog for semantic search",
+      scenario: "A docs site stores one embedding per article. The title and the topic are undeclared fields of the same schemaless document, so the catalog needs no schema change to gain a field. Readers browse by topic with plain SQL and search by meaning through the vector index. On this build a cosine index ranks by squared L2 distance, so results rank by L2.",
+      features: ["schemaless collection", "undeclared fields", "GROUP BY", "CREATE VECTOR INDEX", "SEARCH ... USING VECTOR"]
+    } do %>
+  <section class="space-y-3" id="axes">
+    <h3 class="text-sm font-medium">Move the query</h3>
+    <p class="text-sm text-muted-foreground">Each article sits at its embedding on the systems, ml and product axes. Every change of a slider runs the search and links the query to its 5 nearest neighbours.</p>
+    <div class="grid gap-4 @lg:grid-cols-3">
       <% %w[systems ml product].each_with_index do |axis, i| %>
+        <% weight = (@vector || EmbeddingsController::EXAMPLE)[i] %>
         <div role="group" class="field">
-          <label for="vector3d-<%= axis %>"><%= axis %> <code data-axis-value="<%= i %>"><%= (@vector || [0.9, 0.1, 0.1])[i] %></code></label>
-          <input type="range" id="vector3d-<%= axis %>" data-axis="<%= i %>" min="0" max="1" step="0.01" value="<%= (@vector || [0.9, 0.1, 0.1])[i] %>" class="w-full">
+          <label for="vector3d-<%= axis %>"><%= axis %> <code data-axis-value="<%= i %>"><%= weight %></code></label>
+          <input type="range" id="vector3d-<%= axis %>" data-axis="<%= i %>" min="0" max="1" step="0.01" value="<%= weight %>" class="w-full">
         </div>
       <% end %>
-      <p id="vector3d-status" class="text-sm text-muted-foreground">Loading vectors...</p>
-      <ol id="vector3d-hits" class="grid gap-1 text-sm"></ol>
     </div>
+    <p id="vector3d-status" role="status" class="text-sm text-muted-foreground">Loading vectors...</p>
+    <ol id="vector3d-hits" class="grid gap-1 text-sm"></ol>
   </section>
-</div>
-
-<script id="force-graph-cdn"
-        src="https://cdn.jsdelivr.net/npm/3d-force-graph@1.80.3/dist/3d-force-graph.min.js"
-        integrity="sha384-OBdwl5jfJ4mWfhK8CZ/4kcZ3HjfDy0xpNfoOOjWyKysRqQegTQkzYyNyFZXH26ya"
-        crossorigin="anonymous"></script>
+  <section class="space-y-3" id="search">
+    <h3 class="text-sm font-medium">Nearest-neighbour search</h3>
+    <%= form_with url: search_embeddings_path, method: :get, class: "flex items-end gap-2" do |f| %>
+      <%= f.hidden_field :pane, value: "about" if params[:pane] == "about" %>
+      <div role="group" class="field flex-1">
+        <%= f.label :q, "Vector (3 numbers)" %>
+        <%= f.text_field :q, value: params[:q], class: "input", placeholder: "0.9, 0.1, 0.1", "aria-invalid": (true if @error) %>
+      </div>
+      <%= f.button "Search", type: :submit, name: nil, class: "btn", data: { variant: "outline" } %>
+    <% end %>
+    <% if @error %>
+      <div class="alert" role="alert" data-variant="destructive"><i class="ti ti-alert-circle"></i><h2><%= @error %></h2></div>
+    <% end %>
+    <pre><code><%= Embedding.nearest_sql(@vector || EmbeddingsController::EXAMPLE) %></code></pre>
+    <% if @vector && !@error %><%= render "neighbours", rows: @results %><% end %>
+  </section>
+  <section class="space-y-3" id="by-topic">
+    <h3 class="text-sm font-medium">Browse by topic</h3>
+    <pre><code><%= Embedding::TOPIC_COUNTS_SQL %></code></pre>
+    <div class="flex flex-wrap gap-2">
+      <% @topic_counts.each do |topic, count| %>
+        <%= link_to embeddings_path({ topic: topic, pane: params[:pane] }.compact), class: "btn pointer-coarse:h-11", "aria-current": ("true" if @topic == topic), data: { variant: (@topic == topic ? "secondary" : "outline"), size: "sm" } do %>
+          <%= topic %> <span class="font-mono text-xs text-muted-foreground"><%= count %></span>
+        <% end %>
+      <% end %>
+      <% if @topic_counts.empty? %><span class="text-sm text-muted-foreground">No topics yet.</span><% end %>
+    </div>
+    <pre><code><%= @by_topic_sql %></code></pre>
+    <% if @topic %>
+      <table class="table">
+        <thead><tr><th>Title</th><th>Id</th></tr></thead>
+        <tbody>
+          <% @by_topic.each do |row| %>
+            <tr>
+              <td class="whitespace-normal"><%= link_to row["title"].presence || "(untitled)", embedding_path(row["id"]), class: "underline underline-offset-4" %></td>
+              <td class="font-mono text-xs text-muted-foreground"><%= row["id"] %></td>
+            </tr>
+          <% end %>
+          <% if @by_topic.empty? %><tr><td colspan="2" class="text-muted-foreground">No articles in this topic.</td></tr><% end %>
+        </tbody>
+      </table>
+    <% end %>
+  </section>
+<% end %>
+<%= render "shared/force_graph" %>
 <script>
   (() => {
     const el = document.getElementById("vector3d");
@@ -146,6 +111,7 @@
     };
 
     const start = async () => {
+      if (!el.isConnected) return; // the pane changed while the library loaded
       try {
         graph = new ForceGraph3D(el)
           .width(el.clientWidth).height(el.clientHeight)
@@ -164,12 +130,12 @@
       resizer = new ResizeObserver(() => graph.width(el.clientWidth).height(el.clientHeight));
       resizer.observe(el);
       // alive = false drops any response that lands after teardown.
-      document.addEventListener("turbo:before-render", () => {
+      nodedb3d.onLeave(el, () => {
         alive = false;
         clearTimeout(debounce);
         resizer.disconnect();
         graph._destructor();
-      }, { once: true });
+      });
 
       try {
         const { points } = await json(el.dataset.pointsUrl);
@@ -191,85 +157,6 @@
       }
     };
 
-    if (window.ForceGraph3D) start();
-    else document.getElementById("force-graph-cdn").addEventListener("load", start, { once: true });
+    nodedb3d.load().then(start, () => { status.textContent = "The 3D library did not load."; });
   })();
 </script>
-
-<div class="grid items-start gap-4 mt-4 xl:grid-cols-2 xl:grid-rows-[auto_1fr]">
-  <div class="card">
-    <header><h2>Nearest-neighbour search</h2></header>
-    <section>
-      <%= form_with url: search_embeddings_path, method: :get, local: true, class: "flex gap-2" do |f| %>
-        <div class="flex-1">
-          <%= f.text_field :q, value: params[:q], class: "input", placeholder: "query vector e.g. 0.1, 0.2, 0.3" %>
-        </div>
-        <div><%= f.submit "Search", class: "btn" %></div>
-      <% end %>
-
-      <% if @results.any? %>
-        <div class="table-container mt-4">
-          <table class="table">
-            <thead><tr><th>#</th><th>Surrogate</th><th>Title</th><th class="text-end">Distance</th></tr></thead>
-            <tbody>
-              <% @results.each_with_index do |r, i| %>
-                <tr>
-                  <td class="text-muted-foreground"><%= i + 1 %></td>
-                  <td><code><%= r["surrogate"] %></code></td>
-                  <td class="whitespace-normal"><%= r["title"] || "(ad-hoc)" %></td>
-                  <td class="text-end"><code><%= r["distance"].round(4) rescue r["distance"] %></code></td>
-                </tr>
-              <% end %>
-            </tbody>
-          </table>
-        </div>
-      <% elsif params[:q].present? %>
-        <p class="text-muted-foreground mb-0 mt-4">No neighbours returned.</p>
-      <% end %>
-    </section>
-  </div>
-
-  <div class="card">
-    <header><h2>Add embedding</h2></header>
-    <section>
-      <%= form_with url: embeddings_path, method: :post, local: true, class: "grid gap-2 sm:grid-cols-2" do |f| %>
-        <div class="sm:col-span-2">
-          <%= f.text_field :title, class: "input", placeholder: "title" %>
-        </div>
-        <div>
-          <%= f.text_field :topic, class: "input", placeholder: "topic" %>
-        </div>
-        <div>
-          <%= f.text_field :embedding, class: "input", placeholder: "0.1, 0.2, 0.3" %>
-        </div>
-        <div class="sm:col-span-2">
-          <%= f.submit "Add", class: "btn w-full" %>
-        </div>
-      <% end %>
-      <p class="text-muted-foreground text-sm mt-2 mb-0">Added vectors are searchable but not listed in the seed catalog.</p>
-    </section>
-  </div>
-
-  <div class="card xl:col-start-2 xl:row-span-2 xl:row-start-1">
-    <header><h2>Seed catalog</h2></header>
-    <section>
-      <div class="table-container">
-        <table class="table">
-          <thead><tr><th>#</th><th>Title</th><th>Vector</th></tr></thead>
-          <tbody>
-            <% @catalog.each_with_index do |s, i| %>
-              <tr>
-                <td class="text-muted-foreground"><%= i %></td>
-                <td class="whitespace-normal"><%= s[:title] %></td>
-                <td><code>[<%= s[:vec].join(", ") %>]</code></td>
-              </tr>
-            <% end %>
-          </tbody>
-        </table>
-      </div>
-    </section>
-    <footer class="text-muted-foreground text-sm">
-      <p>The rows <code>db/seeds.rb</code> inserts. Search also returns embeddings added on this page.</p>
-    </footer>
-  </div>
-</div>

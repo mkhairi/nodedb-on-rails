@@ -1,0 +1,5 @@
+<%# The other searches, in the header of the list. Sparse search has its own
+    docs, so a click from one collection to the other also changes the list. %>
+<% sparse = controller_name == "sparse_docs" %>
+<%= render "shared/pane_link", label: "Hybrid search", path: hybrid_embeddings_path, icon: "ti-arrows-join", frame: ("_top" if sparse) %>
+<%= render "shared/pane_link", label: "Sparse search", path: sparse_docs_path(pane: "about"), icon: "ti-list-search", frame: ("_top" unless sparse) %>

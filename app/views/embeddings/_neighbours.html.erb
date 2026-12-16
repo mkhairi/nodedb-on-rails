@@ -1,0 +1,17 @@
+<%# Rows of a vector search, nearest first. locals: rows, current (id of the
+    open article, which gets no link). %>
+<table class="table">
+  <thead><tr><th>#</th><th>Title</th><th class="text-end">Cosine distance</th></tr></thead>
+  <tbody>
+    <% rows.each_with_index do |row, i| %>
+      <% title = row["title"].presence || "(untitled)" %>
+      <% here = row["id"] == local_assigns[:current] %>
+      <tr class="<%= "text-muted-foreground" if here %>">
+        <td class="text-muted-foreground"><%= i + 1 %></td>
+        <td class="whitespace-normal"><%= here ? "#{title} (this article)" : link_to(title, embedding_path(row["id"]), class: "underline underline-offset-4") %></td>
+        <td class="text-end font-mono text-xs tabular-nums"><%= row["distance"] ? number_with_precision(row["distance"], precision: 4) : "n/a" %></td>
+      </tr>
+    <% end %>
+    <% if rows.empty? %><tr><td colspan="3" class="text-muted-foreground">No neighbours returned.</td></tr><% end %>
+  </tbody>
+</table>

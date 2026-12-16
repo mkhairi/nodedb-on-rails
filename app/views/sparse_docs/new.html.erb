@@ -1,0 +1,15 @@
+<%= render "shared/form_header", back: sparse_docs_path, heading: "Add a doc", form: "doc-form" %>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <%= form_with model: @doc, url: sparse_docs_path, id: "doc-form", class: "mx-auto w-full max-w-3xl space-y-6 px-6 py-8", data: { turbo_frame: "_top" } do |f| %>
+    <%= render "shared/errors", record: @doc %>
+    <div role="group" class="field">
+      <%= f.label :title %>
+      <%= f.text_field :title, maxlength: SparseDoc::TITLE_MAX, class: "input", autofocus: true, placeholder: "Rust cache tuning", "aria-invalid": (true if @doc.errors[:title].any?) %>
+    </div>
+    <div role="group" class="field">
+      <%= f.label :body %>
+      <%= f.text_area :body, maxlength: SparseDoc::BODY_MAX, rows: 8, class: "textarea", placeholder: "Size the cache for read latency. The Rust client reuses the cache across queries.", "aria-invalid": (true if @doc.errors[:body].any?) %>
+    </div>
+    <p class="text-sm text-muted-foreground">The model counts the vocabulary words in the title and the body and stores the counts as a sparse vector.</p>
+  <% end %>
+</div>

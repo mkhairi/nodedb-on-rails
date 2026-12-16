@@ -39,6 +39,7 @@
     <% end %>
   </div>
 </div>
+<%= render "shared/force_graph" %>
 <script>
   (() => {
     const el = document.getElementById("graph3d");
@@ -117,17 +118,6 @@
       status.textContent = "Global PageRank. Click a person to personalize it.";
     });
 
-    // 1.2 MB, so it loads with the first graph and stays for the next ones.
-    const library = () => window.nodedbForceGraph ||= new Promise((resolve, reject) => {
-      document.head.append(Object.assign(document.createElement("script"), {
-        src: "https://cdn.jsdelivr.net/npm/3d-force-graph@1.80.3/dist/3d-force-graph.min.js",
-        integrity: "sha384-OBdwl5jfJ4mWfhK8CZ/4kcZ3HjfDy0xpNfoOOjWyKysRqQegTQkzYyNyFZXH26ya",
-        crossOrigin: "anonymous",
-        onload: resolve,
-        onerror: () => { window.nodedbForceGraph = null; reject(); }
-      }));
-    });
-
     const start = () => {
       if (!el.isConnected) return; // the pane changed while the library loaded
       reset.hidden = true; // a cached page can show it
@@ -154,22 +144,15 @@
       timer = setInterval(() => load().catch(showError), 5000);
       resizer = new ResizeObserver(() => graph.width(el.clientWidth).height(el.clientHeight));
       resizer.observe(el);
-      // Stop polling and free the WebGL context once the graph has left the
-      // page. Turbo also fires page events right after it swaps in this pane,
-      // so check the element and not the event.
-      const events = ["turbo:render", "turbo:frame-render"];
-      const stop = () => {
-        if (el.isConnected) return;
-        events.forEach(type => document.removeEventListener(type, stop));
+      nodedb3d.onLeave(el, () => {
         alive = false;
         clearInterval(timer);
         resizer.disconnect();
         graph._destructor();
-      };
-      events.forEach(type => document.addEventListener(type, stop));
+      });
     };
 
-    library().then(start, () => { status.textContent = "The 3D library did not load."; });
+    nodedb3d.load().then(start, () => { status.textContent = "The 3D library did not load."; });
   })();
 </script>
 <%= render "shared/query_line", sql: SocialNode.pagerank_sql, rows: @ranks.size unless @error %>

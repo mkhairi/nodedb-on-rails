@@ -44,14 +44,18 @@ class Embedding < ApplicationRecord
     "SELECT id, title, topic FROM #{table_name} WHERE topic = #{connection.quote(topic)} ORDER BY id"
   end
 
-  POINTS_SQL = "SELECT id, title, topic, embedding FROM embeddings".freeze
+  POINTS_SQL = "SELECT id, title, topic, embedding FROM embeddings ORDER BY title".freeze
 
-  # Every stored vector, for the 3D view. pgwire renders a vector as
+  # Every stored vector, for the list and the 3D view. pgwire renders a vector as
   # "[x,y,z]" text. The native transport returns an Array.
   def self.points
     connection.select_all(POINTS_SQL).map do |row|
       { id: row["id"], title: row["title"], topic: row["topic"], vec: parse_vector(row["embedding"]) }
     end
+  end
+
+  def self.nearest_sql(vector, limit: 5)
+    NodeDB::SQL::Vector.search(table: table_name, column: "embedding", embedding: vector, limit: limit)
   end
 
   def self.parse_vector(value)

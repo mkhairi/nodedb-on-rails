@@ -1,0 +1,18 @@
+<header class="flex h-12 shrink-0 items-center gap-1 border-b px-3 text-sm">
+  <span class="mr-auto truncate text-muted-foreground"><%= pluralize(@points.size, "article") %></span>
+  <%= render "shared/search_links" %>
+</header>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <% @points.each do |point| %>
+    <%= render "shared/row", href: embedding_path(point[:id]), current: point == @point,
+          icon: tag.i(class: "ti ti-file-text shrink-0 text-muted-foreground group-aria-[current=page]:text-foreground", "aria-hidden": true),
+          title: point[:title].presence || "(untitled)", meta: point[:topic].presence || "no topic", aside: point[:vec].join(", ") %>
+  <% end %>
+  <% if @points.empty? %>
+    <div class="space-y-3 px-3 py-6 text-sm">
+      <p>No articles yet.</p>
+      <%= link_to "Add the first one", new_embedding_path, class: "btn pointer-coarse:h-11", data: { turbo_frame: "detail", variant: "outline", size: "sm" } %>
+    </div>
+  <% end %>
+</div>
+<%= render "shared/query_line", sql: Embedding::POINTS_SQL, rows: @points.size %>
