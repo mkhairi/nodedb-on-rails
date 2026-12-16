@@ -1,0 +1,12 @@
+<%# Bar on top of a detail pane. locals: back (path that closes the pane),
+    esc (true if the Esc key closes it; leave it out on a form, where Esc
+    would drop the typed text). The block holds the actions. %>
+<header class="flex h-12 shrink-0 items-center gap-1 border-b px-3" data-open>
+  <%= link_to back, class: "btn pointer-coarse:size-11", "aria-label": "Close",
+        data: { variant: "ghost", size: "icon-sm", split_close: (local_assigns[:esc] ? "esc" : "") } do %>
+    <i class="ti ti-x max-lg:hidden"></i><i class="ti ti-arrow-left lg:hidden"></i>
+  <% end %>
+  <span class="mx-1 h-4 w-px bg-border" aria-hidden="true"></span>
+  <%= yield %>
+  <% if local_assigns[:esc] %><kbd class="kbd ml-auto max-lg:hidden pointer-coarse:hidden" title="Esc closes this pane">Esc</kbd><% end %>
+</header>

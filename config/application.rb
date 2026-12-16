@@ -19,5 +19,9 @@ module NodeDBSample
     config.autoload_lib(ignore: %w[assets tasks])
 
     config.action_controller.allow_forgery_protection = false
+
+    # Basecoat styles the direct children of .field, so an invalid input gets no
+    # wrapper. The form sets aria-invalid on it.
+    config.action_view.field_error_proc = ->(html, _) { html }
   end
 end

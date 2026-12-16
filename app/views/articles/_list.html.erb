@@ -1,0 +1,49 @@
+<header class="shrink-0 border-b" id="workflow">
+  <%= form_with url: articles_path, method: :get, class: "flex min-h-12 flex-wrap items-center gap-2 px-3 py-2" do |f| %>
+    <%= f.hidden_field :status, value: @filter[:status] if @filter[:status] %>
+    <div class="relative min-w-32 flex-1">
+      <i class="ti ti-search pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true"></i>
+      <%= f.search_field :q, value: @filter[:q], class: "input h-8 pl-8 pointer-coarse:h-11", placeholder: "Search title", "aria-label": "Search title" %>
+    </div>
+    <%= f.select :section, @sections, { selected: @filter[:section], include_blank: "All sections" },
+          { class: "select h-8 w-auto max-w-36 pointer-coarse:h-11 @max-xs:w-full @max-xs:max-w-none", "aria-label": "Section", onchange: "this.form.requestSubmit()" } %>
+  <% end %>
+  <nav aria-label="Status" class="button-group flex w-full px-3 pb-2">
+    <% [[nil, @status_counts.values.sum], *Article::STATUSES.map { |s| [s, @status_counts.fetch(s, 0)] }].each do |status, count| %>
+      <%= link_to articles_path(@filter.merge(status: status).compact), "aria-label": "#{status || "all"}, #{count}",
+            "aria-current": ("page" if @filter[:status] == status), data: { variant: "outline", size: "sm" },
+            class: "btn flex-auto px-2 text-xs pointer-coarse:h-11 aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground" do %>
+        <% if status %><i class="ti <%= ArticlesHelper::STATUS_LOOK[status].first %>" aria-hidden="true"></i><% end %>
+        <span class="<%= "@max-[22rem]:hidden" if status %>"><%= status || "All" %></span>
+        <span class="tabular-nums opacity-70"><%= count %></span>
+      <% end %>
+    <% end %>
+  </nav>
+</header>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <% @articles.each do |article| %>
+    <%= link_to article_path(article, @filter), data: { turbo_frame: "detail" }, "aria-current": ("page" if article.id == @article&.id),
+          class: "group flex flex-col gap-1 border-b px-3 py-2.5 outline-none transition-colors duration-100 hover:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground aria-[current=page]:bg-muted aria-[current=page]:shadow-[inset_2px_0_0_var(--color-foreground)] motion-reduce:transition-none" do %>
+      <span class="flex min-w-0 items-center gap-2">
+        <%= status_icon(article.status) %>
+        <span class="truncate text-sm font-medium"><%= article.title %></span>
+      </span>
+      <% if article.body.present? %>
+        <span class="line-clamp-2 text-sm text-muted-foreground group-aria-[current=page]:text-foreground @md:line-clamp-1"><%= article.body.squish %></span>
+      <% end %>
+      <span class="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground group-aria-[current=page]:text-foreground">
+        <span class="font-medium <%= status_color(article.status) %>"><%= article.status %></span>
+        <% if article.section.present? %><span aria-hidden="true">·</span><span class="truncate font-mono"><%= article.section %></span><% end %>
+        <span class="ml-auto hidden truncate pl-3 font-mono @md:inline"><%= article.id %></span>
+      </span>
+    <% end %>
+  <% end %>
+  <% if @articles.empty? %>
+    <div class="space-y-2 px-3 py-6 text-sm">
+      <p>No articles match.</p>
+      <% if @filter.any? %><%= link_to "Clear the filter", articles_path, class: "btn pointer-coarse:h-11", data: { variant: "outline", size: "sm" } %>
+      <% else %><%= link_to "Write the first one", new_article_path, class: "btn pointer-coarse:h-11", data: { turbo_frame: "detail", variant: "outline", size: "sm" } %><% end %>
+    </div>
+  <% end %>
+</div>
+<%= render "shared/query_line", sql: @list.to_sql, rows: @articles.size %>

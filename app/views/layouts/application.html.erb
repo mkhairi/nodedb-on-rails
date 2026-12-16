@@ -24,6 +24,56 @@
         mq.addEventListener("change", function (e) { if (!stored()) apply(e.matches ? "dark" : "light"); });
       })();
     </script>
+    <script>
+      // Split pages. In <head>, so Turbo runs it once.
+      (function () {
+        var KEY = "nodedb-split", root = document.documentElement;
+        function rows() { return document.querySelectorAll("#list-pane a[data-turbo-frame=detail]"); }
+        function current() { return document.querySelector("#list-pane a[data-turbo-frame=detail][aria-current]"); }
+
+        // The divider keeps its size. A double click resets it.
+        function size(v) { if (v >= 20 && v <= 50) root.style.setProperty("--split-size", v); }
+        try { size(localStorage.getItem(KEY)); } catch (e) {}
+        ["pointerup", "keyup", "dblclick"].forEach(function (type) {
+          document.addEventListener(type, function (e) {
+            if (!e.target.matches || !e.target.matches(".split > [role=separator]")) return;
+            if (type === "dblclick") {
+              var group = e.target.parentElement;
+              root.style.removeProperty("--split-size");
+              try { localStorage.removeItem(KEY); } catch (e) {}
+              return group.setSize(Number(getComputedStyle(group).getPropertyValue("--resizable-size")));
+            }
+            var v = e.target.getAttribute("aria-valuenow");
+            size(v);
+            try { localStorage.setItem(KEY, v); } catch (e) {}
+          });
+        });
+
+        // A click swaps only the detail pane, so mark the open row here and
+        // keep the focus on something visible.
+        document.addEventListener("turbo:frame-load", function (e) {
+          if (e.target.id !== "detail") return;
+          var last = current(), path = new URL(e.target.src, location).pathname;
+          rows().forEach(function (a) {
+            if (a.pathname === path) a.setAttribute("aria-current", "page");
+            else a.removeAttribute("aria-current");
+          });
+          document.querySelectorAll("#list-pane [role=alert]").forEach(function (a) { a.remove(); });
+          var close = e.target.querySelector("[data-split-close]");
+          if (!current() && last && last.offsetParent) last.focus();
+          else if (close && close.offsetParent && !document.getElementById("list-pane").offsetParent) close.focus();
+        });
+        document.addEventListener("turbo:load", function () {
+          var row = current();
+          if (row) row.scrollIntoView({ block: "nearest" });
+        });
+        document.addEventListener("keydown", function (e) {
+          if (e.key !== "Escape" || e.defaultPrevented || e.target.closest("input, textarea, select, dialog")) return;
+          var close = document.querySelector("#detail [data-split-close=esc]");
+          if (close) close.click();
+        });
+      })();
+    </script>
     <title>NodeDB On Rails</title>
     <%= csrf_meta_tags %>
     <link rel="stylesheet"
@@ -167,6 +217,23 @@
         overflow-wrap: anywhere;
       }
 
+      /* Split pages. --split-size is the size the visitor dragged to. A share
+         that is fine on a wide screen is too narrow on a laptop, so the list
+         has a floor. */
+      .split {
+        --resizable-size: var(--split-size, 30);
+        grid-template-columns: max(16rem, calc((100% - 1px) * var(--_resizable-value) * .01)) 1px minmax(0, 1fr);
+      }
+      @media (width < 80rem) {
+        .split { --resizable-size: var(--split-size, 40); }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        #detail > * { animation: pane-in 120ms ease-out; }
+        .query-line > summary { animation: query-in 400ms ease-out; }
+      }
+      @keyframes pane-in { from { opacity: 0; } }
+      @keyframes query-in { from { background: var(--accent); } }
+
       /* Badge text colours (the -600 shades) read too dark on a dark card:
          lighten each from Tailwind's own variable. */
       html.dark .text-blue-600   { color: color-mix(in oklab, var(--color-blue-600) 55%, white); }
@@ -224,7 +291,7 @@
                 ["info",      server_info_path,   "ti-server",           "Server info"]
               ].each do |slug, path, icon, label, subs| %>
                 <% sub_active = Array(subs).find { |_, sub_path| current_page?(sub_path) } %>
-                <% active = !sub_active && (current_page?(path) || (slug == "social" && controller_name == "social_nodes")) %>
+                <% active = !sub_active && (request.path == path || request.path.start_with?("#{path}/")) %>
                 <li>
                   <%= link_to path, "aria-current": (active ? "page" : nil) do %>
                     <i class="ti <%= icon %>"></i>
@@ -269,7 +336,10 @@
       </nav>
     </aside>
 
-    <main class="min-h-dvh flex flex-col">
+    <main class="<%= content_for?(:split) ? "h-dvh overflow-hidden" : "min-h-dvh" %> flex flex-col">
+      <% if content_for?(:split) %>
+      <%= yield :split %>
+      <% else %>
       <header class="flex items-center gap-2 border-b px-4 py-2 md:hidden">
         <button type="button" class="btn" data-variant="ghost" data-size="icon"
                 aria-label="Toggle sidebar"
@@ -287,46 +357,16 @@
       </header>
 
       <div class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 lg:px-8">
-        <% flash.each do |key, msg| %>
-          <% destructive = key.to_s == "alert" %>
-          <div class="alert mb-4" <%= 'data-variant="destructive"'.html_safe if destructive %> role="alert">
-            <i class="ti <%= destructive ? 'ti-alert-circle' : 'ti-check' %>"></i>
-            <h2><%= msg %></h2>
-          </div>
-        <% end %>
+        <%= render "shared/flash" %>
         <%= yield %>
       </div>
 
       <footer class="border-t px-4 py-4 lg:px-8">
         <div class="mx-auto flex w-full max-w-6xl flex-col items-center justify-between gap-2 text-sm text-muted-foreground lg:flex-row">
-          <ul class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
-            <li>
-              <a href="https://github.com/mkhairi/activerecord-nodedb-adapter"
-                 class="hover:underline">activerecord-nodedb-adapter</a>
-            </li>
-            <li>
-              <a href="https://github.com/mkhairi/nodedb-ruby"
-                 class="hover:underline">nodedb-ruby</a>
-            </li>
-            <li>
-              <a href="https://github.com/mkhairi/nodedb-on-rails"
-                 class="hover:underline">nodedb-on-rails</a>
-            </li>
-            <li>
-              <a href="https://github.com/mkhairi/activerecord-nodedb-adapter/issues?q=%22%5Bupstream%3ANodeDB%5D%22"
-                 class="hover:underline">bug tracker</a>
-            </li>
-            <li>
-              <a href="https://github.com/mkhairi/activerecord-nodedb-adapter/blob/main/docs/KNOWN_ISSUES.md"
-                 class="hover:underline">known issues</a>
-            </li>
-          </ul>
-          <ul class="flex items-center gap-4">
-            <li>Rails <%= Rails.version %></li>
-            <li>Ruby <%= RUBY_VERSION %></li>
-          </ul>
+          <%= render "shared/links" %>
         </div>
       </footer>
+      <% end %>
     </main>
   </body>
 </html>

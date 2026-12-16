@@ -1,36 +1,40 @@
-<%= form_with model: article, local: true, html: { class: "space-y-6" } do |f| %>
-  <% if article.errors.any? %>
-    <div class="alert" role="alert" data-variant="destructive">
-      <i class="ti ti-alert-circle"></i>
-      <h2><%= pluralize(article.errors.count, "error") %></h2>
-      <section>
-        <ul>
-          <% article.errors.full_messages.each { |m| %><li><%= m %></li><% } %>
-        </ul>
-      </section>
-    </div>
-  <% end %>
-
-  <div role="group" class="field">
-    <%= f.label :title %>
-    <%= f.text_field :title, class: "input" %>
-  </div>
-  <div role="group" class="field">
-    <%= f.label :body %>
-    <%= f.text_area :body, rows: 8, class: "textarea" %>
-  </div>
-  <div class="grid gap-4 md:grid-cols-2">
-    <div role="group" class="field">
-      <%= f.label :status %>
-      <%= f.select :status, Article::STATUSES, {}, { class: "select" } %>
-    </div>
-    <div role="group" class="field">
-      <%= f.label :section %>
-      <%= f.text_field :section, class: "input", placeholder: "deploy" %>
-    </div>
-  </div>
-  <div class="flex flex-wrap gap-2">
-    <%= f.submit class: "btn" %>
-    <%= link_to "Cancel", articles_path, class: "btn", data: { variant: "outline" } %>
+<% back = article.persisted? ? article_path(article, @filter) : articles_path(@filter) %>
+<%= render layout: "shared/detail_header", locals: { back: back } do %>
+  <h2 class="truncate text-sm font-medium"><%= heading %></h2>
+  <div class="ml-auto flex items-center gap-1">
+    <%= link_to "Cancel", back, class: "btn pointer-coarse:h-11", data: { variant: "ghost", size: "sm" } %>
+    <button type="submit" form="article-form" class="btn pointer-coarse:h-11" data-size="sm">Save</button>
   </div>
 <% end %>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <%= form_with model: article, url: back, id: "article-form", class: "mx-auto w-full max-w-3xl space-y-6 px-6 py-8", data: { turbo_frame: "_top" } do |f| %>
+    <% if article.errors.any? %>
+      <div class="alert" role="alert" data-variant="destructive">
+        <i class="ti ti-alert-circle"></i>
+        <h2><%= pluralize(article.errors.count, "error") %></h2>
+        <section>
+          <ul><% article.errors.full_messages.each { |m| %><li><%= m %></li><% } %></ul>
+        </section>
+      </div>
+    <% end %>
+    <div role="group" class="field">
+      <%= f.label :title %>
+      <%= f.text_field :title, class: "input", "aria-invalid": (true if article.errors[:title].any?) %>
+    </div>
+    <div role="group" class="field">
+      <%= f.label :body %>
+      <%= f.text_area :body, class: "textarea min-h-48" %>
+    </div>
+    <div class="grid gap-4 @md:grid-cols-2">
+      <div role="group" class="field">
+        <%= f.label :status %>
+        <%= f.select :status, Article::STATUSES, {}, { class: "select" } %>
+      </div>
+      <div role="group" class="field">
+        <%= f.label :section %>
+        <%= f.text_field :section, class: "input", placeholder: "deploy", list: "sections", autocomplete: "off" %>
+        <datalist id="sections"><% @sections.each do |section| %><option value="<%= section %>"></option><% end %></datalist>
+      </div>
+    </div>
+  <% end %>
+</div>

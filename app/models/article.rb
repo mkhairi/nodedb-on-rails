@@ -23,8 +23,9 @@ class Article < ApplicationRecord
     connection.select_all(DESCRIBE_SQL).to_a
   end
 
-  def self.workflow(status: nil, section: nil)
+  def self.workflow(status: nil, section: nil, q: nil)
     scope = all
+    scope = scope.where("title LIKE ?", "%#{q}%") if q.present?
     scope = scope.where(status: status) if status.present?
     scope = scope.where(section: section) if section.present?
     scope.order(:title)

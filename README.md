@@ -49,6 +49,10 @@ Each engine page opens with a use-case panel. It states the scenario, the
 NodeDB features the page uses, and the SQL or ActiveRecord call behind each
 widget.
 
+`/articles` is a split page: the list stays beside the open article, and the
+divider between them moves. The last line of a pane shows the SQL that painted
+it. Below 1024 px the page shows one pane at a time.
+
 ## Stack
 
 | Layer    | Version |
@@ -197,7 +201,7 @@ curl -sS http://127.0.0.1:3737/articles
 ```
 
 All seven REST routes (index, show, new, create, edit, update, destroy) plus
-`/articles/search?q=…` return the expected status codes and rendered HTML.
+`/articles/search?q=…` (the same list as `/articles?q=…`) return the expected status codes and rendered HTML.
 
 ## NodeDB-specific adjustments
 
@@ -320,6 +324,6 @@ were run on `1db539229` (2026-12-16), the last on 2026-07-05:
 
 - `scripts/feature_smoke.rb` — **73/73** over pgwire, **73/73** over native
   (every engine end-to-end, including the tenants isolation proof)
-- `rake test:both_transports` — **143 runs, 0 failures, 0 skips** on both legs
+- `rake test:both_transports` — **149 runs, 0 failures, 0 skips** on both legs
 - Adapter RSpec suite — **251 examples, 0 failures**
 - CRUD walkthrough — all 7 REST verbs pass against a live NodeDB build
