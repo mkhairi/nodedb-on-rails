@@ -16,6 +16,7 @@ class PagesController < ApplicationController
     "vectors"   => -> { Embedding.count },
     "sparse"    => -> { SparseDoc.count },
     "crdt"      => -> { CrdtNote.count },
+    "feed"      => -> { FeedOrder.count },
     "kv"        => -> { KvSession.count },
     "audit"     => -> { AuditLog.count },
     "tenants"   => -> { Tenant.count }

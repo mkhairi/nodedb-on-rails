@@ -75,6 +75,17 @@ Rails.application.routes.draw do
     end
   end
 
+  # Change stream demo: each order write is one event, and three consumer
+  # groups (FeedStation) each receive every event.
+  resource :order_feed, only: %i[show create] do
+    member do
+      get   :live    # HTML partial for the page's 2 s poll
+      post  :rush
+      patch :advance
+      post  :station # params: station, step (process, crash, replay)
+    end
+  end
+
   # Vector engine demo (Embedding model -> embeddings collection + vector index).
   resources :embeddings, only: %i[index create] do
     collection do

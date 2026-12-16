@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 17) do
+ActiveRecord::Schema[8.1].define(version: 18) do
   create_document_strict "articles" do |t|
     t.column :id, "TEXT PRIMARY KEY"
     t.column :title, "text"
@@ -41,6 +41,23 @@ ActiveRecord::Schema[8.1].define(version: 17) do
     tile_extents: [10, 10]
 
   create_collection "embeddings"
+
+  create_document_strict "feed_orders" do |t|
+    t.column :id, "TEXT PRIMARY KEY"
+    t.column :customer, "text"
+    t.column :total, "decimal"
+    t.column :status, "text"
+    t.column :placed_at, "timestamp"
+  end
+
+  create_document_strict "feed_receipts" do |t|
+    t.column :id, "TEXT PRIMARY KEY"
+    t.column :station, "text"
+    t.column :order_id, "text"
+    t.column :event_type, "text"
+    t.column :deliveries, "integer"
+    t.column :handled_at, "timestamp"
+  end
 
   create_kv "file_blobs" do |t|
     t.column :key, "TEXT PRIMARY KEY"
