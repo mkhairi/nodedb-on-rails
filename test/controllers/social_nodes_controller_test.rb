@@ -94,6 +94,22 @@ class SocialNodesControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  # The people or the ranking cannot load. The error stands in for the result.
+  { all: [{}, { seed: "alice" }], graph_algo: [{ seed: "alice" }] }.each do |query, requests|
+    test "GET /social_nodes/recommend shows the error when #{query} raises" do
+      SocialNode.define_singleton_method(query) { |*, **| raise ActiveRecord::StatementInvalid, "boom" }
+      requests.each do |params|
+        get recommend_social_nodes_path, params: params
+        assert_response :success
+        assert_select "main .alert h2", text: "boom"
+        assert_select "main select[name=seed]", 1
+        assert_select "main .card", 0
+      end
+    ensure
+      SocialNode.singleton_class.send(:remove_method, query)
+    end
+  end
+
   # Run-unique people, removed with their edges.
   def with_people(*names, follows: [])
     tag = SecureRandom.hex(3)
