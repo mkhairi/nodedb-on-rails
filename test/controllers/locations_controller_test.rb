@@ -122,9 +122,10 @@ class LocationsControllerTest < ActionDispatch::IntegrationTest
     assert_equal [near.id, mid.id], within.map { |r| r["id"] }
 
     get near_locations_path, params: { lat: 0.0, lon: -150.0, meters: 200_000 }
-    assert_response :success
-    assert_includes response.body, mid.name
-    refute_includes response.body, far.name
+    assert_split detail: /2 sites within 200 km/
+    assert_equal [near.id, mid.id], points.map { |point| point["id"] }
+    assert_equal [near, mid].map { |site| location_path(site) }, css_select("#within tbody a").map { |a| a["href"] }
+    assert_select "#detail .query-line code", text: Location.within_sql(lat: 0.0, lon: -150.0, meters: 200_000)
   ensure
     [near, mid, far].compact.each(&:destroy)
   end
@@ -162,21 +163,31 @@ class LocationsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
-  test "GET /locations/near.json returns the center, radius and hits" do
-    get near_locations_path(format: :json), params: { lat: 40.7128, lon: -74.006, meters: 500_000 }
-    assert_response :success
-    body = response.parsed_body
-    assert_equal [40.7128, -74.006, 500_000.0], body.values_at("lat", "lon", "meters")
-    assert_operator body["hits"].size, :>, 0
-    assert body["hits"].all? { |h| h["distance_m"] <= 500_000 }
-    assert_equal body["hits"].map { |h| h["distance_m"] }.sort, body["hits"].map { |h| h["distance_m"] }
+  test "the list opens the radius map in the detail pane" do
+    get locations_path
+    assert_select "#list-pane > header a[data-turbo-frame=detail][href=?]", near_locations_path, text: "Radius map"
+    assert_select "#list-pane [aria-current]", 0
+    assert_select "#map[data-meters]", 0
+
+    get near_locations_path, params: { lat: 40.7128, lon: -74.006, meters: 500_000 }
+    assert_split detail: /Sites inside a service radius/
+    assert_select "#list-pane [aria-current=page]", count: 1, text: "Radius map"
+    assert_select "#sidebar a[aria-current=page]", count: 1, text: "Locations & Map"
+    assert_select "#sidebar a[href=?]", near_locations_path, 0
+    assert_select "#detail header[data-open] a[data-split-close=esc][href=?]", locations_path, 1
+    assert_select "#map[data-meters='500000.0']", 1
+    assert_equal [40.7128, -74.006], JSON.parse(css_select("#map").first["data-origin"])
+    # The script fills this form on a click on the map.
+    assert_select "#detail form#radius-form input" do
+      assert_select "[name=lat][value='40.7128']", 1
+      assert_select "[name=lon][value='-74.006']", 1
+    end
   end
 
-  test "GET /locations/near renders the radius map mount" do
-    get near_locations_path
-    assert_response :success
-    assert_select "#near-map[data-url][data-meters]"
-    assert_select ".split", 0
-    assert_select "#sidebar a[aria-current=page]", count: 1, text: /Radius map/
+  test "a radius without a site says so" do
+    get near_locations_path, params: { lat: -60.0, lon: -120.0, meters: 500 }
+    assert_split detail: /0 sites within 0\.5 km/
+    assert_select "#within", text: /No site inside this radius/
+    assert_empty points
   end
 end
