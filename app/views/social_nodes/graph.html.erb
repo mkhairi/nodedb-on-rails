@@ -1,12 +1,6 @@
-<div class="mb-6 flex flex-wrap items-center justify-between gap-4 print:hidden">
-  <div>
-    <h1 class="text-2xl font-semibold tracking-tight">Graph + PageRank</h1>
-  </div>
-  <div>
-    <%= link_to social_nodes_path, class: "btn", data: { variant: "outline" } do %><i class="ti ti-arrow-left mr-1"></i> Back<% end %>
-  </div>
-</div>
-
+<% content_for :toolbar do %>
+  <%= render layout: "shared/toolbar", locals: { icon: "ti-affiliate", title: "3D graph", engine: "PageRank" } do %><% end %>
+<% end %>
 <% if @error %>
   <div class="alert mt-4" role="alert" data-variant="destructive">
     <i class="ti ti-alert-circle"></i>
@@ -60,7 +54,7 @@
   </header>
   <section class="p-0">
     <div class="relative">
-      <div id="graph3d" class="h-[520px] w-full overflow-hidden"
+      <div id="graph3d" class="h-[70dvh] min-h-[520px] w-full overflow-hidden"
            data-graph-url="<%= graph_social_nodes_path(format: :json) %>"
            data-recommend-url="<%= recommend_social_nodes_path(format: :json) %>"></div>
       <button type="button" id="graph3d-reset" class="btn absolute right-3 top-3" data-variant="secondary" hidden>
@@ -174,7 +168,7 @@
       const showError = e => { status.textContent = "Graph error: " + e.message; };
       load().catch(showError);
       timer = setInterval(() => load().catch(showError), 5000);
-      resizer = new ResizeObserver(() => graph.width(el.clientWidth));
+      resizer = new ResizeObserver(() => graph.width(el.clientWidth).height(el.clientHeight));
       resizer.observe(el);
       // Stop polling and free the WebGL context when Turbo swaps the page.
       document.addEventListener("turbo:before-render", () => {

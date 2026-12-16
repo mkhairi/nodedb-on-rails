@@ -1,16 +1,16 @@
-<div class="mb-6">
-  <h1 class="text-2xl font-semibold tracking-tight">Find near</h1>
-</div>
-
+<% content_for :toolbar do %>
+  <%= render layout: "shared/toolbar", locals: { icon: "ti-map-pin", title: "Radius map", engine: "ST_Distance" } do %><% end %>
+<% end %>
 <%= render "shared/use_case",
       title: "sites inside a service radius",
       scenario: "An operator picks a point and a radius. NodeDB returns every edge site inside it, closest first, with the distance in metres.",
       features: ["ST_Point()", "ST_Distance()", "radius filter"],
       queries: [["Sites within the radius", @within_sql]] %>
 
-<div class="card mt-4">
+<div class="mt-4 grid gap-4 xl:grid-cols-[26rem_minmax(0,1fr)]">
+<div class="card">
   <section>
-    <%= form_with url: near_locations_path, method: :get, local: true, class: "grid gap-2 md:grid-cols-4" do |f| %>
+    <%= form_with url: near_locations_path, method: :get, local: true, class: "grid gap-2 md:grid-cols-4 xl:grid-cols-2" do |f| %>
       <div role="group" class="field">
         <%= f.label :lat, "Center lat" %>
         <%= f.number_field :lat, step: "any", value: @lat, class: "input" %>
@@ -57,18 +57,19 @@
   <% end %>
 </div>
 
-<div class="card mt-4">
+<div class="card">
   <header>
-    <h2>Radius map</h2>
+    <h2>Sites and radius</h2>
     <p id="near-status" class="text-sm text-muted-foreground">
       Click the map to move the center and rerun the radius query. The form takes the new center. Press Search to refresh the table.
     </p>
   </header>
   <section class="p-0">
-    <div id="near-map" class="h-[460px] w-full"
+    <div id="near-map" class="isolate h-[60dvh] min-h-[460px] w-full"
          data-url="<%= near_locations_path(format: :json) %>"
          data-lat="<%= @lat %>" data-lon="<%= @lon %>" data-meters="<%= @meters %>"></div>
   </section>
+</div>
 </div>
 
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -125,7 +126,10 @@
       map.on("click", e => { const p = e.latlng.wrap(); run(p.lat, p.lng); });
       run(+el.dataset.lat, +el.dataset.lon);
       // Bumping seq drops a response that lands after the map is gone.
-      document.addEventListener("turbo:before-render", () => { seq++; map.remove(); }, { once: true });
+      // Leaflet follows the window only, and a fold of the sidebar widens the box.
+      const resizer = new ResizeObserver(() => map.invalidateSize());
+      resizer.observe(el);
+      document.addEventListener("turbo:before-render", () => { seq++; resizer.disconnect(); map.remove(); }, { once: true });
     };
 
     if (window.L) start();

@@ -1,9 +1,7 @@
-<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
-  <div>
-    <h1 class="text-2xl font-semibold tracking-tight">Hybrid search</h1>
-    <div class="text-muted-foreground">Full-text and vector ranks fused with reciprocal rank fusion in one query · <code>embeddings</code></div>
-  </div>
-</div>
+<% content_for :toolbar do %>
+  <%= render layout: "shared/toolbar", locals: { icon: "ti-arrows-join", title: "Hybrid search", engine: "rrf_score" } do %><% end %>
+<% end %>
+<p class="max-w-[75ch] text-sm text-muted-foreground">Full-text and vector ranks fused with reciprocal rank fusion in one query · <code>embeddings</code></p>
 
 <% if @fused_sql %>
   <%= render "shared/use_case",

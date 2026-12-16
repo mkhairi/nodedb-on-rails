@@ -353,6 +353,12 @@
       <% if content_for?(:split) %>
       <%= yield :split %>
       <% else %>
+      <%# A page with content_for :toolbar is a tool page: it gets the bar of the
+          split pages and the full width. %>
+      <% wide = content_for?(:toolbar) %>
+      <% if wide %>
+      <div class="sticky top-0 z-10 print:hidden"><%= yield :toolbar %></div>
+      <% else %>
       <header class="flex items-center gap-2 border-b px-4 py-2 md:hidden">
         <button type="button" class="btn" data-variant="ghost" data-size="icon"
                 aria-label="Toggle sidebar"
@@ -368,14 +374,15 @@
           <i class="ti ti-sun hidden dark:inline"></i>
         </button>
       </header>
+      <% end %>
 
-      <div class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 lg:px-8">
+      <div class="w-full flex-1 px-4 py-6 <%= wide ? "lg:px-6 [&>:first-child]:mt-0" : "mx-auto max-w-6xl lg:px-8" %>">
         <%= render "shared/flash" %>
         <%= yield %>
       </div>
 
-      <footer class="border-t px-4 py-4 lg:px-8">
-        <div class="mx-auto flex w-full max-w-6xl flex-col items-center justify-between gap-2 text-sm text-muted-foreground lg:flex-row">
+      <footer class="border-t px-4 py-4 <%= wide ? "lg:px-6" : "lg:px-8" %>">
+        <div class="<%= "mx-auto max-w-6xl" unless wide %> flex w-full flex-col items-center justify-between gap-2 text-sm text-muted-foreground lg:flex-row">
           <%= render "shared/links" %>
         </div>
       </footer>

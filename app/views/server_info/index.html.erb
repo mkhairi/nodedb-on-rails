@@ -1,13 +1,9 @@
-<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
-  <div>
-    <p class="text-sm text-muted-foreground">Operations</p>
-    <h1 class="text-2xl font-semibold tracking-tight">Server info</h1>
-    <div class="text-muted-foreground">NodeDB connection, adapter, migrations, collections, tenants, and operational counters.</div>
-  </div>
-  <div class="flex gap-2">
-    <a class="btn" data-variant="outline" href="<%= server_info_path %>"><i class="ti ti-refresh mr-1"></i> Refresh</a>
-  </div>
-</div>
+<% content_for :toolbar do %>
+  <%= render layout: "shared/toolbar", locals: { icon: "ti-server", title: "Server info", engine: "operations" } do %>
+    <%= link_to server_info_path, class: "btn pointer-coarse:h-11", data: { variant: "outline", size: "sm" } do %><i class="ti ti-refresh"></i><span class="max-sm:sr-only">Refresh</span><% end %>
+  <% end %>
+<% end %>
+<p class="max-w-[75ch] text-sm text-muted-foreground">NodeDB connection, adapter, migrations, collections, tenants, and operational counters.</p>
 
 <%# Summary stat cards %>
 <div class="mt-2 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -153,7 +149,7 @@
 </div>
 </details>
 
-<details id="adapter-health" class="group mt-6" <%= "open" if @ddl_probe %>>
+<details id="adapter-health" class="group mt-6 scroll-mt-14" <%= "open" if @ddl_probe %>>
   <summary class="flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
     <i class="ti ti-chevron-right text-muted-foreground transition-transform group-open:rotate-90"></i>
     <h2 class="text-xl font-semibold tracking-tight">Adapter health</h2>
@@ -311,10 +307,10 @@
     </div>
   </section>
   <footer class="text-muted-foreground text-sm">
-    Internal collections
+    <p>Internal collections
     (<% @internal.each_with_index do |r, i| %><code><%= r["name"] %></code><%= ", " if i < @internal.size - 1 %><% end %>)
     are managed by <a href="https://github.com/mkhairi/activerecord-nodedb-adapter">activerecord-nodedb-adapter</a>
-    for Rails migration tracking.
+    for Rails migration tracking.</p>
   </footer>
 </div>
 </div>
@@ -376,7 +372,7 @@
         </div>
       </section>
       <footer class="text-muted-foreground text-sm">
-        Provision tenants on the <%= link_to "multi-tenancy demo", tenants_path %> page.
+        <p>Provision tenants on the <%= link_to "multi-tenancy demo", tenants_path %> page.</p>
       </footer>
     </div>
   </div>

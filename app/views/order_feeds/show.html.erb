@@ -1,14 +1,11 @@
 <% kitchen = FeedStation.new("kitchen") %>
-<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
-  <div>
-    <h1 class="text-2xl font-semibold tracking-tight">Live order feed</h1>
-    <div class="text-muted-foreground">NodeDB change stream (<code><%= FeedStation.stream %></code>) on <code><%= FeedOrder.table_name %></code> · three consumer groups</div>
-  </div>
-  <div class="flex flex-wrap gap-2">
-    <%= button_to "Place an order", order_feed_path, class: "btn min-h-11" %>
-    <%= button_to "Rush hour: 50 orders", rush_order_feed_path, class: "btn min-h-11", data: { variant: "outline" } %>
-  </div>
-</div>
+<% content_for :toolbar do %>
+  <%= render layout: "shared/toolbar", locals: { icon: "ti-broadcast", title: "Order feed", engine: "change stream" } do %>
+    <%= button_to order_feed_path, class: "btn pointer-coarse:h-11", title: "Place an order", data: { size: "sm" } do %><i class="ti ti-plus"></i><span class="max-sm:sr-only">Place an order</span><% end %>
+    <%= button_to rush_order_feed_path, class: "btn pointer-coarse:h-11", title: "Rush hour: 50 orders", data: { variant: "outline", size: "sm" } do %><i class="ti ti-bolt"></i><span class="max-sm:sr-only">Rush hour: 50 orders</span><% end %>
+  <% end %>
+<% end %>
+<p class="max-w-[75ch] text-sm text-muted-foreground">NodeDB change stream (<code><%= FeedStation.stream %></code>) on <code><%= FeedOrder.table_name %></code> · three consumer groups</p>
 
 <% if @error %>
   <div class="alert mt-4" role="alert">
