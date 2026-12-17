@@ -403,16 +403,19 @@
       <% if content_for?(:split) %>
       <%= yield :split %>
       <% else %>
-      <%# Each page without a split gives content_for :toolbar, the same bar. %>
+      <%# Each page without a split gives content_for :toolbar, the same bar.
+          A reading page also gives content_for :readable: it keeps a
+          readable width. %>
+      <% readable = content_for?(:readable) %>
       <div class="sticky top-0 z-10 print:hidden"><%= yield :toolbar %></div>
 
-      <div class="w-full flex-1 px-4 py-6 lg:px-6 [&>:first-child]:mt-0">
+      <div class="w-full flex-1 px-4 py-6 <%= readable ? "mx-auto max-w-6xl lg:px-8" : "lg:px-6" %> [&>:first-child]:mt-0">
         <%= render "shared/flash" %>
         <%= yield %>
       </div>
 
-      <footer class="border-t px-4 py-4 lg:px-6">
-        <div class="flex w-full flex-col items-center justify-between gap-2 text-sm text-muted-foreground lg:flex-row">
+      <footer class="border-t px-4 py-4 <%= readable ? "lg:px-8" : "lg:px-6" %>">
+        <div class="<%= "mx-auto max-w-6xl" if readable %> flex w-full flex-col items-center justify-between gap-2 text-sm text-muted-foreground lg:flex-row">
           <%= render "shared/links" %>
         </div>
       </footer>

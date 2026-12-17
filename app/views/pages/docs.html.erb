@@ -1,3 +1,4 @@
+<% content_for :readable, true %>
 <% content_for :toolbar do %>
   <%= render layout: "shared/toolbar", locals: { icon: "ti-book", title: "Docs", engine: "guide" } do %><% end %>
 <% end %>
@@ -8,8 +9,8 @@
 </p>
 
 <%# The top bar is sticky: the menu and each section stop below it. %>
-<div class="mt-4 grid gap-4 lg:grid-cols-[14rem_minmax(0,60rem)]">
-  <div>
+<div class="mt-4 grid gap-4 lg:grid-cols-12">
+  <div class="lg:col-span-3">
     <div class="card lg:sticky lg:top-16 lg:max-h-[calc(100dvh-5rem)] lg:overflow-y-auto" data-size="sm">
       <section>
         <nav class="flex flex-row flex-wrap gap-1 lg:flex-col">
@@ -27,7 +28,7 @@
     </div>
   </div>
 
-  <div class="[&>.card]:scroll-mt-16">
+  <div class="lg:col-span-9 [&>.card]:scroll-mt-16">
     <div class="card" id="setup">
       <header><h2>Setup</h2></header>
       <section>

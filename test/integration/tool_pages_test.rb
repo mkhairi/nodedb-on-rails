@@ -26,11 +26,11 @@ class ToolPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "home and docs keep a readable width" do
+  test "home and docs have the top bar and keep a readable width" do
     [root_path, docs_path].each do |path|
       get path
       assert_select "main > .max-w-6xl", 1
-      assert_select "main .sticky", 0
+      assert_select "main .sticky button[aria-controls=sidebar]", 1
     end
   end
 end

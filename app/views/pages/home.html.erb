@@ -1,3 +1,4 @@
+<% content_for :readable, true %>
 <% content_for :toolbar do %>
   <%= render layout: "shared/toolbar", locals: { icon: "ti-home", title: "NodeDB on Rails", engine: "overview" } do %>
     <% if @daemon_up %>
@@ -26,7 +27,7 @@
   </section>
 </div>
 
-<div class="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
+<div class="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
   <% [
     ["Articles",          articles_path,     "ti-files",           "knowledge base with an editorial workflow: document_strict CRUD, status counts, ALTER COLLECTION ADD COLUMN", "articles"],
     ["Posts (FTS)",       posts_path,        "ti-search",          "forum search: CREATE FULLTEXT INDEX, BM25-ranked and fuzzy queries, topic facets", "posts"],
