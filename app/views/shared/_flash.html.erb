@@ -1,7 +1,20 @@
-<% flash.each do |key, msg| %>
-  <% destructive = key.to_s == "alert" %>
-  <div class="alert mb-4" <%= 'data-variant="destructive"'.html_safe if destructive %> role="alert">
-    <i class="ti <%= destructive ? 'ti-alert-circle' : 'ti-check' %>"></i>
-    <h2><%= msg %></h2>
-  </div>
+<%# The flash as Basecoat toasts. The stream appends them to #toaster in the
+    layout, from a page or from a pane response. application.js removes the
+    toasts of a cached page before it renders. An error toast stays until
+    closed. %>
+<% if flash.any? %>
+  <turbo-stream action="append" target="toaster"><template>
+    <% flash.each do |key, message| %>
+      <% error = key.to_s == "alert" %>
+      <li class="toast" data-category="<%= error ? "error" : "success" %>"<%= ' data-duration="-1"'.html_safe if error %>>
+        <div class="toast-content" role="<%= error ? "alert" : "status" %>" aria-atomic="true">
+          <i class="ti shrink-0 <%= error ? "ti-alert-circle text-destructive" : "ti-circle-check" %>" aria-hidden="true"></i>
+          <section><h2><%= message %></h2></section>
+          <footer>
+            <button type="button" class="btn" data-variant="ghost" data-size="icon-sm" aria-label="Close toast"><i class="ti ti-x" aria-hidden="true"></i></button>
+          </footer>
+        </div>
+      </li>
+    <% end %>
+  </template></turbo-stream>
 <% end %>

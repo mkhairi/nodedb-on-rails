@@ -149,9 +149,21 @@ class ArticlesControllerTest < ActionDispatch::IntegrationTest
       follow_redirect!
       assert_select item(one), 0
       assert_select item(two)
-      # Below lg the list is the only visible pane, so it shows the message too.
-      assert_select "#detail [role=alert]", text: /Article deleted/
-      assert_select "#list-pane [role=alert]", text: /Article deleted/
+      # One toast for the page. The toaster is outside both panes, so every width shows it.
+      assert_select "#toaster", 1
+      assert_select "turbo-stream[action=append][target=toaster]", 1
+      assert_match %r{<template>.*Article deleted.*</template>}m, response.body
+      assert_select "#detail .alert, #list-pane .alert", text: /Article deleted/, count: 0
+    end
+  end
+
+  test "a flash that lands on a missing article shows as a toast" do
+    with_articles({ title: "gone" }) do |_marker, gone|
+      delete article_path(gone)
+      get article_path(gone)
+      assert_response :not_found
+      assert_match %r{<turbo-stream action="append" target="toaster"><template>.*Article deleted.*</template>}m, response.body
+      assert_select "turbo-stream[action=append][target=toaster]", 1
     end
   end
 

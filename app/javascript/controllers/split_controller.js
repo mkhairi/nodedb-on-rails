@@ -38,7 +38,6 @@ export default class extends Controller {
       if (path === row.pathname || path === row.pathname + "/edit") row.setAttribute("aria-current", "page")
       else row.removeAttribute("aria-current")
     })
-    this.element.querySelectorAll("#list-pane [data-flash]").forEach((flash) => flash.remove())
     if (frame.contains(document.activeElement)) return // a form took the focus
     const close = frame.querySelector("[data-split-close]")
     if (!this.current && last?.offsetParent) last.focus()
@@ -47,7 +46,7 @@ export default class extends Controller {
   }
 
   close(event) {
-    if (event.key !== "Escape" || event.defaultPrevented || event.target.closest("input, textarea, select, dialog, .sidebar")) return
+    if (event.key !== "Escape" || event.defaultPrevented || event.target.closest("input, textarea, select, dialog, .sidebar, .toaster")) return
     this.element.querySelector("#detail [data-split-close=esc]")?.click()
   }
 

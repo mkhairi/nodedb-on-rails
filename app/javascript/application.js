@@ -9,4 +9,7 @@ import "controllers"
 // split pane, so this hook is not in the split controller.
 document.addEventListener("turbo:before-render", (event) => {
   event.detail.newBody.querySelector(".split > [role=separator]")?.removeAttribute("aria-valuenow")
+  // A response holds its toasts in a stream template, so a toast in the
+  // new body comes from a cached page.
+  event.detail.newBody.querySelectorAll("#toaster > .toast").forEach((toast) => toast.remove())
 })

@@ -1,4 +1,5 @@
 <%# See ApplicationController#render_missing. %>
+<%= render "shared/flash" %>
 <%= render layout: "shared/detail_header", locals: { back: back, esc: true } do %>
   <span class="text-sm font-medium">Not found</span>
 <% end %>
