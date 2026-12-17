@@ -78,6 +78,7 @@ export default class extends Controller {
   }
 
   async search() {
+    const { signal } = this.aborter
     const mine = ++this.seq
     const query = this.query
     this.axisTargets.forEach((axis, i) => { this.axisValueTargets[i].textContent = axis.value })
@@ -95,7 +96,7 @@ export default class extends Controller {
         `<span class="badge" data-variant="outline">${result.distance == null ? "n/a" : result.distance.toFixed(4)}</span></li>`).join("")
       this.statusTarget.textContent = `Query [${query.map((v) => v.toFixed(2)).join(", ")}]: ${body.results.length} nearest neighbours.`
     } catch (error) {
-      if (!this.aborter.signal.aborted && mine === this.seq) this.statusTarget.textContent = `Search error: ${error.message}`
+      if (!signal.aborted && mine === this.seq) this.statusTarget.textContent = `Search error: ${error.message}`
     }
   }
 

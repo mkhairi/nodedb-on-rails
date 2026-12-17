@@ -69,6 +69,13 @@ class GraphsTest < ApplicationSystemTestCase
     browser&.execute_cdp("Network.setCacheDisabled", cacheDisabled: false)
   end
 
+  test "the panes of both 3D views fade in" do
+    %w[/social_nodes/graph /embeddings].each do |path|
+      visit path
+      assert_equal "pane-in", evaluate_script("getComputedStyle(document.querySelector('#detail header')).animationName"), path
+    end
+  end
+
   test "the vector space draws and a slider runs a search" do
     visit "/embeddings"
     assert_selector "#vector3d canvas", count: 1, wait: 10
@@ -76,10 +83,9 @@ class GraphsTest < ApplicationSystemTestCase
     searches = count_requests("/embeddings/search") do
       find("#vector3d-systems").set(0.5)
       assert_selector "label[for=vector3d-systems] code", text: "0.5"
-      sleep 1
+      assert_text(/Query \[0\.50, /)
     end
     assert_operator searches, :>=, 1
-    assert_text(/Query \[0\.50, /)
     assert_no_browser_errors
   end
 end

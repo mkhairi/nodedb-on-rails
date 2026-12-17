@@ -180,7 +180,8 @@ pre code {
   .split { --resizable-size: var(--split-size, 40); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  #detail > * { animation: pane-in 120ms ease-out; }
+  /* A controller wrapper with display: contents has no box to fade. */
+  #detail > *, #detail > .contents > * { animation: pane-in 120ms ease-out; }
   .query-line > summary { animation: query-in 400ms ease-out; }
 }
 @keyframes pane-in { from { opacity: 0; } }

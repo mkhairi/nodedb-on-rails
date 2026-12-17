@@ -70,6 +70,7 @@ export default class extends Controller {
   // Polled every 5 s: a new node or edge redraws the graph and keeps the
   // positions of the nodes already placed.
   async load() {
+    const { signal } = this.aborter
     try {
       const data = await this.json(this.graphUrlValue)
       const signature = `${data.nodes.map((node) => node.id).sort().join()}|${data.links.map((link) => `${link.source}>${link.target}`).sort().join()}`
@@ -88,11 +89,12 @@ export default class extends Controller {
           "Node size and colour show the global PageRank. Click a person to personalize it."
       }
     } catch (error) {
-      if (!this.aborter.signal.aborted) this.statusTarget.textContent = `Graph error: ${error.message}`
+      if (!signal.aborted) this.statusTarget.textContent = `Graph error: ${error.message}`
     }
   }
 
   async personalize(node) {
+    const { signal } = this.aborter
     const previous = this.seed
     this.seed = node.id
     this.statusTarget.textContent = `Running personalized PageRank from ${label(node)}...`
@@ -108,7 +110,7 @@ export default class extends Controller {
       this.statusTarget.textContent = `PageRank personalized to ${label(node)}. Closest: ${top.join(", ") || "nobody"}.`
       this.resetTarget.hidden = false
     } catch (error) {
-      if (this.aborter.signal.aborted || this.seed !== node.id) return
+      if (signal.aborted || this.seed !== node.id) return
       this.seed = previous
       this.statusTarget.textContent = `PageRank error: ${error.message}`
     }
