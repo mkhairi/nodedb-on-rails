@@ -30,3 +30,7 @@ vendor/cache
 # JS tooling artifacts (importmap app; yarn only used ad-hoc)
 /node_modules
 /yarn.lock
+
+# Ignore key files for decrypting credentials and more.
+/config/*.key
+
