@@ -74,6 +74,36 @@ class GraphsTest < ApplicationSystemTestCase
       visit path
       assert_equal "pane-in", evaluate_script("getComputedStyle(document.querySelector('#detail header')).animationName"), path
     end
+    assert_no_browser_errors
+  end
+
+  # The frame click caches the page with the graph still drawn, so Back
+  # brings a copy of the old canvas.
+  test "Back after a pane swap shows one social graph" do
+    visit "/social_nodes/graph"
+    assert_selector "#graph3d canvas", count: 1, wait: 10
+    execute_script("window.loads = 0; document.addEventListener('turbo:load', () => window.loads++)")
+    find("#list-pane a[href^='/social_nodes/']:not([href*=graph]):not([href*='?'])", match: :first).click
+    assert_no_selector "#graph3d"
+    # Back before Turbo ends the pane visit only changes the URL, with the old
+    # inline script too. Wait for the visit to end.
+    page.document.synchronize(10) { raise Capybara::ExpectationNotMet unless evaluate_script("window.loads") >= 1 }
+    go_back
+    assert_current_path "/social_nodes/graph"
+    assert_selector "#graph3d canvas", count: 1, wait: 10
+    assert_no_browser_errors
+  end
+
+  test "the vector space draws once, also after Back" do
+    visit "/embeddings"
+    assert_selector "#vector3d canvas", count: 1, wait: 10
+    find("#sidebar a[href='/docs']").click
+    assert_current_path "/docs"
+    go_back
+    assert_current_path "/embeddings"
+    assert_selector "#vector3d canvas", count: 1, wait: 10
+    assert_selector "#vector3d-hits li", minimum: 1
+    assert_no_browser_errors
   end
 
   test "the vector space draws and a slider runs a search" do
