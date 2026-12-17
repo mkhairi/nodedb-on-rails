@@ -3,3 +3,10 @@
 import "basecoat"
 import "@hotwired/turbo-rails"
 import "controllers"
+
+// A cached page holds the divider size of its time, and Basecoat reads
+// aria-valuenow before --resizable-size. The page that leaves can lack a
+// split pane, so this hook is not in the split controller.
+document.addEventListener("turbo:before-render", (event) => {
+  event.detail.newBody.querySelector(".split > [role=separator]")?.removeAttribute("aria-valuenow")
+})
