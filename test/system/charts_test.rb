@@ -40,6 +40,16 @@ class ChartsTest < ApplicationSystemTestCase
     assert_no_browser_errors
   end
 
+  test "a theme switch restyles the heatmap" do
+    visit "/elevation_grids"
+    assert_selector CHART, count: 1
+    before = find(".apexcharts-xaxis-title-text")[:fill]
+    assert before.present?
+    find("button[aria-label='Toggle dark mode']").click
+    assert_selector ".apexcharts-xaxis-title-text:not([fill='#{before}'])", count: 1
+    assert_no_browser_errors
+  end
+
   test "a chart removed before ApexCharts loads draws nothing" do
     visit "/docs"
     browser = page.driver.browser

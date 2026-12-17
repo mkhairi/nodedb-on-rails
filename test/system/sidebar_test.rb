@@ -41,6 +41,7 @@ class SidebarTest < ApplicationSystemTestCase
       find(TOGGLE).click
     end
     assert_selector "html.sidebar-mini"
+    assert_selector "#{TOGGLE}[aria-expanded=false]"
     assert_no_browser_errors
   ensure
     other&.close
