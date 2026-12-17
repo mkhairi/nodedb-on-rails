@@ -3,7 +3,7 @@ require "test_helper"
 # The skeleton matches `rails new`: health check, error pages, Action Cable,
 # importmap, and the Rails-managed secret.
 class RailsDefaultsTest < ActionDispatch::IntegrationTest
-  test "the health check answers without the database" do
+  test "the health check answers" do
     get "/up"
     assert_response :success
   end
@@ -17,6 +17,7 @@ class RailsDefaultsTest < ActionDispatch::IntegrationTest
   test "Action Cable is loaded and mounted" do
     assert_equal "test", ActionCable.server.config.cable["adapter"]
     assert_equal "/cable", Rails.application.config.action_cable.mount_path
+    assert Rails.application.routes.routes.any? { |r| r.path.spec.to_s == "/cable" }, "no route mounts /cable"
   end
 
   test "the importmap pins Turbo, Stimulus and the controllers" do

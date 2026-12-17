@@ -7,6 +7,9 @@
 # Ignore bundler config.
 /.bundle
 
+# Ignore the local Gemfile override: its path gems are not in the image.
+/Gemfile.local*
+
 # Ignore all environment files.
 /.env*
 

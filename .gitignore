@@ -8,7 +8,14 @@
 .playwright-mcp
 log/*.log
 log/*.pid
-tmp/
+/tmp/*
+!/tmp/.keep
+/tmp/pids/*
+!/tmp/pids/
+!/tmp/pids/.keep
+/tmp/storage/*
+!/tmp/storage/
+!/tmp/storage/.keep
 vendor/bundle
 vendor/cache
 
@@ -16,6 +23,7 @@ vendor/cache
 /config/credentials/*.key
 /config/master.key
 /storage/*
+!/storage/.keep
 /public/assets
 
 # Local-only files
@@ -30,7 +38,3 @@ vendor/cache
 # JS tooling artifacts (importmap app; yarn only used ad-hoc)
 /node_modules
 /yarn.lock
-
-# Ignore key files for decrypting credentials and more.
-/config/*.key
-
