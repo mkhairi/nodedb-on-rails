@@ -32,7 +32,8 @@ gem "kamal", require: false
 gem "thruster", require: false
 
 # Use Active Storage variants [https://guides.rubyonrails.org/active_storage_overview.html#transforming-images]
-gem "image_processing", "~> 1.2"
+# Version 2 needs ruby-vips or mini_magick in this Gemfile before a variant works.
+gem "image_processing", "~> 2.3"
 
 # System gauges for the realtime timeseries demo (/metrics).
 gem "sys-filesystem"

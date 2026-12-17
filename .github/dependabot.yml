@@ -5,6 +5,10 @@ updates:
   schedule:
     interval: weekly
   open-pull-requests-limit: 10
+  # Moved by hand in their own PRs, after a live bin/ci run.
+  ignore:
+  - dependency-name: nodedb-ruby
+  - dependency-name: activerecord-nodedb-adapter
 - package-ecosystem: github-actions
   directory: "/"
   schedule:
