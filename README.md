@@ -74,7 +74,7 @@ fills `content_for :toolbar` gets both. Home and Docs keep a readable width.
 | Adapter  | `activerecord-nodedb-adapter` 0.1.0.alpha.25 |
 | Core lib | `nodedb-ruby` 0.1.0.alpha.18 |
 | NodeDB   | **0.7.1, upstream `main` at `7e636b3ff` or newer** — local source build (`../nodedb`), pgwire `127.0.0.1:6432`, native `:6433` |
-| UI       | Basecoat 1.4.6, Tailwind CSS 4.3.5 (`tailwindcss-rails`), Tabler Icons 3.59.0, Turbo 8.0.23 and Stimulus (`importmap-rails`). Propshaft serves them from `vendor/`, with no CDN |
+| UI       | Basecoat 1.4.6, Tailwind CSS 4.3.5 (`tailwindcss-rails`), Tabler Icons 3.59.0, Turbo 8.0.23 and Stimulus (`importmap-rails`). Propshaft serves all of them from the app, with no CDN |
 
 ## Layout
 
@@ -120,9 +120,12 @@ bundle exec ruby bin/setup
 # (Optional) seed sample data across every engine
 bundle exec ruby bin/rails runner db/seeds.rb
 
-# Boot
+# Boot. In development Puma also runs the Tailwind watcher.
 bundle exec rails server -p 3737 -b 127.0.0.1
 ```
+
+`bin/rails assets:clobber` also removes `app/assets/builds/tailwind.css`. Run
+`bin/rails tailwindcss:build` after it, or restart the server.
 
 Visit <http://127.0.0.1:3737/>.
 

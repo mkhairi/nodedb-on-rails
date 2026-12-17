@@ -160,7 +160,7 @@ pre code {
   @supports not (anchor-scope: --nav-link) {
     .sidebar-mini .sidebar nav a > span { left: 3.25rem; translate: none; }
   }
-  /* The brand label would cover the top bar. */
+  /* Menu links only: the brand label covers the top bar. */
   .sidebar-mini .sidebar nav section a:is(:hover, :focus-visible) > span { opacity: 1; }
   .sidebar-mini .sidebar nav > footer { flex-direction: column; }
   .sidebar-mini .sidebar nav > footer .badge { font-size: 0; }
