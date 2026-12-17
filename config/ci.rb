@@ -9,6 +9,7 @@ CI.run do
   step "Security: Brakeman code analysis", "bin/brakeman --quiet --no-pager --exit-on-warn --exit-on-error"
 
   step "Tests: Rails, pgwire and native", "bin/rails test:both_transports"
+  step "Tests: System, pgwire", "bin/rails test:system"
   step "Tests: Engine smoke, pgwire", "bin/rails runner scripts/feature_smoke.rb"
   step "Tests: Engine smoke, native", "env NODEDB_TRANSPORT=native bin/rails runner scripts/feature_smoke.rb"
 end
