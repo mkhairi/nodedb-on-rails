@@ -1,0 +1,5 @@
+---
+# scripts/ holds operator checks that run through `bin/rails runner`. They read
+# no request input and name their collections with SecureRandom.
+:skip_files:
+  - scripts/

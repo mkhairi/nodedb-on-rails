@@ -64,6 +64,12 @@ class AuditLogsControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ first_ms, last_ms ].map { |ms| audit_log_path(log, as_of: ms) }, css_select("#trail a[data-turbo-frame=_top]").map { |a| a["href"] }
   end
 
+  test "an as_of that is not digits lists the log now" do
+    get audit_logs_path(as_of: "1 OR 1=1")
+    assert_response :success
+    assert_select "#list-pane .query-line code", text: AuditLog.order(recorded_at: :desc).to_sql
+  end
+
   test "as_of shows the list and the entry as they stood at that commit" do
     log, first_ms, last_ms = corrected_entry
     later = entry("later")
