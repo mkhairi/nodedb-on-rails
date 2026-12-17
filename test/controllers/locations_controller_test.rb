@@ -17,7 +17,7 @@ class LocationsControllerTest < ActionDispatch::IntegrationTest
     Location.where(id: location.id).delete_all if location
   end
 
-  def points = JSON.parse(css_select("#detail #map").first["data-points"])
+  def points = JSON.parse(css_select("#detail #map").first["data-map-points-value"])
 
   test "GET /locations shows the list, the map of all sites and the use case" do
     with_location do |site|
@@ -26,9 +26,11 @@ class LocationsControllerTest < ActionDispatch::IntegrationTest
       assert_select row(location_path(site)), text: /#{site.name}/
       assert_select "#list-pane .query-line summary", text: /#{Location.count} rows/
       assert_includes points, { "id" => site.id, "name" => site.name, "lat" => 0.0, "lon" => -150.0 }
-      assert_select "#map[data-focus]", 0
-      # Leaflet loads once per page, not on each swap of the frame.
-      assert_select "head script[src*=leaflet]", 1
+      assert_select "#map[data-map-focus-value]", 0
+      # The stylesheet is in <head>. The map controller gets the script path and loads it.
+      assert_select "head link[rel=stylesheet][href*=leaflet]", 1
+      assert_select "head script[src*=leaflet]", 0
+      assert_select "#map[data-map-library-value*=leaflet]", 1
       assert_select "#detail script", 0
     end
   end
@@ -39,7 +41,7 @@ class LocationsControllerTest < ActionDispatch::IntegrationTest
       assert_response :success
       assert_split detail: /#{site.name}/
       assert_select "#{row(location_path(site))}[aria-current=page]", 1
-      assert_select "#map[data-focus='#{site.id}']", 1
+      assert_select "#map[data-map-focus-value='#{site.id}']", 1
       sql  = Location.nearest_sql(lat: 0.0, lon: -150.0, limit: 4)
       rows = Location.distance_rows(sql).map { |r| r["id"] }
       assert_equal site.id, rows.first
@@ -64,7 +66,7 @@ class LocationsControllerTest < ActionDispatch::IntegrationTest
     name = "geo_#{SecureRandom.hex(4)}"
     get new_location_path
     assert_split detail: /Pin a location/
-    assert_select "#map[data-pick]", 1
+    assert_select "#map[data-map-pick-value]", 1
     assert_select "#detail form[data-turbo-frame=_top] input[name='location[lat]']"
 
     post locations_path, params: { location: { name: "", lat: 1.5, lon: 2.5 } }
@@ -133,8 +135,8 @@ class LocationsControllerTest < ActionDispatch::IntegrationTest
   test "the map marks the point of the nearest query" do
     get locations_path, params: { lat: 3.139, lon: [ "101" ] }
     assert_response :success
-    assert_select "#map[data-origin]", 1
-    assert_equal 3.139, JSON.parse(css_select("#map").first["data-origin"]).first
+    assert_select "#map[data-map-origin-value]", 1
+    assert_equal 3.139, JSON.parse(css_select("#map").first["data-map-origin-value"]).first
   end
 
   test "out-of-range coordinates and an infinite radius are clamped" do
@@ -161,15 +163,15 @@ class LocationsControllerTest < ActionDispatch::IntegrationTest
   test "the radius map starts at New York with 5,000 km" do
     get near_locations_path
     assert_split detail: /within 5,000 km/
-    assert_equal [ 40.7128, -74.006 ], JSON.parse(css_select("#map").first["data-origin"])
-    assert_select "#map[data-meters='5000000.0']", 1
+    assert_equal [ 40.7128, -74.006 ], JSON.parse(css_select("#map").first["data-map-origin-value"])
+    assert_select "#map[data-map-meters-value='5000000.0']", 1
   end
 
   test "the list opens the radius map in the detail pane" do
     get locations_path
     assert_select "#list-pane > header a[data-turbo-frame=detail][href=?]", near_locations_path, text: "Radius map"
     assert_select "#list-pane [aria-current]", 0
-    assert_select "#map[data-meters]", 0
+    assert_select "#map[data-map-meters-value]", 0
 
     get near_locations_path, params: { lat: 40.7128, lon: -74.006, meters: 500_000 }
     assert_split detail: /Sites inside a service radius/
@@ -177,9 +179,9 @@ class LocationsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#sidebar a[aria-current=page]", count: 1, text: "Locations & Map"
     assert_select "#sidebar a[href=?]", near_locations_path, 0
     assert_select "#detail header[data-open] a[data-split-close=esc][href=?]", locations_path, 1
-    assert_select "#map[data-meters='500000.0']", 1
-    assert_equal [ 40.7128, -74.006 ], JSON.parse(css_select("#map").first["data-origin"])
-    # The script fills this form on a click on the map.
+    assert_select "#map[data-map-meters-value='500000.0']", 1
+    assert_equal [ 40.7128, -74.006 ], JSON.parse(css_select("#map").first["data-map-origin-value"])
+    # The map controller fills this form on a click on the map.
     assert_select "#detail form#radius-form input" do
       assert_select "[name=lat][value='40.7128']", 1
       assert_select "[name=lon][value='-74.006']", 1
