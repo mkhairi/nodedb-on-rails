@@ -334,6 +334,11 @@ use of this demo are summarised under *Operating notes* above.
 
 ## Test results
 
+`bin/ci` runs the full gate: rubocop, bundler-audit, importmap audit,
+brakeman, `rake test:both_transports`, and `feature_smoke` over both
+transports. GitHub CI runs the scans and lint only, because the tests need
+a NodeDB server.
+
 Verified against upstream `main`, both transports. The first three lines
 were run on `1db539229` (2026-12-16), the last on 2026-07-05:
 

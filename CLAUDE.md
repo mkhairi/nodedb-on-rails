@@ -35,9 +35,11 @@ Full test pass (run before any PR merges — pgwire AND native must be
 green):
 
 ```bash
-bundle exec rake test:both_transports    # minitest over pg + native
-NODEDB_TRANSPORT=native bundle exec ruby bin/rails runner scripts/feature_smoke.rb
+bin/ci    # rubocop, bundler-audit, importmap audit, brakeman, then
+          # test:both_transports and feature_smoke over pg + native
 ```
+
+GitHub CI runs the scans and lint only: no public NodeDB image exists.
 
 Note: dev and test environments share the bootstrapped database, named
 `default`, by convention (CREATE DATABASE'd databases were unusable for most of
