@@ -3,6 +3,7 @@ require "test_helper"
 # Capybara 3.40 clears storage between tests through CDP with origin "*".
 # Chrome 158 rejects "*": name the test server's origin. Remove this once a
 # Capybara release sends a real origin.
+raise "Capybara #{Capybara::VERSION}: check the storage patch in #{__FILE__}" unless Capybara::VERSION == "3.40.0"
 require "capybara/selenium/driver"
 Capybara::Selenium::Driver::ChromeDriver.prepend(Module.new do
   private def execute_cdp(cmd, params = {})

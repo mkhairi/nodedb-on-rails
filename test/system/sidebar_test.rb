@@ -11,6 +11,11 @@ class SidebarTest < ApplicationSystemTestCase
 
     visit current_url
     assert_selector "html.sidebar-mini"
+    assert_selector "#{TOGGLE}[aria-expanded=false]"
+
+    find("#sidebar a[href='/posts']").click
+    assert_current_path "/posts"
+    assert_selector "#{TOGGLE}[aria-expanded=false]"
 
     find(TOGGLE).click
     assert_no_selector "html.sidebar-mini"

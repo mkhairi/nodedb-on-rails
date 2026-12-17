@@ -337,9 +337,9 @@ use of this demo are summarised under *Operating notes* above.
 `bin/ci` runs the full gate: rubocop, bundler-audit, importmap audit,
 brakeman, `rake test:both_transports`, the system tests over pgwire, and
 `feature_smoke` over both transports. The system tests drive Google Chrome
-headless, so Chrome must be installed. GitHub CI runs the scans and lint only, because the tests need
-a NodeDB server. Leave `NODEDB_PORT` unset: when it is set, both transports
-use that one port. With a `Gemfile.local` present, `bin/ci` tests
+headless, so Chrome must be installed. GitHub CI runs the scans and lint
+only, because the tests need a NodeDB server. Leave `NODEDB_PORT` unset:
+when it is set, both transports use that one port. With a `Gemfile.local` present, `bin/ci` tests
 `Gemfile.local.lock`.
 
 Verified against upstream `main`, both transports. The first three lines

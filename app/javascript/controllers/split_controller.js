@@ -47,7 +47,7 @@ export default class extends Controller {
   }
 
   close(event) {
-    if (event.defaultPrevented || event.target.closest("input, textarea, select, dialog, .sidebar")) return
+    if (event.key !== "Escape" || event.defaultPrevented || event.target.closest("input, textarea, select, dialog, .sidebar")) return
     this.element.querySelector("#detail [data-split-close=esc]")?.click()
   }
 

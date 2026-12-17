@@ -28,7 +28,7 @@
       // The sidebar and list pane widths the browser keeps, before first
       // paint. The sidebar and split controllers do the rest.
       try {
-        var root = document.documentElement, size = localStorage.getItem("nodedb-split");
+        const root = document.documentElement, size = localStorage.getItem("nodedb-split");
         root.classList.toggle("sidebar-mini", localStorage.getItem("nodedb-sidebar") === "mini");
         if (size >= 20 && size <= 50) root.style.setProperty("--split-size", size);
       } catch (e) {}
