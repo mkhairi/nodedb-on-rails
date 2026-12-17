@@ -1,21 +1,19 @@
-<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
-  <div>
-    <h1 class="text-2xl font-semibold tracking-tight">NodeDB on Rails</h1>
-    <div class="text-muted-foreground">
-      End-to-end demo of the
-      <a href="https://github.com/mkhairi/activerecord-nodedb-adapter">activerecord-nodedb-adapter</a>
-      stack — Rails 8 → ActiveRecord → NodeDB, over pgwire or the
-      native binary protocol.
-    </div>
-  </div>
-  <div class="flex gap-2">
+<% content_for :readable, true %>
+<% content_for :toolbar do %>
+  <%= render layout: "shared/toolbar", locals: { icon: "ti-home", title: "NodeDB on Rails", engine: "overview" } do %>
     <% if @daemon_up %>
-      <span class="badge text-green-600" data-variant="outline"><i class="ti ti-circle-check mr-1"></i>daemon connected<% if @daemon_version %> · NodeDB <%= @daemon_version %><% end %></span>
+      <span class="badge text-green-600" data-variant="outline"><i class="ti ti-circle-check mr-1"></i><span class="max-[22rem]:sr-only">daemon connected</span><% if @daemon_version %><span class="max-sm:sr-only"> · NodeDB <%= @daemon_version %></span><% end %></span>
     <% else %>
       <span class="badge text-red-600" data-variant="outline"><i class="ti ti-plug-off mr-1"></i>daemon unreachable</span>
     <% end %>
-  </div>
-</div>
+  <% end %>
+<% end %>
+<p class="max-w-[75ch] text-sm text-muted-foreground">
+  End-to-end demo of the
+  <a href="https://github.com/mkhairi/activerecord-nodedb-adapter">activerecord-nodedb-adapter</a>
+  stack — Rails 8 → ActiveRecord → NodeDB, over pgwire or the
+  native binary protocol.
+</p>
 
 <div class="alert mt-4" role="alert">
   <i class="ti ti-alert-triangle"></i>

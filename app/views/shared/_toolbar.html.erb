@@ -2,9 +2,9 @@
     about, the path that shows its use case. The block holds the page's own
     actions. %>
 <header class="flex h-12 shrink-0 items-center gap-2 border-b bg-background px-3">
-  <button type="button" class="btn pointer-coarse:size-11" data-variant="ghost" data-size="icon-sm"
+  <button type="button" class="btn pointer-coarse:size-11 print:hidden" data-variant="ghost" data-size="icon-sm"
           aria-label="Toggle sidebar" aria-controls="sidebar"
-          onclick="document.getElementById('sidebar')?.toggle()"><i class="ti ti-layout-sidebar"></i></button>
+          onclick="window.nodedbSidebar.toggle()"><i class="ti ti-layout-sidebar"></i></button>
   <span class="h-4 w-px bg-border" aria-hidden="true"></span>
   <i class="ti <%= icon %> text-muted-foreground" aria-hidden="true"></i>
   <h1 class="truncate text-sm font-semibold"><%= title %></h1>

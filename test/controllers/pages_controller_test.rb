@@ -19,6 +19,27 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_match(/Ruby #{Regexp.escape(RUBY_VERSION)}/, response.body)
   end
 
+  test "home and docs have the top bar of the other pages" do
+    { root_path => "NodeDB on Rails", docs_path => "Docs", metrics_path => "Timeseries" }.each do |path, title|
+      get path
+      assert_response :success
+      assert_select "main header h1", text: title, count: 1
+      assert_select "h1", count: 1
+      assert_select "main header button[aria-controls=sidebar][onclick='window.nodedbSidebar.toggle()']", count: 1
+    end
+  end
+
+  test "every sidebar link keeps its name and an icon for the collapsed sidebar" do
+    get root_path
+    assert_select "#sidebar nav a" do |links|
+      links.each do |link|
+        assert_equal 1, link.css("> i.ti").size
+        assert_predicate link.at_css("> span").text, :present?
+      end
+    end
+    assert_match(/classList\.toggle\("sidebar-mini"/, response.body)
+  end
+
   test "GET / shows the active transport badge in the sidebar footer" do
     get root_path
     assert_response :success
