@@ -182,8 +182,8 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
   test "GET /embeddings renders the 3D vector mount" do
     get embeddings_path
     assert_response :success
-    assert_select "#detail #vector3d[data-points-url][data-search-url]", 1
-    assert_select "input[data-axis]", count: 3
+    assert_select "#detail [data-controller=vector-space][data-vector-space-points-url-value][data-vector-space-search-url-value] #vector3d", 1
+    assert_select "input[data-vector-space-target=axis]", count: 3
   end
 
   test "GET /embeddings/hybrid renders the form, the three rankings and the use-case panel" do
