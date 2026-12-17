@@ -15,6 +15,7 @@ class OrderFeedTest < ApplicationSystemTestCase
     execute_script("delete AbortSignal.any")
     find("#sidebar a[href='/order_feed']").click
     assert_selector "#feed-status", text: /Last update/, wait: 5
+    assert_equal "undefined", evaluate_script("typeof AbortSignal.any"), "the visit loaded a new document"
     assert_operator count_requests("/order_feed/live") { sleep 2.5 }, :>=, 1
     assert_no_text "Updates paused"
     assert_no_browser_errors
