@@ -25,7 +25,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
       assert_response :success
       assert_select "main header h1", text: title, count: 1
       assert_select "h1", count: 1
-      assert_select "main header button[aria-controls=sidebar][onclick='window.nodedbSidebar.toggle()']", count: 1
+      assert_select "main header button[aria-controls=sidebar][data-action='sidebar#toggle']", count: 1
     end
   end
 

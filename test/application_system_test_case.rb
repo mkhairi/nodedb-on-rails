@@ -1,5 +1,16 @@
 require "test_helper"
 
+# Capybara 3.40 clears storage between tests through CDP with origin "*".
+# Chrome 158 rejects "*": name the test server's origin. Remove this once a
+# Capybara release sends a real origin.
+require "capybara/selenium/driver"
+Capybara::Selenium::Driver::ChromeDriver.prepend(Module.new do
+  private def execute_cdp(cmd, params = {})
+    params = params.merge(origin: Capybara.current_session.server.base_url) if params[:origin] == "*"
+    super
+  end
+end)
+
 class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   driven_by :selenium, using: :headless_chrome, screen_size: [ 1440, 900 ] do |options|
     options.add_option("goog:loggingPrefs", { browser: "ALL" })

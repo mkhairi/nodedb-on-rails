@@ -25,39 +25,9 @@
       })();
     </script>
     <script>
-      // Sidebar. Below 48rem Basecoat opens it as a drawer. On a desktop it
-      // collapses to its icons, and the browser keeps that choice.
-      (function () {
-        if (window.nodedbSidebar) return;
-        var KEY = "nodedb-sidebar", root = document.documentElement, desktop = window.matchMedia("(width >= 48rem)");
-        // Basecoat writes the drawer state on the buttons: correct it. A page
-        // from the Turbo cache can hold the closed drawer: open it.
-        function sync() {
-          if (!desktop.matches) return;
-          var sidebar = document.getElementById("sidebar");
-          if (sidebar && sidebar.open && sidebar.getAttribute("aria-hidden") === "true") sidebar.open();
-          document.querySelectorAll("button[aria-controls=sidebar]").forEach(function (b) {
-            b.setAttribute("aria-expanded", String(!root.classList.contains("sidebar-mini")));
-          });
-        }
-        window.nodedbSidebar = {
-          toggle: function () {
-            if (!desktop.matches) return document.getElementById("sidebar").toggle();
-            var mini = root.classList.toggle("sidebar-mini");
-            try { localStorage.setItem(KEY, mini ? "mini" : "full"); } catch (e) {}
-            sync();
-          }
-        };
-        try { root.classList.toggle("sidebar-mini", localStorage.getItem(KEY) === "mini"); } catch (e) {}
-        document.addEventListener("basecoat:initialized", sync, true); // the event does not bubble
-        desktop.addEventListener("change", function () { setTimeout(sync); });
-        // A choice made in another tab.
-        window.addEventListener("storage", function (e) {
-          if (e.key !== KEY) return;
-          root.classList.toggle("sidebar-mini", e.newValue === "mini");
-          sync();
-        });
-      })();
+      // The sidebar width the browser keeps, before first paint. The sidebar
+      // controller does the rest.
+      try { document.documentElement.classList.toggle("sidebar-mini", localStorage.getItem("nodedb-sidebar") === "mini"); } catch (e) {}
     </script>
     <script>
       // Split pages. Turbo runs <head> scripts again after an error response.
@@ -130,7 +100,7 @@
     <%= stylesheet_link_tag "basecoat.cdn.min", "tabler-icons.min", "tailwind", "data-turbo-track": "reload" %>
     <%= javascript_importmap_tags %>
   </head>
-  <body>
+  <body data-controller="sidebar" data-action="basecoat:initialized@document->sidebar#sync:capture storage@window->sidebar#stored">
     <aside id="sidebar" class="sidebar" data-side="left">
       <nav aria-label="Sidebar navigation">
         <header>
