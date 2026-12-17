@@ -36,7 +36,8 @@ green):
 
 ```bash
 bin/ci    # rubocop, bundler-audit, importmap audit, brakeman, then
-          # test:both_transports and feature_smoke over pg + native
+          # test:both_transports, test:system (pgwire, headless Chrome)
+          # and feature_smoke over pg + native
 ```
 
 GitHub CI runs the scans and lint only: no public NodeDB image exists.
