@@ -2,6 +2,9 @@ class ApplicationController < ActionController::Base
   protect_from_forgery with: :null_session
   allow_browser versions: :modern if respond_to?(:allow_browser)
 
+  # Changes to the importmap will invalidate the etag for HTML responses
+  stale_when_importmap_changes
+
   private
 
   # Split pages: an unknown id shows a message beside the list.
