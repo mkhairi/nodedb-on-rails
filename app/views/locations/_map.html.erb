@@ -1,3 +1,8 @@
-<%# The map of a pane, drawn by the script in _toolbar. locals: data
-    (points with focus or origin, meters for a radius, or pick). `isolate` keeps Leaflet below the sidebar. %>
-<%= tag.div id: "map", role: "region", "aria-label": "Map", data: data, class: "isolate h-[45%] min-h-64 shrink-0 border-b max-lg:h-64" %>
+<%# The map of a pane, drawn by the map controller. locals: data (points with
+    focus or origin, meters for a radius, or pick). `isolate` keeps Leaflet
+    below the sidebar. %>
+<%= tag.div id: "map", role: "region", "aria-label": "Map", class: "isolate h-[45%] min-h-64 shrink-0 border-b max-lg:h-64",
+      data: { controller: "map", map_library_value: asset_path("leaflet.js"),
+              map_icons_value: { iconUrl: asset_path("images/marker-icon.png"), iconRetinaUrl: asset_path("images/marker-icon-2x.png"),
+                                 shadowUrl: asset_path("images/marker-shadow.png") },
+              **data.transform_keys { |key| "map_#{key}_value" } } %>
