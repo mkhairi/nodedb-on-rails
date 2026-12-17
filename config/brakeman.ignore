@@ -44,7 +44,7 @@
       "cwe_id": [
         89
       ],
-      "note": "ElevationGrid#array_name allows /\\A[a-z][a-z0-9_]*\\z/ only, and no caller passes a request value as name. Coordinates go through Integer(), height through Float() and HEIGHT_RANGE, and the label through the LABELS allowlist plus connection.quote. Pinned by test/models/sql_guards_test.rb."
+      "note": "ElevationGrid.array_name allows /\\A[a-z][a-z0-9_]*\\z/ only, and no caller passes a request value as name. Coordinates go through Integer(), height through Float() and HEIGHT_RANGE, and the label through the LABELS allowlist plus connection.quote. Pinned by test/models/sql_guards_test.rb."
     },
     {
       "warning_type": "SQL Injection",
@@ -67,7 +67,7 @@
       "cwe_id": [
         89
       ],
-      "note": "FeedStation.stream is a constant class attribute that nothing reassigns. A station name passes the NAMES allowlist in FeedStation#initialize, the path OrderFeedsController#station takes. Pinned by order_feeds_controller_test.rb."
+      "note": "FeedStation.stream defaults to a literal. Only scripts/feature_smoke.rb and order_feeds_controller_test.rb reassign it, to a fixed prefix plus a random tag. A station name passes the NAMES allowlist in FeedStation#initialize, the path OrderFeedsController#station takes. Pinned by order_feeds_controller_test.rb."
     },
     {
       "warning_type": "SQL Injection",
@@ -90,7 +90,7 @@
       "cwe_id": [
         89
       ],
-      "note": "ElevationGrid#array_name allows /\\A[a-z][a-z0-9_]*\\z/ only, and no caller passes a request value as name. Coordinates go through Integer(), height through Float() and HEIGHT_RANGE, and the label through the LABELS allowlist plus connection.quote. Pinned by test/models/sql_guards_test.rb."
+      "note": "ElevationGrid.array_name allows /\\A[a-z][a-z0-9_]*\\z/ only, and no caller passes a request value as name. Coordinates go through Integer(), height through Float() and HEIGHT_RANGE, and the label through the LABELS allowlist plus connection.quote. Pinned by test/models/sql_guards_test.rb."
     },
     {
       "warning_type": "SQL Injection",
@@ -113,7 +113,7 @@
       "cwe_id": [
         89
       ],
-      "note": "FeedStation.stream is a constant class attribute that nothing reassigns. A station name passes the NAMES allowlist in FeedStation#initialize, the path OrderFeedsController#station takes. Pinned by order_feeds_controller_test.rb."
+      "note": "FeedStation.stream defaults to a literal. Only scripts/feature_smoke.rb and order_feeds_controller_test.rb reassign it, to a fixed prefix plus a random tag. A station name passes the NAMES allowlist in FeedStation#initialize, the path OrderFeedsController#station takes. Pinned by order_feeds_controller_test.rb."
     },
     {
       "warning_type": "SQL Injection",
@@ -159,7 +159,7 @@
       "cwe_id": [
         89
       ],
-      "note": "ElevationGrid#array_name allows /\\A[a-z][a-z0-9_]*\\z/ only, and no caller passes a request value as name. Coordinates go through Integer(), height through Float() and HEIGHT_RANGE, and the label through the LABELS allowlist plus connection.quote. Pinned by test/models/sql_guards_test.rb."
+      "note": "ElevationGrid.array_name allows /\\A[a-z][a-z0-9_]*\\z/ only, and no caller passes a request value as name. Coordinates go through Integer(), height through Float() and HEIGHT_RANGE, and the label through the LABELS allowlist plus connection.quote. Pinned by test/models/sql_guards_test.rb."
     },
     {
       "warning_type": "SQL Injection",
@@ -205,7 +205,7 @@
       "cwe_id": [
         89
       ],
-      "note": "as_of is digits only (/\\A\\d{1,13}\\z/), then to_i, and AuditLog.as_of_sql interpolates Integer(ms). Pinned by sql_guards_test.rb and audit_logs_controller_test.rb."
+      "note": "as_of is digits only (/\\A\\d{1,13}\\z/), then to_i, and AuditLog.as_of_sql interpolates Integer(ms). Pinned by test/models/sql_guards_test.rb and audit_logs_controller_test.rb."
     },
     {
       "warning_type": "Cross-Site Scripting",
@@ -249,7 +249,7 @@
       "cwe_id": [
         79
       ],
-      "note": "@filter is params.permit of fixed filter keys, or digits-only as_of. url_for builds a path in this app from it: no host, protocol, controller or action can come from the request. Pinned by articles_controller_test.rb."
+      "note": "@filter is params.permit of fixed filter keys in ArticlesController and PostsController, and digits-only as_of in AuditLogsController. No url_for option key (host, protocol, script_name, only_path) comes from the request, so the href is a path. Brakeman reports this line once for all three controllers. Pinned by the Close link test in articles_controller_test.rb, posts_controller_test.rb and audit_logs_controller_test.rb."
     },
     {
       "warning_type": "SQL Injection",
@@ -295,7 +295,7 @@
       "cwe_id": [
         89
       ],
-      "note": "FeedStation.stream is a constant class attribute that nothing reassigns. A station name passes the NAMES allowlist in FeedStation#initialize, the path OrderFeedsController#station takes. Pinned by order_feeds_controller_test.rb."
+      "note": "FeedStation.stream defaults to a literal. Only scripts/feature_smoke.rb and order_feeds_controller_test.rb reassign it, to a fixed prefix plus a random tag. A station name passes the NAMES allowlist in FeedStation#initialize, the path OrderFeedsController#station takes. Pinned by order_feeds_controller_test.rb."
     },
     {
       "warning_type": "SQL Injection",

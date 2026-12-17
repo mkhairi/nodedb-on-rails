@@ -64,6 +64,11 @@ class AuditLogsControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ first_ms, last_ms ].map { |ms| audit_log_path(log, as_of: ms) }, css_select("#trail a[data-turbo-frame=_top]").map { |a| a["href"] }
   end
 
+  test "the use case close link takes nothing from the request" do
+    get audit_logs_path, params: { pane: "about", host: "evil.example", protocol: "javascript" }
+    assert_select "#detail a[aria-label=Close][href=?]", audit_logs_path, 1
+  end
+
   test "an as_of that is not digits lists the log now" do
     get audit_logs_path(as_of: "1 OR 1=1")
     assert_response :success
