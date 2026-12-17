@@ -1,3 +1,4 @@
+<%= render "shared/flash" %>
 <%= render layout: "shared/detail_header", locals: { back: tenants_path, esc: true } do %>
   <span class="truncate font-mono text-sm"><%= @tenant.id %></span>
 <% end %>
