@@ -4,9 +4,7 @@
     // 1.2 MB, so it loads with the first graph and stays for the next ones.
     load: () => window.nodedb3d.library ||= new Promise((resolve, reject) => {
       document.head.append(Object.assign(document.createElement("script"), {
-        src: "https://cdn.jsdelivr.net/npm/3d-force-graph@1.80.3/dist/3d-force-graph.min.js",
-        integrity: "sha384-OBdwl5jfJ4mWfhK8CZ/4kcZ3HjfDy0xpNfoOOjWyKysRqQegTQkzYyNyFZXH26ya",
-        crossOrigin: "anonymous",
+        src: "<%= asset_path "3d-force-graph.min.js" %>",
         onload: resolve,
         onerror: () => { window.nodedb3d.library = null; reject(); }
       }));

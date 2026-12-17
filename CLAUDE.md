@@ -27,6 +27,10 @@ bundle exec ruby bin/rails runner scripts/feature_smoke.rb   # 73-check engine s
 bundle exec rails server -p 3737 -b 127.0.0.1           # browse http://127.0.0.1:3737/
 ```
 
+Puma runs the Tailwind watcher in development, and `test:prepare` builds the
+CSS for tests. `bin/rails assets:clobber` also removes
+`app/assets/builds/tailwind.css`: run `bin/rails tailwindcss:build` after it.
+
 Full test pass (run before any PR merges — pgwire AND native must be
 green):
 

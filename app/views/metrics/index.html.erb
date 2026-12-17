@@ -101,10 +101,7 @@
   </section>
 </div>
 
-<script id="apexcharts-cdn"
-        src="https://cdn.jsdelivr.net/npm/apexcharts@8.10.1/dist/apexcharts.min.js"
-        integrity="sha384-tjShcqjx0E7P4TAUQ/VxPV6GgdeXBZuLtoHFCqvkX0Pns877kl1FwUJzyda5ZhFS"
-        crossorigin="anonymous"></script>
+<%= javascript_include_tag "apexcharts.min", id: "apexcharts-script" %>
 <script>
   (function () {
     // Under Turbo Drive body swaps the external script above loads async,
@@ -172,7 +169,7 @@
     }
 
     if (window.ApexCharts) start();
-    else document.getElementById("apexcharts-cdn").addEventListener("load", start, { once: true });
+    else document.getElementById("apexcharts-script").addEventListener("load", start, { once: true });
   })();
 </script>
 
