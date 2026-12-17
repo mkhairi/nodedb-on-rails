@@ -19,11 +19,13 @@ class WidgetLifecycleTest < ApplicationSystemTestCase
   end
 
   # A visit to a cached page renders the snapshot as a preview, then the
-  # response. Each widget connects, disconnects at once, and connects again.
-  test "a widget page shown first as a preview draws once" do
+  # response. Each widget connects on the preview, disconnects when the
+  # response renders, and connects again.
+  test "a widget page shown first as a preview draws again from the response" do
+    browser = page.driver.browser
     { "/metrics" => [ ".apexcharts-canvas", 3 ], "/elevation_grids" => [ ".apexcharts-canvas", 1 ],
       "/locations" => [ ".leaflet-map-pane", 1 ], "/social_nodes/graph" => [ "#graph3d canvas", 1 ],
-      "/embeddings" => [ "#vector3d canvas", 1 ], "/order_feed" => [ "#feed-status", 1 ] }.each do |path, (selector, count)|
+      "/embeddings" => [ "#vector3d canvas", 1 ], "/order_feed" => [ "#feed-status", 1, "Last update" ] }.each do |path, (selector, count, text)|
       visit path
       assert_selector selector, count: count, wait: 10
       execute_script(<<~JS)
@@ -32,13 +34,22 @@ class WidgetLifecycleTest < ApplicationSystemTestCase
       JS
       find("#sidebar a[href='/docs']").click
       assert_current_path "/docs"
-      execute_script("Turbo.visit(#{path.to_json})")
+      # A response faster than one frame cancels the preview, so slow it.
+      browser.network_conditions = { offline: false, latency: 300, download_throughput: -1, upload_throughput: -1 }
+      execute_script(<<~JS)
+        window.loaded = false
+        document.addEventListener("turbo:load", () => { window.loaded = true }, { once: true })
+        Turbo.visit(#{path.to_json})
+      JS
       assert_current_path path
-      page.document.synchronize(10) { raise Capybara::ExpectationNotMet unless evaluate_script("window.previewed") }
-      sleep 1 # the response renders after the preview
-      assert_selector selector, count: count, wait: 10
+      # turbo:load follows the render of the response.
+      page.document.synchronize(10) { raise Capybara::ExpectationNotMet unless evaluate_script("window.previewed && window.loaded") }
+      browser.delete_network_conditions
+      assert_selector selector, **{ count: count, text: text, wait: 10 }.compact
       assert_no_browser_errors(ignore: TILES)
     end
+  ensure
+    browser&.delete_network_conditions
   end
 
   private

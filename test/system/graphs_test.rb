@@ -72,6 +72,7 @@ class GraphsTest < ApplicationSystemTestCase
   test "the panes of both 3D views fade in" do
     %w[/social_nodes/graph /embeddings].each do |path|
       visit path
+      assert_selector "#detail canvas", count: 1, wait: 10
       assert_equal "pane-in", evaluate_script("getComputedStyle(document.querySelector('#detail header')).animationName"), path
     end
     assert_no_browser_errors
@@ -82,6 +83,8 @@ class GraphsTest < ApplicationSystemTestCase
   test "Back after a pane swap shows one social graph" do
     visit "/social_nodes/graph"
     assert_selector "#graph3d canvas", count: 1, wait: 10
+    # The cached copy keeps this mark. A canvas drawn after Back lacks it.
+    execute_script("document.querySelector('#graph3d canvas').dataset.cached = ''")
     execute_script("window.loads = 0; document.addEventListener('turbo:load', () => window.loads++)")
     find("#list-pane a[href^='/social_nodes/']:not([href*=graph]):not([href*='?'])", match: :first).click
     assert_no_selector "#graph3d"
@@ -90,18 +93,24 @@ class GraphsTest < ApplicationSystemTestCase
     page.document.synchronize(10) { raise Capybara::ExpectationNotMet unless evaluate_script("window.loads") >= 1 }
     go_back
     assert_current_path "/social_nodes/graph"
-    assert_selector "#graph3d canvas", count: 1, wait: 10
+    assert_selector "#graph3d canvas:not([data-cached])", count: 1, wait: 10
+    assert_no_selector "#graph3d canvas[data-cached]"
     assert_no_browser_errors
   end
 
   test "the vector space draws once, also after Back" do
     visit "/embeddings"
     assert_selector "#vector3d canvas", count: 1, wait: 10
+    assert_selector "#vector3d-hits li", minimum: 1
+    # The cached copy keeps these marks. A canvas and hits drawn after Back lack them.
+    execute_script("document.querySelector('#vector3d canvas').dataset.cached = ''; document.querySelector('#vector3d-hits li').dataset.cached = ''")
     find("#sidebar a[href='/docs']").click
     assert_current_path "/docs"
     go_back
     assert_current_path "/embeddings"
-    assert_selector "#vector3d canvas", count: 1, wait: 10
+    assert_selector "#vector3d canvas:not([data-cached])", count: 1, wait: 10
+    assert_no_selector "#vector3d canvas[data-cached]"
+    assert_no_selector "#vector3d-hits li[data-cached]"
     assert_selector "#vector3d-hits li", minimum: 1
     assert_no_browser_errors
   end
