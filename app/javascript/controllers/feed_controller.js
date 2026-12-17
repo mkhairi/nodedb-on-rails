@@ -24,8 +24,20 @@ export default class extends Controller {
     const { signal } = this.aborter
     try {
       if (!document.hidden) {
-        const response = await fetch(this.urlValue, { signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]) })
-        const body = await response.text()
+        // The request ends on a leave or after 10 s. AbortSignal.any does the
+        // same, but Safari 17.2 and Firefox 121, which Rails admits, lack it.
+        const request = new AbortController()
+        const stop = () => request.abort(signal.reason)
+        const timeout = setTimeout(() => request.abort(new DOMException("signal timed out", "TimeoutError")), 10000)
+        signal.addEventListener("abort", stop)
+        let response, body
+        try {
+          response = await fetch(this.urlValue, { signal: request.signal })
+          body = await response.text()
+        } finally {
+          clearTimeout(timeout)
+          signal.removeEventListener("abort", stop)
+        }
         signal.throwIfAborted()
         if (!response.ok) throw new Error(body)
         Turbo.renderStreamMessage(`<turbo-stream action="update" method="morph" target="feed"><template>${body}</template></turbo-stream>`)
