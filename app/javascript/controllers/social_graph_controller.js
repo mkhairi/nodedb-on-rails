@@ -1,0 +1,133 @@
+import { Controller } from "@hotwired/stimulus"
+import { loadScript } from "helpers/load_script"
+
+const label = (node) => node.name || node.id
+// nodeLabel renders HTML, and names come from the node form.
+const esc = (text) => String(text ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c])
+
+// The social graph in 3D. Node size and colour follow `score`: the global
+// PageRank, or the rank personalized to the clicked person (`seed`).
+export default class extends Controller {
+  static targets = ["canvas", "status", "reset"]
+  static values = { graphUrl: String, recommendUrl: String, library: String }
+
+  async connect() {
+    this.aborter = new AbortController()
+    const { signal } = this.aborter
+    this.seed = null
+    this.signature = ""
+    this.resetTarget.hidden = true // a cached page can show it
+    try {
+      await loadScript(this.libraryValue)
+    } catch {
+      if (!signal.aborted) this.statusTarget.textContent = "The 3D library did not load."
+      return
+    }
+    if (signal.aborted) return // the page went while the library loaded
+
+    const el = this.canvasTarget
+    let fitted = false
+    try {
+      this.graph = new ForceGraph3D(el)
+        .width(el.clientWidth).height(el.clientHeight)
+        .backgroundColor("#0f172a")
+        .nodeLabel((node) => `${esc(label(node))} · ${(node.score || 0).toFixed(4)}`)
+        .nodeOpacity(0.95)
+        .linkColor(() => "rgba(148,163,184,0.55)")
+        .linkDirectionalArrowLength(4).linkDirectionalArrowRelPos(1)
+        .linkDirectionalParticles(1).linkDirectionalParticleSpeed(0.006)
+        .onNodeClick((node) => this.personalize(node))
+        .cooldownTicks(120)
+        .onEngineStop(() => { if (!fitted) { fitted = true; this.graph.zoomToFit(400, 40) } })
+    } catch (error) {
+      this.statusTarget.textContent = `The 3D view needs WebGL: ${error.message}`
+      return
+    }
+    // People with no follows drift off screen under unbounded repulsion.
+    this.graph.d3Force("charge").distanceMax(90)
+    this.load()
+    this.timer = setInterval(() => this.load(), 5000)
+    this.resizer = new ResizeObserver(() => this.graph.width(el.clientWidth).height(el.clientHeight))
+    this.resizer.observe(el)
+  }
+
+  disconnect() {
+    this.aborter.abort()
+    clearInterval(this.timer)
+    this.resizer?.disconnect()
+    this.graph?._destructor()
+    this.graph = this.resizer = null
+  }
+
+  reset() {
+    this.seed = null
+    this.resetTarget.hidden = true
+    this.graph.graphData().nodes.forEach((node) => { node.score = node.rank })
+    this.paint()
+    this.statusTarget.textContent = "Global PageRank. Click a person to personalize it."
+  }
+
+  // Polled every 5 s: a new node or edge redraws the graph and keeps the
+  // positions of the nodes already placed.
+  async load() {
+    try {
+      const data = await this.json(this.graphUrlValue)
+      const signature = `${data.nodes.map((node) => node.id).sort().join()}|${data.links.map((link) => `${link.source}>${link.target}`).sort().join()}`
+      if (signature === this.signature) return
+      this.signature = signature
+      const old = Object.fromEntries(this.graph.graphData().nodes.map((node) => [node.id, node]))
+      data.nodes.forEach((node) => {
+        const previous = old[node.id]
+        if (previous) Object.assign(node, { x: previous.x, y: previous.y, z: previous.z })
+        node.score = this.seed ? (previous ? previous.score : 0) : node.rank
+      })
+      this.graph.graphData(data)
+      this.paint()
+      if (!this.seed) {
+        this.statusTarget.textContent = `${data.nodes.length} people, ${data.links.length} follows. ` +
+          "Node size and colour show the global PageRank. Click a person to personalize it."
+      }
+    } catch (error) {
+      if (!this.aborter.signal.aborted) this.statusTarget.textContent = `Graph error: ${error.message}`
+    }
+  }
+
+  async personalize(node) {
+    const previous = this.seed
+    this.seed = node.id
+    this.statusTarget.textContent = `Running personalized PageRank from ${label(node)}...`
+    try {
+      const body = await this.json(`${this.recommendUrlValue}?seed=${encodeURIComponent(node.id)}`)
+      // A later click or a reset wins over this response.
+      if (this.seed !== node.id) return
+      const nodes = this.graph.graphData().nodes
+      nodes.forEach((each) => { each.score = body.ranks[each.id] || 0 })
+      this.paint()
+      const top = nodes.filter((each) => each.id !== this.seed && each.score > 0)
+        .sort((a, b) => b.score - a.score).slice(0, 3).map(label)
+      this.statusTarget.textContent = `PageRank personalized to ${label(node)}. Closest: ${top.join(", ") || "nobody"}.`
+      this.resetTarget.hidden = false
+    } catch (error) {
+      if (this.aborter.signal.aborted || this.seed !== node.id) return
+      this.seed = previous
+      this.statusTarget.textContent = `PageRank error: ${error.message}`
+    }
+  }
+
+  paint() {
+    const nodes = this.graph.graphData().nodes
+    const max = Math.max(...nodes.map((node) => node.score || 0), 1e-9)
+    nodes.forEach((node) => { node.norm = (node.score || 0) / max })
+    this.graph.nodeVal((node) => 1 + 24 * node.norm)
+      .nodeColor((node) => node.id === this.seed ? "#10b981" : `hsl(${220 - 180 * node.norm}, 85%, ${45 + 15 * node.norm}%)`)
+  }
+
+  async json(url) {
+    const { signal } = this.aborter
+    const response = await fetch(url, { headers: { Accept: "application/json" }, signal })
+    const body = await response.json()
+    signal.throwIfAborted()
+    if (!response.ok) throw new Error(body.error || response.status)
+    return body
+  }
+}

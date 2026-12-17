@@ -93,7 +93,7 @@ class SocialNodesControllerTest < ActionDispatch::IntegrationTest
   test "the 3D graph shows the stats, the ranking and its statement" do
     get graph_social_nodes_path
     assert_split detail: /Global PageRank/
-    assert_select "#detail #graph3d[data-graph-url][data-recommend-url]", 1
+    assert_select "#detail [data-controller=social-graph][data-social-graph-graph-url-value][data-social-graph-recommend-url-value] #graph3d", 1
     assert_select "#graph-stats dd", text: SocialNode.graph_stats.first["edge_count"].to_s
     assert_select "#ranks tbody tr", SocialNode.count
     assert_select "#detail .query-line code", text: "GRAPH ALGO PAGERANK ON social_nodes DAMPING 0.85 ITERATIONS 20 TOLERANCE 0.0001"

@@ -1,0 +1,85 @@
+require "application_system_test_case"
+
+class GraphsTest < ApplicationSystemTestCase
+  test "the social graph draws once, also after Back" do
+    visit "/social_nodes/graph"
+    assert_selector "#graph3d canvas", count: 1, wait: 10
+    find("#sidebar a[href='/docs']").click
+    assert_current_path "/docs"
+    go_back
+    assert_current_path "/social_nodes/graph"
+    assert_selector "#graph3d canvas", count: 1, wait: 10
+    assert_no_browser_errors
+  end
+
+  test "leaving the social graph stops the reload" do
+    visit "/social_nodes/graph"
+    assert_selector "#graph3d canvas", count: 1, wait: 10
+    # A fetch with an aborted signal sends no request, so count the calls too.
+    execute_script(<<~JS)
+      const fetch = window.fetch
+      window.graphLoads = 0
+      window.fetch = (...args) => { if (String(args[0]).includes("/social_nodes/graph.json")) window.graphLoads++; return fetch(...args) }
+    JS
+    find("#sidebar a[href='/docs']").click
+    assert_current_path "/docs"
+    sleep 0.5 # a request sent before the leave can still finish
+    execute_script("window.graphLoads = 0")
+
+    assert_equal 0, count_requests("/social_nodes/graph.json") { sleep 5.5 }
+    assert_equal 0, evaluate_script("window.graphLoads")
+    assert_no_browser_errors
+  end
+
+  test "a graph removed before the 3D library loads draws nothing" do
+    visit "/docs"
+    browser = page.driver.browser
+    browser.execute_cdp("Network.setCacheDisabled", cacheDisabled: true)
+    browser.network_conditions = { offline: false, latency: 1500, download_throughput: -1, upload_throughput: -1 }
+    # Remove the graph as soon as the page renders, while the library is still
+    # on its way. The setter counts the graphs built once the library sets its
+    # global.
+    execute_script(<<~JS)
+      let library
+      window.graphsBuilt = 0
+      Object.defineProperty(window, "ForceGraph3D", {
+        configurable: true,
+        get: () => library,
+        set: (value) => { library = new Proxy(value, { construct: (...args) => (window.graphsBuilt++, Reflect.construct(...args)) }) }
+      })
+      document.addEventListener("turbo:load", () => {
+        if (location.pathname !== "/social_nodes/graph") return
+        window.removedEarly = !window.ForceGraph3D
+        document.querySelector("[data-controller=social-graph]").remove()
+      })
+      Turbo.visit("/social_nodes/graph")
+    JS
+    page.document.synchronize(10) { raise Capybara::ExpectationNotMet if evaluate_script("window.removedEarly").nil? }
+    assert evaluate_script("window.removedEarly"), "the 3D library loaded before the removal"
+
+    loads = count_requests("/social_nodes/graph.json") do
+      page.document.synchronize(15) { raise Capybara::ExpectationNotMet unless evaluate_script("!!window.ForceGraph3D") }
+      sleep 0.5
+    end
+    assert_equal 0, loads
+    assert_equal 0, evaluate_script("window.graphsBuilt")
+    assert_no_browser_errors
+  ensure
+    browser&.delete_network_conditions
+    browser&.execute_cdp("Network.setCacheDisabled", cacheDisabled: false)
+  end
+
+  test "the vector space draws and a slider runs a search" do
+    visit "/embeddings"
+    assert_selector "#vector3d canvas", count: 1, wait: 10
+    assert_selector "#vector3d-hits li", minimum: 1
+    searches = count_requests("/embeddings/search") do
+      find("#vector3d-systems").set(0.5)
+      assert_selector "label[for=vector3d-systems] code", text: "0.5"
+      sleep 1
+    end
+    assert_operator searches, :>=, 1
+    assert_text(/Query \[0\.50, /)
+    assert_no_browser_errors
+  end
+end
