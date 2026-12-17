@@ -27,8 +27,9 @@ class LocationsControllerTest < ActionDispatch::IntegrationTest
       assert_select "#list-pane .query-line summary", text: /#{Location.count} rows/
       assert_includes points, { "id" => site.id, "name" => site.name, "lat" => 0.0, "lon" => -150.0 }
       assert_select "#map[data-map-focus-value]", 0
-      # The map controller loads Leaflet's script, once per page load.
+      # The stylesheet is in <head>. The map controller gets the script path and loads it.
       assert_select "head link[rel=stylesheet][href*=leaflet]", 1
+      assert_select "head script[src*=leaflet]", 0
       assert_select "#map[data-map-library-value*=leaflet]", 1
       assert_select "#detail script", 0
     end
@@ -180,7 +181,7 @@ class LocationsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#detail header[data-open] a[data-split-close=esc][href=?]", locations_path, 1
     assert_select "#map[data-map-meters-value='500000.0']", 1
     assert_equal [ 40.7128, -74.006 ], JSON.parse(css_select("#map").first["data-map-origin-value"])
-    # The script fills this form on a click on the map.
+    # The map controller fills this form on a click on the map.
     assert_select "#detail form#radius-form input" do
       assert_select "[name=lat][value='40.7128']", 1
       assert_select "[name=lon][value='-74.006']", 1
