@@ -1,0 +1,325 @@
+{
+  "ignored_warnings": [
+    {
+      "warning_type": "SQL Injection",
+      "warning_code": 0,
+      "fingerprint": "178298b7ab73faae91615861d38a80cbe2e23d923bced253635aada186628a5c",
+      "check_name": "SQL",
+      "message": "Possible SQL injection",
+      "file": "app/controllers/metrics_controller.rb",
+      "line": 64,
+      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
+      "code": "ActiveRecord::Base.connection.execute(\"SELECT #{Metric.time_bucket(\"1 minute\", :as => :bucket)}, host, AVG(value) AS avg_value FROM metrics GROUP BY bucket, host\")",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "MetricsController",
+        "method": "bucketed_averages"
+      },
+      "user_input": "Metric.time_bucket(\"1 minute\", :as => :bucket)",
+      "confidence": "High",
+      "cwe_id": [
+        89
+      ],
+      "note": "The SQL is constant: Metric.time_bucket gets a literal interval and alias. No request value reaches it."
+    },
+    {
+      "warning_type": "SQL Injection",
+      "warning_code": 0,
+      "fingerprint": "1b6b701d7952c2f1b1fea8f36d3ce8a6ebf8290483c0f2efbf323a9af2a42cef",
+      "check_name": "SQL",
+      "message": "Possible SQL injection",
+      "file": "app/models/elevation_grid.rb",
+      "line": 53,
+      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
+      "code": "connection.execute(\"INSERT INTO ARRAY #{array_name(name)} #{batch.map do\n cell_sql(*cell)\n end.join(\", \")}\")",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "ElevationGrid",
+        "method": "self.upsert_cells"
+      },
+      "user_input": "array_name(name)",
+      "confidence": "Medium",
+      "cwe_id": [
+        89
+      ],
+      "note": "ElevationGrid.array_name allows /\\A[a-z][a-z0-9_]*\\z/ only, and no caller passes a request value as name. Coordinates go through Integer(), height through Float() and HEIGHT_RANGE, and the label through the LABELS allowlist plus connection.quote. Pinned by test/models/sql_guards_test.rb."
+    },
+    {
+      "warning_type": "SQL Injection",
+      "warning_code": 0,
+      "fingerprint": "28f67f876fa705bad06443a1d1e5225ae590b3e3e277570dcab7ac001250f061",
+      "check_name": "SQL",
+      "message": "Possible SQL injection",
+      "file": "app/models/feed_station.rb",
+      "line": 77,
+      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
+      "code": "connection.execute(\"DROP CONSUMER GROUP #{name} ON #{stream}\")",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "FeedStation",
+        "method": "replay!"
+      },
+      "user_input": "name",
+      "confidence": "Medium",
+      "cwe_id": [
+        89
+      ],
+      "note": "FeedStation.stream defaults to a literal. Only scripts/feature_smoke.rb and order_feeds_controller_test.rb reassign it, to a fixed prefix plus a random tag. A station name passes the NAMES allowlist in FeedStation#initialize, the path OrderFeedsController#station takes. Pinned by order_feeds_controller_test.rb."
+    },
+    {
+      "warning_type": "SQL Injection",
+      "warning_code": 0,
+      "fingerprint": "6a3063f2bff986b14f219724019a21489c140af04d16acfa8596af921a62c5f1",
+      "check_name": "SQL",
+      "message": "Possible SQL injection",
+      "file": "app/models/elevation_grid.rb",
+      "line": 46,
+      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
+      "code": "connection.execute(\"SELECT ARRAY_FLUSH('#{array_name(name)}')\")",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "ElevationGrid",
+        "method": "self.flush!"
+      },
+      "user_input": "array_name(name)",
+      "confidence": "Medium",
+      "cwe_id": [
+        89
+      ],
+      "note": "ElevationGrid.array_name allows /\\A[a-z][a-z0-9_]*\\z/ only, and no caller passes a request value as name. Coordinates go through Integer(), height through Float() and HEIGHT_RANGE, and the label through the LABELS allowlist plus connection.quote. Pinned by test/models/sql_guards_test.rb."
+    },
+    {
+      "warning_type": "SQL Injection",
+      "warning_code": 0,
+      "fingerprint": "6e2207d9aabbebeed901f9f0db5f27605db34a64f2b1c6ce27887763720fcb61",
+      "check_name": "SQL",
+      "message": "Possible SQL injection",
+      "file": "app/models/feed_station.rb",
+      "line": 34,
+      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
+      "code": "connection.execute(\"CREATE #{object}\")",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "FeedStation",
+        "method": "self.create"
+      },
+      "user_input": "object",
+      "confidence": "Medium",
+      "cwe_id": [
+        89
+      ],
+      "note": "FeedStation.stream defaults to a literal. Only scripts/feature_smoke.rb and order_feeds_controller_test.rb reassign it, to a fixed prefix plus a random tag. A station name passes the NAMES allowlist in FeedStation#initialize, the path OrderFeedsController#station takes. Pinned by order_feeds_controller_test.rb."
+    },
+    {
+      "warning_type": "SQL Injection",
+      "warning_code": 0,
+      "fingerprint": "72c3f75f7bbe7c05fb0feba031e0a35507d7cfe585d93f9e79f2548d697b9471",
+      "check_name": "SQL",
+      "message": "Possible SQL injection",
+      "file": "app/models/embedding.rb",
+      "line": 72,
+      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
+      "code": "[Format Error]",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "Embedding",
+        "method": "Embedding.insert_vector"
+      },
+      "user_input": "topic_column",
+      "confidence": "Medium",
+      "cwe_id": [
+        89
+      ],
+      "note": "id, title and topic go through connection.quote. Vector parts go through to_f."
+    },
+    {
+      "warning_type": "SQL Injection",
+      "warning_code": 0,
+      "fingerprint": "7d61c494e789a375676126a4c603bd206a7d9ba141ef6beab509d7c8d10aa7e8",
+      "check_name": "SQL",
+      "message": "Possible SQL injection",
+      "file": "app/models/elevation_grid.rb",
+      "line": 59,
+      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
+      "code": "connection.execute(\"DELETE FROM ARRAY #{array_name(name)} WHERE COORDS IN ((#{Integer(lon)}, #{Integer(lat)}))\")",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "ElevationGrid",
+        "method": "self.delete_cell"
+      },
+      "user_input": "array_name(name)",
+      "confidence": "Medium",
+      "cwe_id": [
+        89
+      ],
+      "note": "ElevationGrid.array_name allows /\\A[a-z][a-z0-9_]*\\z/ only, and no caller passes a request value as name. Coordinates go through Integer(), height through Float() and HEIGHT_RANGE, and the label through the LABELS allowlist plus connection.quote. Pinned by test/models/sql_guards_test.rb."
+    },
+    {
+      "warning_type": "SQL Injection",
+      "warning_code": 0,
+      "fingerprint": "91616ee223178cc53abef13fd35c18fc6980ec04434f2c6e55805261505590c5",
+      "check_name": "SQL",
+      "message": "Possible SQL injection",
+      "file": "app/models/tenant.rb",
+      "line": 52,
+      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
+      "code": "connection.execute(\"GRANT tenant_admin TO #{new(:id => name.to_s, :username => (\"t_#{name}\"), :password => SecureRandom.alphanumeric(16), :created_at => Time.current.iso8601).username}\")",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "Tenant",
+        "method": "Tenant.provision!"
+      },
+      "user_input": "new(:id => name.to_s, :username => (\"t_#{name}\"), :password => SecureRandom.alphanumeric(16), :created_at => Time.current.iso8601).username",
+      "confidence": "Medium",
+      "cwe_id": [
+        89
+      ],
+      "note": "Tenant validates the name against NAME_RE before any DDL runs, and the username is t_ plus that name. The password goes through connection.quote. Pinned by test/models/sql_guards_test.rb."
+    },
+    {
+      "warning_type": "SQL Injection",
+      "warning_code": 0,
+      "fingerprint": "955550a6ef77ac3394cf337504e65c29eb046d0a96a1b203b8cc0d46ddc241e4",
+      "check_name": "SQL",
+      "message": "Possible SQL injection",
+      "file": "app/controllers/audit_logs_controller.rb",
+      "line": 51,
+      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
+      "code": "AuditLog.find_by_sql((\"#{AuditLog.as_of_sql(params[:as_of].to_s[/\\A\\d{1,13}\\z/].to_i)} ORDER BY recorded_at DESC\" or AuditLog.order(:recorded_at => :desc).to_sql))",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "AuditLogsController",
+        "method": "load_list"
+      },
+      "user_input": "AuditLog.as_of_sql(params[:as_of].to_s[/\\A\\d{1,13}\\z/].to_i)",
+      "confidence": "High",
+      "cwe_id": [
+        89
+      ],
+      "note": "as_of is digits only (/\\A\\d{1,13}\\z/), then to_i, and AuditLog.as_of_sql interpolates Integer(ms). Pinned by test/models/sql_guards_test.rb and audit_logs_controller_test.rb."
+    },
+    {
+      "warning_type": "Cross-Site Scripting",
+      "warning_code": 4,
+      "fingerprint": "9a000e11b31a3dca795698e8c0cf5845be7480cd639122fb4fb47039c159fa06",
+      "check_name": "LinkToHref",
+      "message": "Unsafe parameter value in `link_to` href",
+      "file": "app/views/shared/_about.html.erb",
+      "line": 6,
+      "link": "https://brakemanscanner.org/docs/warning_types/link_to_href",
+      "code": "link_to(url_for((params.permit(:status, :section, :q).to_h.compact_blank.symbolize_keys or {})), :class => \"btn pointer-coarse:size-11 lg:hidden\", :\"aria-label\" => \"Close\", :data => ({ :variant => \"ghost\", :size => \"icon-sm\", :split_close => \"\" }))",
+      "render_path": [
+        {
+          "type": "controller",
+          "class": "ArticlesController",
+          "method": "index",
+          "line": 10,
+          "file": "app/controllers/articles_controller.rb",
+          "rendered": {
+            "name": "articles/index",
+            "file": "app/views/articles/index.html.erb"
+          }
+        },
+        {
+          "type": "template",
+          "name": "articles/index",
+          "line": 1,
+          "file": "app/views/articles/index.html.erb",
+          "rendered": {
+            "name": "shared/_about",
+            "file": "app/views/shared/_about.html.erb"
+          }
+        }
+      ],
+      "location": {
+        "type": "template",
+        "template": "shared/_about"
+      },
+      "user_input": "params.permit(:status, :section, :q).to_h.compact_blank.symbolize_keys",
+      "confidence": "High",
+      "cwe_id": [
+        79
+      ],
+      "note": "@filter is params.permit of fixed filter keys in ArticlesController and PostsController, and digits-only as_of in AuditLogsController. No url_for option key (host, protocol, script_name, only_path) comes from the request, so the href is a path. Brakeman reports this line once for all three controllers. Pinned by the Close link test in articles_controller_test.rb, posts_controller_test.rb and audit_logs_controller_test.rb."
+    },
+    {
+      "warning_type": "SQL Injection",
+      "warning_code": 0,
+      "fingerprint": "a341e19f6279cdfb03c5cf21e2e50c14a9ed412d59b3069e2559f808fed4ecda",
+      "check_name": "SQL",
+      "message": "Possible SQL injection",
+      "file": "app/models/system_sampler.rb",
+      "line": 26,
+      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
+      "code": "ActiveRecord::Base.connection.execute(\"INSERT INTO metrics (timestamp, host, value) VALUES (#{ActiveRecord::Base.connection.quote(Time.now.utc.iso8601)}, #{ActiveRecord::Base.connection.quote(name)}, #{gauge.call})\")",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "SystemSampler",
+        "method": "SystemSampler.sample!"
+      },
+      "user_input": "gauge.call",
+      "confidence": "Medium",
+      "cwe_id": [
+        89
+      ],
+      "note": "The time and series name go through connection.quote. The value is a number the app reads from the host."
+    },
+    {
+      "warning_type": "SQL Injection",
+      "warning_code": 0,
+      "fingerprint": "a783c8b48850da80a9025c9af23e44dec10eda37d8d68d3da8c950700396767b",
+      "check_name": "SQL",
+      "message": "Possible SQL injection",
+      "file": "app/models/feed_station.rb",
+      "line": 27,
+      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
+      "code": "connection.execute(\"DROP CHANGE STREAM IF EXISTS #{stream}\")",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "FeedStation",
+        "method": "self.drop!"
+      },
+      "user_input": "stream",
+      "confidence": "Medium",
+      "cwe_id": [
+        89
+      ],
+      "note": "FeedStation.stream defaults to a literal. Only scripts/feature_smoke.rb and order_feeds_controller_test.rb reassign it, to a fixed prefix plus a random tag. A station name passes the NAMES allowlist in FeedStation#initialize, the path OrderFeedsController#station takes. Pinned by order_feeds_controller_test.rb."
+    },
+    {
+      "warning_type": "SQL Injection",
+      "warning_code": 0,
+      "fingerprint": "f45f617ca0820f7e5eb1479e050baf8b55019cef8a28aa547bc81e3fbda5160f",
+      "check_name": "SQL",
+      "message": "Possible SQL injection",
+      "file": "app/models/tenant.rb",
+      "line": 46,
+      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
+      "code": "connection.execute(\"CREATE USER #{new(:id => name.to_s, :username => (\"t_#{name}\"), :password => SecureRandom.alphanumeric(16), :created_at => Time.current.iso8601).username} PASSWORD #{connection.quote(new(:id => name.to_s, :username => (\"t_#{name}\"), :password => SecureRandom.alphanumeric(16), :created_at => Time.current.iso8601).password)} TENANT #{new(:id => name.to_s, :username => (\"t_#{name}\"), :password => SecureRandom.alphanumeric(16), :created_at => Time.current.iso8601).id}\")",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "Tenant",
+        "method": "Tenant.provision!"
+      },
+      "user_input": "new(:id => name.to_s, :username => (\"t_#{name}\"), :password => SecureRandom.alphanumeric(16), :created_at => Time.current.iso8601).username",
+      "confidence": "Medium",
+      "cwe_id": [
+        89
+      ],
+      "note": "Tenant validates the name against NAME_RE before any DDL runs, and the username is t_ plus that name. The password goes through connection.quote. Pinned by test/models/sql_guards_test.rb."
+    }
+  ],
+  "brakeman_version": "8.1.1"
+}

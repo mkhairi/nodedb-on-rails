@@ -109,6 +109,11 @@ class ArticlesControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the use case close link keeps the list filter and nothing else" do
+    get articles_path, params: { pane: "about", q: "x", host: "evil.example", protocol: "javascript" }
+    assert_select "#detail a[aria-label=Close][href=?]", articles_path(q: "x"), 1
+  end
+
   test "each pane ends in the SQL that painted it" do
     with_articles({ title: "one" }) do |marker, one|
       get article_path(one), params: { section: marker }

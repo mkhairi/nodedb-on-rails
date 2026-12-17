@@ -4,6 +4,11 @@ require "test_helper"
 class PostsControllerTest < ActionDispatch::IntegrationTest
   setup { skip_if_daemon_down! }
 
+  test "the use case close link keeps the list filter and nothing else" do
+    get posts_path, params: { pane: "about", q: "x", host: "evil.example", protocol: "javascript" }
+    assert_select "#detail a[aria-label=Close][href=?]", posts_path(q: "x"), 1
+  end
+
   test "GET /posts returns 200" do
     get posts_path
     assert_response :success
