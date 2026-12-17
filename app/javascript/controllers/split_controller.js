@@ -38,7 +38,6 @@ export default class extends Controller {
       if (path === row.pathname || path === row.pathname + "/edit") row.setAttribute("aria-current", "page")
       else row.removeAttribute("aria-current")
     })
-    this.element.querySelectorAll("#list-pane [data-flash]").forEach((flash) => flash.remove())
     if (frame.contains(document.activeElement)) return // a form took the focus
     const close = frame.querySelector("[data-split-close]")
     if (!this.current && last?.offsetParent) last.focus()

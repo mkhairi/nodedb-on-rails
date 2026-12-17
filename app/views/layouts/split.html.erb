@@ -11,7 +11,6 @@
        data-controller="split" data-action="keydown@document->split#close">
     <section id="list-pane" aria-label="<%= controller_name.humanize %> list"
              class="@container flex h-full min-h-0 flex-col max-lg:group-has-[[data-open]]/split:hidden">
-      <% if flash.any? %><div class="shrink-0 px-3 pt-3 lg:hidden" data-flash><%= render "shared/flash" %></div><% end %>
       <%= render "list" %>
     </section>
     <div role="separator" aria-label="List width" aria-controls="list-pane" aria-valuemin="20" aria-valuemax="50"

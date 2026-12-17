@@ -149,9 +149,11 @@ class ArticlesControllerTest < ActionDispatch::IntegrationTest
       follow_redirect!
       assert_select item(one), 0
       assert_select item(two)
-      # Below lg the list is the only visible pane, so it shows the message too.
-      assert_select "#detail [role=alert]", text: /Article deleted/
-      assert_select "#list-pane [role=alert]", text: /Article deleted/
+      # One toast for the page. Below lg the list shows it too, as the toaster is outside both panes.
+      assert_select "#toaster", 1
+      assert_select "turbo-stream[action=append][target=toaster]", 1
+      assert_includes response.body, "Article deleted"
+      assert_select "#detail .alert, #list-pane .alert", text: /Article deleted/, count: 0
     end
   end
 
