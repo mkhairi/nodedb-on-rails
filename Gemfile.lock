@@ -9,10 +9,10 @@ GIT
 
 GIT
   remote: https://github.com/mkhairi/nodedb-ruby.git
-  revision: ec7af11e7d9992d50c57461d31d2187f561c8d58
+  revision: dc8a23caf97e07de1731ccf3aa9eaecf04466ae5
   branch: main
   specs:
-    nodedb-ruby (0.1.0.alpha.18)
+    nodedb-ruby (0.1.0.alpha.19)
       connection_pool (>= 2.5.4)
       msgpack (~> 1.7)
       pg (~> 1.5)
@@ -373,7 +373,7 @@ CHECKSUMS
   net-protocol (0.4.0) sha256=f9f90c8c6f64794a45160bf422177a336db12809de3beeeaa26b88fcd2e8c853
   net-smtp (0.5.2) sha256=35103cc04d6b2d94632f9928ede07483c24b70b9c0db1f231fea43909b678f3c
   nio4r (2.7.5) sha256=6c90168e48fb5f8e768419c93abb94ba2b892a1d0602cb06eef16d8b7df1dca1
-  nodedb-ruby (0.1.0.alpha.18)
+  nodedb-ruby (0.1.0.alpha.19)
   nokogiri (1.19.7-aarch64-linux-gnu) sha256=8f5e15d299602456406e1f03a9f3456cceb33a0722811e818d2ee2214eb4c84a
   nokogiri (1.19.7-aarch64-linux-musl) sha256=efe0c3602e6e54521bc21c681930ce5568e2d11203de17400710b2b3ca2e4cb4
   nokogiri (1.19.7-arm-linux-gnu) sha256=7fd1907125691aa89e838cc91161761c758b4e17bb32f0dd9b5515a82cc759af
