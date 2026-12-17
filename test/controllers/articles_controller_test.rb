@@ -72,17 +72,17 @@ class ArticlesControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
     assert_split detail: /no-such-article/
 
-    [-> { get edit_article_path("no-such-article") },
+    [ -> { get edit_article_path("no-such-article") },
      -> { patch article_path("no-such-article"), params: { article: { title: "x" } } },
      -> { delete article_path("no-such-article") },
-     -> { get "/articles/no-such-article.json" }].each do |request|
+     -> { get "/articles/no-such-article.json" } ].each do |request|
       request.call
       assert_response :not_found
     end
   end
 
   test "a filter that is not a string is ignored" do
-    get articles_path, params: { status: ["review"], q: { a: "b" } }
+    get articles_path, params: { status: [ "review" ], q: { a: "b" } }
     assert_response :success
     assert_select "#workflow a[aria-current=page]", text: /All/
   end
@@ -100,7 +100,7 @@ class ArticlesControllerTest < ActionDispatch::IntegrationTest
   # Below lg the CSS shows the detail pane only if it holds [data-open].
   test "an open pane is marked for small screens, the use case only on request" do
     with_articles({ title: "one" }) do |_marker, one|
-      [article_path(one), edit_article_path(one), new_article_path, articles_path(pane: "about")].each do |path|
+      [ article_path(one), edit_article_path(one), new_article_path, articles_path(pane: "about") ].each do |path|
         get path
         assert_select "#detail [data-open]", 1, path
       end
@@ -120,7 +120,7 @@ class ArticlesControllerTest < ActionDispatch::IntegrationTest
 
   test "the forms open in the detail pane, and an invalid one keeps the list" do
     with_articles({ title: "one" }) do |_marker, one|
-      [new_article_path, edit_article_path(one)].each do |path|
+      [ new_article_path, edit_article_path(one) ].each do |path|
         get path
         assert_response :success
         assert_split detail: /Title/
@@ -175,7 +175,7 @@ class ArticlesControllerTest < ActionDispatch::IntegrationTest
     refute_includes response.body, draft.title
     assert_equal "draft", Article.find(draft.id).status
   ensure
-    [draft, review].compact.each(&:destroy)
+    [ draft, review ].compact.each(&:destroy)
   end
 
   test "POST /articles stores status and section" do
@@ -183,7 +183,7 @@ class ArticlesControllerTest < ActionDispatch::IntegrationTest
     post articles_path, params: { article: { title: title, body: "b", status: "published", section: "deploy" } }
     article = Article.find_by(title: title)
     assert_redirected_to article_path(article)
-    assert_equal %w[published deploy], [article.status, article.section]
+    assert_equal %w[published deploy], [ article.status, article.section ]
   ensure
     article&.destroy
   end

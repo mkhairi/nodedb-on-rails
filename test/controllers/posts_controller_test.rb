@@ -40,7 +40,7 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
                { title: "weak", body: "MARK appears once in a much longer body about other things entirely" },
                { title: "other", body: "MARK in another topic", topic: "elsewhere" }) do |marker, strong, weak, other|
       rows = Post.ranked_search(marker)
-      assert_equal [strong.id, weak.id, other.id].sort, rows.map { |r| r["id"] }.sort
+      assert_equal [ strong.id, weak.id, other.id ].sort, rows.map { |r| r["id"] }.sort
       scores = rows.map { |r| r["score"].to_f }
       assert_equal scores.sort.reverse, scores
       assert_operator scores.first, :>, 0
@@ -48,7 +48,7 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
       filter = { q: marker, topic: "t_#{marker}" }
       get search_posts_path, params: filter
       assert_response :success
-      assert_equal [strong, weak].map { |post| post_path(post, filter) }.sort,
+      assert_equal [ strong, weak ].map { |post| post_path(post, filter) }.sort,
                    css_select("#list-pane a[href^='/posts/']").map { |a| a["href"] }.grep(/#{strong.id}|#{weak.id}|#{other.id}/).sort
       assert_select row(post_path(strong)), text: /bm25 \d+\.\d{3}/
       assert_select "#list-pane .query-line code", text: Post.ranked_search_sql(marker, topic: "t_#{marker}")

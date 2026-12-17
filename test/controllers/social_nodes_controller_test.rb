@@ -19,15 +19,15 @@ class SocialNodesControllerTest < ActionDispatch::IntegrationTest
   test "GET /social_nodes?a=&b= shows the shortest path and mutual follows" do
     # Run-unique node ids, so the chain root -> mid -> leaf is the only
     # path between them.
-    ids = %w[root mid leaf side].to_h { |k| [k, "conn_#{k}_#{SecureRandom.hex(3)}"] }
+    ids = %w[root mid leaf side].to_h { |k| [ k, "conn_#{k}_#{SecureRandom.hex(3)}" ] }
     ids.each_value { |id| SocialNode.create!(id: id, name: id) }
-    [%w[root mid], %w[mid leaf], %w[side mid]].each do |from, to|
+    [ %w[root mid], %w[mid leaf], %w[side mid] ].each do |from, to|
       SocialNode.graph_insert_edge(from: ids[from], to: ids[to], type: "follows")
     end
 
     assert_equal ids.values_at("root", "mid", "leaf"), SocialNode.shortest_path(ids["root"], ids["leaf"])
     assert_equal [], SocialNode.shortest_path(ids["leaf"], ids["root"])
-    assert_equal [ids["mid"]], SocialNode.mutual_follows(ids["root"], ids["side"])
+    assert_equal [ ids["mid"] ], SocialNode.mutual_follows(ids["root"], ids["side"])
 
     get social_nodes_path, params: { a: ids["root"], b: ids["leaf"] }
     assert_response :success
@@ -35,7 +35,7 @@ class SocialNodesControllerTest < ActionDispatch::IntegrationTest
     assert_select "#mutual"
   ensure
     if ids
-      [%w[root mid], %w[mid leaf], %w[side mid]].each do |from, to|
+      [ %w[root mid], %w[mid leaf], %w[side mid] ].each do |from, to|
         SocialNode.graph_delete_edge(from: ids[from], to: ids[to], type: "follows") rescue nil
       end
       ids.each_value { |id| SocialNode.where(id: id).delete_all }
@@ -49,26 +49,26 @@ class SocialNodesControllerTest < ActionDispatch::IntegrationTest
     other = "scope_edges_#{tag}"
     conn.execute("CREATE COLLECTION #{other}")
     # The pattern filters on a.id and b.id, so both exist as documents.
-    [a, b].each { |id| SocialNode.create!(id: id, name: id) }
+    [ a, b ].each { |id| SocialNode.create!(id: id, name: id) }
     edge = lambda do |verb, coll, from, to|
       NodeDB::Graph.silence_libpq_noise do
         conn.execute("GRAPH #{verb} EDGE IN #{coll} FROM '#{from}' TO '#{to}' TYPE 'follows'")
       end
     end
-    [a, b].each do |from|
+    [ a, b ].each do |from|
       edge.("INSERT", "social_nodes", from, inside)
       edge.("INSERT", other, from, outside)
     end
 
-    assert_equal [inside], SocialNode.mutual_follows(a, b)
+    assert_equal [ inside ], SocialNode.mutual_follows(a, b)
   ensure
     if other
-      [a, b].each do |from|
+      [ a, b ].each do |from|
         edge.("DELETE", "social_nodes", from, inside) rescue nil
         edge.("DELETE", other, from, outside) rescue nil
       end
       conn.execute("DROP COLLECTION #{other} PURGE") rescue nil
-      SocialNode.where(id: [a, b]).each(&:destroy)
+      SocialNode.where(id: [ a, b ]).each(&:destroy)
     end
   end
 
@@ -104,7 +104,7 @@ class SocialNodesControllerTest < ActionDispatch::IntegrationTest
     assert_split detail: /No seed yet/
     assert_select "#detail .query-line", 0
 
-    with_people("ann", "ben", "cat", follows: [%w[ann ben]]) do |ids|
+    with_people("ann", "ben", "cat", follows: [ %w[ann ben] ]) do |ids|
       get recommend_social_nodes_path, params: { seed: ids["ann"] }
       assert_split detail: /Closest to ann/
       assert_select "#detail select[name=seed] option[selected][value=?]", ids["ann"], 1
@@ -116,7 +116,7 @@ class SocialNodesControllerTest < ActionDispatch::IntegrationTest
   end
 
   # The people or the ranking cannot load. The error stands in for the result.
-  { all: [{}, { seed: "alice" }], graph_algo: [{ seed: "alice" }] }.each do |query, requests|
+  { all: [ {}, { seed: "alice" } ], graph_algo: [ { seed: "alice" } ] }.each do |query, requests|
     test "GET /social_nodes/recommend shows the error when #{query} raises" do
       SocialNode.define_singleton_method(query) { |*, **| raise ActiveRecord::StatementInvalid, "boom" }
       requests.each do |params|
@@ -158,7 +158,7 @@ class SocialNodesControllerTest < ActionDispatch::IntegrationTest
   # Run-unique people, removed with their edges.
   def with_people(*names, follows: [])
     tag = SecureRandom.hex(3)
-    ids = names.to_h { |name| [name, "p_#{name}_#{tag}"] }
+    ids = names.to_h { |name| [ name, "p_#{name}_#{tag}" ] }
     ids.each { |name, id| SocialNode.create!(id: id, name: "#{name} #{tag}") }
     follows.each { |from, to| SocialNode.graph_insert_edge(from: ids[from], to: ids[to], type: "follows") }
     yield ids
@@ -176,20 +176,20 @@ class SocialNodesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "a person shows who they follow, who follows them, and who they reach" do
-    with_people("ann", "ben", "cat", "dan", follows: [%w[ann ben], %w[ben cat], %w[dan ann]]) do |ids|
+    with_people("ann", "ben", "cat", "dan", follows: [ %w[ann ben], %w[ben cat], %w[dan ann] ]) do |ids|
       get social_node_path(ids["ann"]), params: { depth: 2 }
       assert_response :success
       assert_split detail: /ann/
       assert_select "#{row(social_node_path(ids["ann"]))}[aria-current=page]", 1
       people = ->(section) { css_select("##{section} a").map { |a| a["href"] }.sort }
-      assert_equal [social_node_path(ids["ben"])], people.("follows")
-      assert_equal [social_node_path(ids["dan"])], people.("followers")
+      assert_equal [ social_node_path(ids["ben"]) ], people.("follows")
+      assert_equal [ social_node_path(ids["dan"]) ], people.("followers")
       assert_equal ids.values_at("ben", "cat").map { |id| social_node_path(id) }.sort, people.("reachable")
       assert_select "#detail .query-line code", text: SocialNode.traverse_sql(ids["ann"], depth: 2)
       assert_select "#detail .query-line summary", text: /2 rows/
 
       get social_node_path(ids["ann"]), params: { depth: 1 }
-      assert_equal [social_node_path(ids["ben"])], people.("reachable")
+      assert_equal [ social_node_path(ids["ben"]) ], people.("reachable")
       get social_node_path(ids["ann"]), params: { depth: 999 }
       assert_select "input[name=depth][value='6']"
     end
@@ -205,16 +205,16 @@ class SocialNodesControllerTest < ActionDispatch::IntegrationTest
 
       post edge_social_nodes_path, params: { from: ids["ann"], to: ids["ben"] }
       assert_redirected_to social_node_path(ids["ann"])
-      assert_equal [ids["ben"]], SocialNode.graph_traverse(from: ids["ann"], depth: 1, direction: :out)
+      assert_equal [ ids["ben"] ], SocialNode.graph_traverse(from: ids["ann"], depth: 1, direction: :out)
       follow_redirect!
       assert_select "#follow option[value='#{ids["ben"]}']", 0
 
-      [ids["ann"], "", "no-such-person"].each do |to|
+      [ ids["ann"], "", "no-such-person" ].each do |to|
         post edge_social_nodes_path, params: { from: ids["ann"], to: to }
         assert_redirected_to social_node_path(ids["ann"])
         assert_match(/Pick another person/, flash[:alert])
       end
-      assert_equal [ids["ben"]], SocialNode.graph_traverse(from: ids["ann"], depth: 1, direction: :out)
+      assert_equal [ ids["ben"] ], SocialNode.graph_traverse(from: ids["ann"], depth: 1, direction: :out)
     end
   end
 
@@ -226,9 +226,9 @@ class SocialNodesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "a parameter that is not a string is no server error" do
-    get social_nodes_path, params: { a: ["x"], b: ["y"] }
+    get social_nodes_path, params: { a: [ "x" ], b: [ "y" ] }
     assert_response :success
-    get social_node_path(SocialNode.first), params: { depth: ["1"] }
+    get social_node_path(SocialNode.first), params: { depth: [ "1" ] }
     assert_response :success
   end
 
@@ -240,7 +240,7 @@ class SocialNodesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "an unknown id answers 404 beside the list" do
-    [-> { get social_node_path("no-such-person") }, -> { delete social_node_path("no-such-person") }].each do |request|
+    [ -> { get social_node_path("no-such-person") }, -> { delete social_node_path("no-such-person") } ].each do |request|
       request.call
       assert_response :not_found
       assert_split detail: /no-such-person/

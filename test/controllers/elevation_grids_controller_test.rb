@@ -36,8 +36,8 @@ class ElevationGridsControllerTest < ActionDispatch::IntegrationTest
   test "a narrowed window shows its slice SQL and keeps every point inside it" do
     # The window holds a cell this test writes in the reserved column, so the
     # series has a real point whether or not the demo terrain is seeded.
-    @touched << [29, 4]
-    ElevationGrid.upsert_cells([[29, 4, 33.3, "plain"]])
+    @touched << [ 29, 4 ]
+    ElevationGrid.upsert_cells([ [ 29, 4, 33.3, "plain" ] ])
 
     get elevation_grids_path, params: { lon_min: "28", lon_max: "29", lat_min: "3", lat_max: "6" }
     assert_response :success
@@ -47,13 +47,13 @@ class ElevationGridsControllerTest < ActionDispatch::IntegrationTest
 
     series = JSON.parse(css_select("#heatmap-chart").first["data-series"])
     assert_equal %w[3 4 5 6], series.map { |row| row["name"] }
-    series.each { |row| assert_equal [28, 29], row["data"].map { |point| point["x"] } }
+    series.each { |row| assert_equal [ 28, 29 ], row["data"].map { |point| point["x"] } }
 
     drawn = series.flat_map do |row|
-      row["data"].filter_map { |point| [point["x"], row["name"].to_i, point["y"]] if point["y"] }
+      row["data"].filter_map { |point| [ point["x"], row["name"].to_i, point["y"] ] if point["y"] }
     end
-    assert_includes drawn, [29, 4, 33.3]
-    expected = ElevationGrid.slice(lon: 28..29, lat: 3..6).map { |lon, lat, height, _label| [lon, lat, height] }
+    assert_includes drawn, [ 29, 4, 33.3 ]
+    expected = ElevationGrid.slice(lon: 28..29, lat: 3..6).map { |lon, lat, height, _label| [ lon, lat, height ] }
     assert_equal expected.sort, drawn.sort
   end
 
@@ -87,17 +87,17 @@ class ElevationGridsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "POST /elevation_grids upserts a cell and DELETE removes it" do
-    @touched << [29, 3]
+    @touched << [ 29, 3 ]
     post elevation_grids_path, params: { lon: "29", lat: "3", height: "42.5", label: "ridge" }
     assert_redirected_to elevation_grids_path
     follow_redirect!
     assert_match(/Surveyed lon 29, lat 3/, flash[:notice].to_s)
-    assert_equal [[29, 3, 42.5, "ridge"]], ElevationGrid.slice(lon: 29..29, lat: DOMAIN)
+    assert_equal [ [ 29, 3, 42.5, "ridge" ] ], ElevationGrid.slice(lon: 29..29, lat: DOMAIN)
 
     # The same coordinates again overwrite the cell, so the count holds.
     post elevation_grids_path, params: { lon: "29", lat: "3", height: "50", label: "slope" }
     assert_redirected_to elevation_grids_path
-    assert_equal [[29, 3, 50.0, "slope"]], ElevationGrid.slice(lon: 29..29, lat: DOMAIN)
+    assert_equal [ [ 29, 3, 50.0, "slope" ] ], ElevationGrid.slice(lon: 29..29, lat: DOMAIN)
 
     delete cell_elevation_grids_path, params: { lon: "29", lat: "3" }
     assert_redirected_to elevation_grids_path
@@ -110,12 +110,12 @@ class ElevationGridsControllerTest < ActionDispatch::IntegrationTest
     before = ElevationGrid.slice(lon: 29..29, lat: DOMAIN)
     total  = ElevationGrid.cell_count
     # Teardown removes a stray write here, unless the cell existed before.
-    @touched << [29, 3] unless before.any? { |lon, lat, *| lon == 29 && lat == 3 }
+    @touched << [ 29, 3 ] unless before.any? { |lon, lat, *| lon == 29 && lat == 3 }
     bad = [
-      [{ lon: "30", lat: "3", height: "1.0", label: "ridge" },    /Lon must/],
-      [{ lon: "29", lat: "-1", height: "1.0", label: "ridge" },   /Lat must/],
-      [{ lon: "29", lat: "3", height: "tall", label: "ridge" },   /Height must/],
-      [{ lon: "29", lat: "3", height: "1.0", label: "mountain" }, /Label must/]
+      [ { lon: "30", lat: "3", height: "1.0", label: "ridge" },    /Lon must/ ],
+      [ { lon: "29", lat: "-1", height: "1.0", label: "ridge" },   /Lat must/ ],
+      [ { lon: "29", lat: "3", height: "tall", label: "ridge" },   /Height must/ ],
+      [ { lon: "29", lat: "3", height: "1.0", label: "mountain" }, /Label must/ ]
     ]
     bad.each do |params, pattern|
       post elevation_grids_path, params: params
@@ -136,15 +136,15 @@ class ElevationGridsControllerTest < ActionDispatch::IntegrationTest
   test "the model reads a window, counts cells and aggregates by band on a throwaway array" do
     name = "test_arr_#{SecureRandom.hex(4)}"
     ElevationGrid.create!(name: name)
-    ElevationGrid.upsert_cells([[1, 2, 10.5, "ridge"], [1, 3, 20.0, "slope"], [4, 3, 30.0, "plain"]], name: name)
+    ElevationGrid.upsert_cells([ [ 1, 2, 10.5, "ridge" ], [ 1, 3, 20.0, "slope" ], [ 4, 3, 30.0, "plain" ] ], name: name)
 
     assert_equal 3, ElevationGrid.cell_count(name: name)
-    assert_equal [[1, 2, 10.5, "ridge"], [1, 3, 20.0, "slope"]],
+    assert_equal [ [ 1, 2, 10.5, "ridge" ], [ 1, 3, 20.0, "slope" ] ],
                  ElevationGrid.slice(lon: 0..2, lat: DOMAIN, name: name)
 
     by_lat = ElevationGrid.band_stats(by: "lat", lon: DOMAIN, lat: DOMAIN, name: name)
-    assert_equal [2, 3], by_lat.map { |row| row[:band] }
-    assert_equal [1, 2], by_lat.map { |row| row[:count] }
+    assert_equal [ 2, 3 ], by_lat.map { |row| row[:band] }
+    assert_equal [ 1, 2 ], by_lat.map { |row| row[:count] }
     assert_in_delta 10.5, by_lat[0][:mean], 0.001
     assert_in_delta 25.0, by_lat[1][:mean], 0.001
     assert_in_delta 30.0, by_lat[1][:max], 0.001
@@ -154,7 +154,7 @@ class ElevationGridsControllerTest < ActionDispatch::IntegrationTest
     assert_in_delta 20.0, narrowed.find { |row| row[:band] == 3 }[:mean], 0.001
 
     by_lon = ElevationGrid.band_stats(by: "lon", lon: DOMAIN, lat: DOMAIN, name: name)
-    assert_equal [1, 4], by_lon.map { |row| row[:band] }
+    assert_equal [ 1, 4 ], by_lon.map { |row| row[:band] }
     assert_in_delta 15.25, by_lon[0][:mean], 0.001
   ensure
     ElevationGrid.drop!(name: name) rescue nil

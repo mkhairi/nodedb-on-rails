@@ -5,7 +5,7 @@ require "test_helper"
 class OrderFeedsControllerTest < ActionDispatch::IntegrationTest
   setup do
     skip_if_daemon_down!
-    @saved = [FeedOrder.table_name, FeedReceipt.table_name, FeedStation.stream]
+    @saved = [ FeedOrder.table_name, FeedReceipt.table_name, FeedStation.stream ]
     tag    = SecureRandom.hex(4)
     FeedOrder.table_name   = "test_feed_orders_#{tag}"
     FeedReceipt.table_name = "test_feed_receipts_#{tag}"
@@ -32,7 +32,7 @@ class OrderFeedsControllerTest < ActionDispatch::IntegrationTest
     next unless @saved
 
     FeedStation.drop! rescue nil
-    [FeedOrder, FeedReceipt].each { |model| conn.execute("DROP COLLECTION #{model.table_name} PURGE") rescue nil }
+    [ FeedOrder, FeedReceipt ].each { |model| conn.execute("DROP COLLECTION #{model.table_name} PURGE") rescue nil }
     FeedOrder.table_name, FeedReceipt.table_name, FeedStation.stream = @saved
   end
 
@@ -106,8 +106,8 @@ class OrderFeedsControllerTest < ActionDispatch::IntegrationTest
     assert_equal %w[INSERT UPDATE], kitchen.queue(10).map { |event| event["event_type"] }
 
     # A stale button repeats the step, the second one skips a step.
-    [["cooking", /#{id} is not placed/], ["delivered", /#{id} is not ready/],
-     ["placed", /Status must be one of cooking, ready, delivered/], ["x", /Status must be one of/]].each do |status, pattern|
+    [ [ "cooking", /#{id} is not placed/ ], [ "delivered", /#{id} is not ready/ ],
+     [ "placed", /Status must be one of cooking, ready, delivered/ ], [ "x", /Status must be one of/ ] ].each do |status, pattern|
       patch advance_order_feed_path, params: { id: id, status: status }
       follow_redirect!
       assert_match pattern, flash[:alert].to_s
@@ -117,7 +117,7 @@ class OrderFeedsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "an order id that the app never makes is refused before any write" do
-    ["", "x" * 4_000, ["o-00000000"], { a: "o-00000000" }].each do |id|
+    [ "", "x" * 4_000, [ "o-00000000" ], { a: "o-00000000" } ].each do |id|
       patch advance_order_feed_path, params: { id: id, status: "cooking" }
       assert_redirected_to order_feed_path
       follow_redirect!
@@ -136,7 +136,7 @@ class OrderFeedsControllerTest < ActionDispatch::IntegrationTest
     station!("process")
     assert_equal "kitchen handled 10 events.", flash[:notice]
     assert_equal order.first(10), receipts.sort_by(&:handled_at).map(&:order_id)
-    assert_equal [1], receipts.map(&:deliveries).uniq
+    assert_equal [ 1 ], receipts.map(&:deliveries).uniq
     assert_equal order.last(2), kitchen.queue.map { |event| event["row_id"] }
     assert_equal 12, FeedStation.new("courier").queue.size
 
@@ -162,7 +162,7 @@ class OrderFeedsControllerTest < ActionDispatch::IntegrationTest
     station!("process")
     assert_empty kitchen.queue
     assert_equal ids.sort, receipts.map(&:order_id).sort
-    assert_equal [2], receipts.map(&:deliveries).uniq
+    assert_equal [ 2 ], receipts.map(&:deliveries).uniq
     assert_select "#station-kitchen [data-deliveries]", text: "2x", count: 3
   end
 
@@ -175,7 +175,7 @@ class OrderFeedsControllerTest < ActionDispatch::IntegrationTest
     wait_for_events(3)
     assert_equal 3, FeedStation.new("billing").queue.size
     station!("process")
-    assert_equal [2], receipts.map(&:deliveries).uniq
+    assert_equal [ 2 ], receipts.map(&:deliveries).uniq
   end
 
   test "a wrong station or step runs nothing" do

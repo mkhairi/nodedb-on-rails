@@ -16,7 +16,7 @@ class Article < ApplicationRecord
   DESCRIBE_SQL      = "DESCRIBE articles".freeze
 
   def self.status_counts
-    connection.select_all(STATUS_COUNTS_SQL).to_h { |row| [row["status"], row["n"].to_i] }
+    connection.select_all(STATUS_COUNTS_SQL).to_h { |row| [ row["status"], row["n"].to_i ] }
   end
 
   def self.schema_rows

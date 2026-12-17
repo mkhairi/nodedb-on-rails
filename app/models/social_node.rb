@@ -51,7 +51,7 @@ class SocialNode < ApplicationRecord
 
   def self.follow_edges
     rows = NodeDB::Graph.silence_libpq_noise { connection.select_all(FOLLOW_EDGES_SQL) }
-    rows.map { |row| [row["a"], row["b"]] }.uniq
+    rows.map { |row| [ row["a"], row["b"] ] }.uniq
   end
 
   # People both `a` and `b` follow, as a Cypher-style pattern. Without

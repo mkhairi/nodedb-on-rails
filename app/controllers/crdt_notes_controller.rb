@@ -66,9 +66,9 @@ class CrdtNotesController < ApplicationController
     return "No change to the #{field}, so no UPDATE. The state stays at #{before} bytes." unless result[:changed]
 
     verb = if after > before then "grew from #{before} to"
-           elsif after < before then "shrank from #{before} to"
-           else "stayed at"
-           end
+    elsif after < before then "shrank from #{before} to"
+    else "stayed at"
+    end
     "Updated the #{field}. The state #{verb} #{after} bytes."
   end
 end

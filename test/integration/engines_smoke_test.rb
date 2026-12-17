@@ -14,7 +14,7 @@ class EnginesSmokeTest < ActionDispatch::IntegrationTest
   # A default_scope with a column list made AR emit COUNT(a, b, ...), which
   # NodeDB and PostgreSQL reject.
   test "count runs on every model that had a select default_scope" do
-    [Post, FileBlob, StoredFile, SocialNode].each do |model|
+    [ Post, FileBlob, StoredFile, SocialNode ].each do |model|
       assert_kind_of Integer, model.count, "#{model}.count"
     end
   end
@@ -78,7 +78,6 @@ class EnginesSmokeTest < ActionDispatch::IntegrationTest
   end
 
   test "kv set + get + delete" do
-
     key = "smoke_kv_#{SecureRandom.hex(4)}"
     KvSession.kv_set(key, "v1")
     assert_equal "v1", KvSession.kv_get(key)
@@ -87,7 +86,6 @@ class EnginesSmokeTest < ActionDispatch::IntegrationTest
   end
 
   test "vector search returns surrogate + distance rows" do
-
     embedding = Array.new(3) { rand.to_f }
     rows = Embedding.search_vector(:embedding, embedding, limit: 1)
     assert rows.is_a?(Array)

@@ -34,7 +34,7 @@ class CrdtNotesControllerTest < ActionDispatch::IntegrationTest
     klass = Class.new(ApplicationRecord) { def self.name = "TestCrdtNote" }
     klass.table_name  = name
     klass.primary_key = "id"
-    [name, klass]
+    [ name, klass ]
   end
 
   STATE = /The state (grew from \d+ to|shrank from \d+ to|stayed at) \d+ bytes\.\z/
@@ -49,7 +49,7 @@ class CrdtNotesControllerTest < ActionDispatch::IntegrationTest
     assert_select row(crdt_note_path(note)), text: /t_cn_list.*Body stays\..*#{note.id}/m
     assert_select "#list-pane .query-line code", text: CrdtNote::LIST_SQL
     first = CrdtNote.listing.first
-    assert_equal [CrdtNote::LIST_SQL, CrdtNote.state_sql(first.id), CrdtNote.update_sql(first.id, "title", first.title)],
+    assert_equal [ CrdtNote::LIST_SQL, CrdtNote.state_sql(first.id), CrdtNote.update_sql(first.id, "title", first.title) ],
                  css_select("#use-case pre code").map(&:text)
     assert_select "#sidebar a[aria-current=page]", count: 1, text: /CRDT notes/
   end
@@ -74,12 +74,12 @@ class CrdtNotesControllerTest < ActionDispatch::IntegrationTest
     patch_field(note, "title", " t_cn_title revised ")
     assert_redirected_to crdt_note_path(note)
     assert_match(/\AUpdated the title\. #{STATE}/, flash[:notice])
-    assert_equal ["t_cn_title revised", "Body stays."], note.reload.values_at(:title, :body)
+    assert_equal [ "t_cn_title revised", "Body stays." ], note.reload.values_at(:title, :body)
     refute_equal before, CrdtNote.state(note.id)
 
     patch_field(note, "body", "Body edited.")
     assert_match(/\AUpdated the body\. #{STATE}/, flash[:notice])
-    assert_equal ["t_cn_title revised", "Body edited."], note.reload.values_at(:title, :body)
+    assert_equal [ "t_cn_title revised", "Body edited." ], note.reload.values_at(:title, :body)
     follow_redirect!
     assert_split detail: /Updated the body/
   end
@@ -95,7 +95,7 @@ class CrdtNotesControllerTest < ActionDispatch::IntegrationTest
   test "an invalid value writes nothing and shows the error beside the list" do
     note   = create_note("t_cn_invalid")
     before = CrdtNote.state(note.id)
-    { "title" => ["   ", "x" * (CrdtNote::TITLE_MAX + 1)], "body" => ["x" * (CrdtNote::BODY_MAX + 1), "a\0b"] }.each do |field, values|
+    { "title" => [ "   ", "x" * (CrdtNote::TITLE_MAX + 1) ], "body" => [ "x" * (CrdtNote::BODY_MAX + 1), "a\0b" ] }.each do |field, values|
       values.each do |value|
         patch_field(note, field, value)
         assert_response :unprocessable_entity
@@ -111,7 +111,7 @@ class CrdtNotesControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to crdt_note_path(note)
     assert_match(/Field must be one of title, body/, flash[:alert])
 
-    assert_equal ["t_cn_invalid", "Body stays."], note.reload.values_at(:title, :body)
+    assert_equal [ "t_cn_invalid", "Body stays." ], note.reload.values_at(:title, :body)
     assert_equal before, CrdtNote.state(note.id)
   end
 

@@ -1,5 +1,5 @@
 class EmbeddingsController < ApplicationController
-  EXAMPLE = [0.9, 0.1, 0.1].freeze
+  EXAMPLE = [ 0.9, 0.1, 0.1 ].freeze
   VECTOR_HINT = "A vector needs 3 comma-separated numbers, e.g. 0.2, 0.9, 0.2".freeze
 
   layout "split"

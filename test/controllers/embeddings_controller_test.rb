@@ -4,7 +4,7 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
   setup { skip_if_daemon_down! }
 
   # An article of the test, removed at the end.
-  def with_article(title: "t_emb_#{SecureRandom.hex(4)}", topic: nil, vec: [-40.0, -40.0, -40.0])
+  def with_article(title: "t_emb_#{SecureRandom.hex(4)}", topic: nil, vec: [ -40.0, -40.0, -40.0 ])
     id = "t_emb_#{SecureRandom.hex(4)}"
     Embedding.insert_vector(id: id, title: title, topic: topic, vec: vec)
     yield id, title
@@ -25,7 +25,7 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
       get embedding_path(id)
       assert_split detail: /#{title}/
       assert_select "#{row(embedding_path(id))}[aria-current=page]", 1
-      sql = Embedding.nearest_sql([-40.0, -40.0, -40.0], limit: 6)
+      sql = Embedding.nearest_sql([ -40.0, -40.0, -40.0 ], limit: 6)
       assert_select "#detail .query-line code", text: sql
       assert_select "#nearest tbody tr", 6
       # No seed vector points this way, so the article is nearest to itself.
@@ -36,7 +36,7 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
 
   test "a title is data, never markup" do
     with_article(title: "<img src=x onerror=alert(1)>") do |id, _|
-      [embeddings_path, embedding_path(id), search_embeddings_path(q: "-1,-1,-1")].each do |path|
+      [ embeddings_path, embedding_path(id), search_embeddings_path(q: "-1,-1,-1") ].each do |path|
         get path
         assert_response :success
         assert_select "img[onerror]", 0
@@ -61,7 +61,7 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#list-pane > header a[data-turbo-frame=_top][href=?]", hybrid_embeddings_path, text: "Hybrid search"
     assert_select "#list-pane > header a[data-turbo-frame=detail][aria-current=page]", count: 1, text: "Sparse search"
 
-    [embeddings_path, hybrid_embeddings_path, sparse_docs_path, new_sparse_doc_path].each do |path|
+    [ embeddings_path, hybrid_embeddings_path, sparse_docs_path, new_sparse_doc_path ].each do |path|
       get path
       assert_select "#sidebar a[aria-current=page]", count: 1, text: "Vector search"
       assert_select "#sidebar a[href=?]", hybrid_embeddings_path, 0
@@ -81,8 +81,8 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
     conn  = ActiveRecord::Base.connection
     topic = "t_#{SecureRandom.hex(4)}"
     ids   = %w[a b].map { |k| "emb_#{topic}_#{k}" }
-    ids.each { |id| Embedding.insert_vector(id: id, title: "title #{id}", topic: topic, vec: [0.1, 0.2, 0.3]) }
-    Embedding.insert_vector(id: "emb_#{topic}_none", title: "no topic", vec: [0.1, 0.2, 0.3])
+    ids.each { |id| Embedding.insert_vector(id: id, title: "title #{id}", topic: topic, vec: [ 0.1, 0.2, 0.3 ]) }
+    Embedding.insert_vector(id: "emb_#{topic}_none", title: "no topic", vec: [ 0.1, 0.2, 0.3 ])
 
     assert_equal 2, Embedding.topic_counts[topic]
     assert_equal ids, conn.select_all(Embedding.by_topic_sql(topic)).map { |row| row["id"] }
@@ -93,7 +93,7 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#by-topic tbody tr", 2
     assert_includes response.body, CGI.escapeHTML(Embedding.by_topic_sql(topic))
   ensure
-    (ids.to_a + ["emb_#{topic}_none"]).each do |id|
+    (ids.to_a + [ "emb_#{topic}_none" ]).each do |id|
       conn.execute("DELETE FROM embeddings WHERE id = #{conn.quote(id)}") rescue nil
     end
   end
@@ -102,7 +102,7 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
     topic = "t_#{SecureRandom.hex(4)}"
     post embeddings_path, params: { title: "posted", topic: topic, embedding: "0.1, 0.2, 0.3" }
     rows = ActiveRecord::Base.connection.select_all(Embedding.by_topic_sql(topic)).to_a
-    assert_equal ["posted"], rows.map { |row| row["title"] }
+    assert_equal [ "posted" ], rows.map { |row| row["title"] }
     assert_redirected_to embedding_path(rows.first["id"])
     follow_redirect!
     assert_split detail: /Article added/
@@ -127,7 +127,7 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
     id    = "emb_title_#{SecureRandom.hex(4)}"
     title = "title of #{id}"
     # No seed vector points this way, so this row is the nearest by cosine.
-    Embedding.insert_vector(id: id, title: title, vec: [-40.0, -40.0, -40.0])
+    Embedding.insert_vector(id: id, title: title, vec: [ -40.0, -40.0, -40.0 ])
 
     # Same direction, other length: cosine distance 0, squared L2 4563.
     get search_embeddings_path, params: { q: "-1, -1, -1" }
@@ -151,7 +151,7 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
     assert_split detail: /Use case/
 
     # Float("9" * 400) is Infinity, which no vector holds.
-    [search_embeddings_path(q: "#{"9" * 400},1,1"), hybrid_embeddings_path(vec: "#{"9" * 400},1,1")].each do |path|
+    [ search_embeddings_path(q: "#{"9" * 400},1,1"), hybrid_embeddings_path(vec: "#{"9" * 400},1,1") ].each do |path|
       get path
       assert_response :success
       assert_select "#detail .alert", text: /A vector needs 3 comma-separated numbers/
@@ -162,14 +162,14 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
     get embeddings_path(format: :json)
     assert_response :success
     point = response.parsed_body["points"].find { |p| p["id"] == "seed_e01" }
-    assert_equal [0.92, 0.08, 0.15], point["vec"]
+    assert_equal [ 0.92, 0.08, 0.15 ], point["vec"]
     assert_equal "systems", point["topic"]
   end
 
   test "parse_vector reads pgwire text and native arrays" do
-    assert_equal [0.92, 0.08, 0.15], Embedding.parse_vector("[0.92,0.08,0.15]")
-    assert_equal [0.1, 0.2, 0.3], Embedding.parse_vector("{0.1,0.2,0.3}")
-    assert_equal [1.0, 2.0, 3.0], Embedding.parse_vector([1, 2, 3])
+    assert_equal [ 0.92, 0.08, 0.15 ], Embedding.parse_vector("[0.92,0.08,0.15]")
+    assert_equal [ 0.1, 0.2, 0.3 ], Embedding.parse_vector("{0.1,0.2,0.3}")
+    assert_equal [ 1.0, 2.0, 3.0 ], Embedding.parse_vector([ 1, 2, 3 ])
   end
 
   test "GET /embeddings/search.json returns the nearest ids" do
@@ -197,7 +197,7 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#vector-only"
     assert_split detail: /Article search that reads words and meaning/
     assert_select "#hybrid pre code", 2
-    assert_select "#detail .query-line code", text: Embedding.hybrid_sql(vector: [0.2, 0.9, 0.2], text: "logging recovery")
+    assert_select "#detail .query-line code", text: Embedding.hybrid_sql(vector: [ 0.2, 0.9, 0.2 ], text: "logging recovery")
     assert_select "#list-pane [aria-current=page]", count: 1, text: "Hybrid search"
     assert_select "#detail header[data-open] a[data-split-close=esc][href=?]", embeddings_path, 1
     refute_select ".alert"
@@ -208,7 +208,7 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
     id    = "test_hyb_#{SecureRandom.hex(4)}"
     title = "zebrafish logging quorum"
     # The fulltext index exists, so a row inserted now is text-searchable.
-    Embedding.insert_vector(id: id, title: title, topic: "systems", vec: [0.9, 0.1, 0.1])
+    Embedding.insert_vector(id: id, title: title, topic: "systems", vec: [ 0.9, 0.1, 0.1 ])
 
     get hybrid_embeddings_path, params: { q: "zebrafish", vec: "0.9, 0.1, 0.1" }
     assert_response :success
@@ -226,7 +226,7 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#fused td .badge", text: "product", minimum: 1
     assert_select "#fused td .badge", text: "systems", count: 0
     assert_select "select[name=topic] option[selected]", text: "product"
-    assert_includes response.body, CGI.escapeHTML(Embedding.hybrid_sql(vector: [0.2, 0.9, 0.2], text: "logging recovery", topic: "product"))
+    assert_includes response.body, CGI.escapeHTML(Embedding.hybrid_sql(vector: [ 0.2, 0.9, 0.2 ], text: "logging recovery", topic: "product"))
   end
 
   test "GET /embeddings/hybrid ignores a topic outside the known topics" do

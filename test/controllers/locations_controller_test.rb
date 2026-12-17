@@ -52,7 +52,7 @@ class LocationsControllerTest < ActionDispatch::IntegrationTest
 
   test "a site name is data, never markup" do
     with_location(name: "<img src=x onerror=alert(1)>") do |site|
-      [locations_path, location_path(site), near_locations_path(lat: 0.0, lon: -150.0, meters: 1_500)].each do |path|
+      [ locations_path, location_path(site), near_locations_path(lat: 0.0, lon: -150.0, meters: 1_500) ].each do |path|
         get path
         assert_select "img[onerror]", 0
         assert_includes points.map { |point| point["name"] }, site.name
@@ -113,25 +113,25 @@ class LocationsControllerTest < ActionDispatch::IntegrationTest
     far  = Location.create!(id: "#{marker}_c", name: "#{marker} far",  lat: 0.0, lon: -140.0)
 
     rows = Location.distance_rows(Location.nearest_sql(lat: 0.0, lon: -150.0, limit: 2))
-    assert_equal [near.id, mid.id], rows.map { |r| r["id"] }
+    assert_equal [ near.id, mid.id ], rows.map { |r| r["id"] }
     assert_in_delta 0.0, rows.first["dist_m"], 1.0
     # One degree of longitude on the equator is about 111.2 km.
     assert_in_delta 111_200, rows.last["dist_m"], 1_500
 
     within = Location.distance_rows(Location.within_sql(lat: 0.0, lon: -150.0, meters: 200_000))
-    assert_equal [near.id, mid.id], within.map { |r| r["id"] }
+    assert_equal [ near.id, mid.id ], within.map { |r| r["id"] }
 
     get near_locations_path, params: { lat: 0.0, lon: -150.0, meters: 200_000 }
     assert_split detail: /2 sites within 200 km/
-    assert_equal [near.id, mid.id], points.map { |point| point["id"] }
-    assert_equal [near, mid].map { |site| location_path(site) }, css_select("#within tbody a").map { |a| a["href"] }
+    assert_equal [ near.id, mid.id ], points.map { |point| point["id"] }
+    assert_equal [ near, mid ].map { |site| location_path(site) }, css_select("#within tbody a").map { |a| a["href"] }
     assert_select "#detail .query-line code", text: Location.within_sql(lat: 0.0, lon: -150.0, meters: 200_000)
   ensure
-    [near, mid, far].compact.each(&:destroy)
+    [ near, mid, far ].compact.each(&:destroy)
   end
 
   test "the map marks the point of the nearest query" do
-    get locations_path, params: { lat: 3.139, lon: ["101"] }
+    get locations_path, params: { lat: 3.139, lon: [ "101" ] }
     assert_response :success
     assert_select "#map[data-origin]", 1
     assert_equal 3.139, JSON.parse(css_select("#map").first["data-origin"]).first
@@ -161,7 +161,7 @@ class LocationsControllerTest < ActionDispatch::IntegrationTest
   test "the radius map starts at New York with 5,000 km" do
     get near_locations_path
     assert_split detail: /within 5,000 km/
-    assert_equal [40.7128, -74.006], JSON.parse(css_select("#map").first["data-origin"])
+    assert_equal [ 40.7128, -74.006 ], JSON.parse(css_select("#map").first["data-origin"])
     assert_select "#map[data-meters='5000000.0']", 1
   end
 
@@ -178,7 +178,7 @@ class LocationsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#sidebar a[href=?]", near_locations_path, 0
     assert_select "#detail header[data-open] a[data-split-close=esc][href=?]", locations_path, 1
     assert_select "#map[data-meters='500000.0']", 1
-    assert_equal [40.7128, -74.006], JSON.parse(css_select("#map").first["data-origin"])
+    assert_equal [ 40.7128, -74.006 ], JSON.parse(css_select("#map").first["data-origin"])
     # The script fills this form on a click on the map.
     assert_select "#detail form#radius-form input" do
       assert_select "[name=lat][value='40.7128']", 1
