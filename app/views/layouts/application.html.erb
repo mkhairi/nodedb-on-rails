@@ -25,6 +25,32 @@
       })();
     </script>
     <script>
+      // Sidebar. Below 48rem Basecoat opens it as a drawer. On a desktop it
+      // collapses to its icons, and the browser keeps that choice.
+      (function () {
+        if (window.nodedbSidebar) return;
+        var KEY = "nodedb-sidebar", root = document.documentElement, desktop = window.matchMedia("(width >= 48rem)");
+        // Basecoat writes the drawer state on the buttons: correct it.
+        function sync() {
+          if (!desktop.matches) return;
+          document.querySelectorAll("button[aria-controls=sidebar]").forEach(function (b) {
+            b.setAttribute("aria-expanded", String(!root.classList.contains("sidebar-mini")));
+          });
+        }
+        window.nodedbSidebar = {
+          toggle: function () {
+            if (!desktop.matches) return document.getElementById("sidebar").toggle();
+            var mini = root.classList.toggle("sidebar-mini");
+            try { localStorage.setItem(KEY, mini ? "mini" : "full"); } catch (e) {}
+            sync();
+          }
+        };
+        try { root.classList.toggle("sidebar-mini", localStorage.getItem(KEY) === "mini"); } catch (e) {}
+        document.addEventListener("basecoat:initialized", sync, true); // the event does not bubble
+        desktop.addEventListener("change", function () { setTimeout(sync); });
+      })();
+    </script>
+    <script>
       // Split pages. Turbo runs <head> scripts again after an error response.
       (function () {
         if (window.nodedbSplit) return;
@@ -227,6 +253,42 @@
         overflow-wrap: anywhere;
       }
 
+      /* Collapsed sidebar, desktop only. Each link keeps its icon, and its
+         label shows beside it on hover and on keyboard focus. The label is
+         fixed, so the scroll box of the menu does not cut it, and the anchor
+         keeps it at its link when the menu is scrolled. */
+      @media (width >= 48rem) {
+        .sidebar-mini { --sidebar-width: 3rem; }
+        .sidebar-mini .sidebar :is(h3, header .badge) { display: none; }
+        .sidebar-mini .sidebar [role=group] + [role=group] { border-top: 1px solid var(--border); }
+        .sidebar-mini .sidebar nav a {
+          anchor-name: --nav-link;
+          anchor-scope: --nav-link;
+        }
+        .sidebar-mini .sidebar nav a > span {
+          position: fixed;
+          position-anchor: --nav-link;
+          top: anchor(center);
+          left: calc(anchor(right) + .75rem);
+          translate: 0 -50%;
+          z-index: 60;
+          padding: calc(var(--spacing) * 1) calc(var(--spacing) * 2.5);
+          border-radius: calc(var(--radius) - 4px);
+          background: var(--foreground);
+          color: var(--background);
+          font-size: .75rem;
+          font-weight: 500;
+          line-height: 1rem;
+          opacity: 0;
+          pointer-events: none;
+        }
+        .sidebar-mini .sidebar nav a:is(:hover, :focus-visible) > span { opacity: 1; }
+        .sidebar-mini .sidebar nav > footer { flex-direction: column; }
+        .sidebar-mini .sidebar nav > footer .badge { font-size: 0; }
+        .sidebar-mini .sidebar nav > footer .badge > i { margin: 0; font-size: .875rem; }
+        .sidebar > nav, .sidebar + * { transition: none; }
+      }
+
       /* Split pages. --split-size is the size the visitor dragged to. A share
          that is fine on a wide screen is too narrow on a laptop, so the list
          has a floor. */
@@ -324,7 +386,7 @@
           </div>
         </section>
         <footer class="flex-row items-center justify-between border-t">
-          <span class="badge" data-variant="outline" title="NodeDB transport (NODEDB_TRANSPORT)">
+          <span class="badge" data-variant="outline" title="NodeDB transport: <%= transport_label %> (NODEDB_TRANSPORT)">
             <i class="ti ti-plug-connected mr-1"></i><%= transport_label %>
           </span>
           <button type="button" class="btn" data-variant="ghost" data-size="icon"
@@ -341,36 +403,16 @@
       <% if content_for?(:split) %>
       <%= yield :split %>
       <% else %>
-      <%# A page with content_for :toolbar is a tool page: it gets the bar of the
-          split pages and the full width. %>
-      <% wide = content_for?(:toolbar) %>
-      <% if wide %>
+      <%# Each page without a split gives content_for :toolbar, the same bar. %>
       <div class="sticky top-0 z-10 print:hidden"><%= yield :toolbar %></div>
-      <% else %>
-      <header class="flex items-center gap-2 border-b px-4 py-2 md:hidden">
-        <button type="button" class="btn" data-variant="ghost" data-size="icon"
-                aria-label="Toggle sidebar"
-                onclick="document.getElementById('sidebar')?.toggle()">
-          <i class="ti ti-menu-2"></i>
-        </button>
-        <span class="font-semibold">NodeDB On Rails</span>
-        <span class="badge ml-auto" data-variant="outline"><%= transport_label %></span>
-        <button type="button" class="btn" data-variant="ghost" data-size="icon"
-                aria-label="Toggle dark mode" title="Toggle dark mode"
-                onclick="window.nodedbTheme.toggle()">
-          <i class="ti ti-moon dark:hidden"></i>
-          <i class="ti ti-sun hidden dark:inline"></i>
-        </button>
-      </header>
-      <% end %>
 
-      <div class="w-full flex-1 px-4 py-6 <%= wide ? "lg:px-6 [&>:first-child]:mt-0" : "mx-auto max-w-6xl lg:px-8" %>">
+      <div class="w-full flex-1 px-4 py-6 lg:px-6 [&>:first-child]:mt-0">
         <%= render "shared/flash" %>
         <%= yield %>
       </div>
 
-      <footer class="border-t px-4 py-4 <%= wide ? "lg:px-6" : "lg:px-8" %>">
-        <div class="<%= "mx-auto max-w-6xl" unless wide %> flex w-full flex-col items-center justify-between gap-2 text-sm text-muted-foreground lg:flex-row">
+      <footer class="border-t px-4 py-4 lg:px-6">
+        <div class="flex w-full flex-col items-center justify-between gap-2 text-sm text-muted-foreground lg:flex-row">
           <%= render "shared/links" %>
         </div>
       </footer>
