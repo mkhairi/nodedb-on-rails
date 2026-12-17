@@ -337,13 +337,16 @@ use of this demo are summarised under *Operating notes* above.
 `bin/ci` runs the full gate: rubocop, bundler-audit, importmap audit,
 brakeman, `rake test:both_transports`, and `feature_smoke` over both
 transports. GitHub CI runs the scans and lint only, because the tests need
-a NodeDB server.
+a NodeDB server. Leave `NODEDB_PORT` unset: when it is set, both transports
+use that one port. With a `Gemfile.local` present, `bin/ci` tests
+`Gemfile.local.lock`.
 
-Verified against upstream `main`, both transports. The first three lines
-were run on `1db539229` (2026-12-16), the last on 2026-07-05:
+Verified against upstream `main`, both transports. The first two lines were
+run on `1db539229` (2026-12-17), the adapter suite on `1db539229`
+(2026-12-16), the last on 2026-07-05:
 
 - `scripts/feature_smoke.rb` — **73/73** over pgwire, **73/73** over native
   (every engine end-to-end, including the tenants isolation proof)
-- `rake test:both_transports` — **199 runs, 0 failures, 0 skips** on both legs
+- `rake test:both_transports` — **227 runs, 0 failures, 0 skips** on both legs
 - Adapter RSpec suite — **251 examples, 0 failures**
 - CRUD walkthrough — all 7 REST verbs pass against a live NodeDB build

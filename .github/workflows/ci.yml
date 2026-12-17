@@ -1,7 +1,7 @@
 name: CI
 
 # Scans and lint only. The tests need a NodeDB server, and no public NodeDB
-# image exists, so the test pass stays a local step: run bin/ci before a merge.
+# image exists. The test pass stays a local step: run bin/ci before a merge.
 
 on:
   pull_request:

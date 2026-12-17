@@ -40,6 +40,10 @@ bin/ci    # rubocop, bundler-audit, importmap audit, brakeman, then
 ```
 
 GitHub CI runs the scans and lint only: no public NodeDB image exists.
+Leave `NODEDB_PORT` unset: when it is set, both transports use that one port.
+With a `Gemfile.local` present, `bin/ci` tests `Gemfile.local.lock`. Move
+`Gemfile.local` aside and run `bundle install` to test the committed
+`Gemfile.lock`.
 
 Note: dev and test environments share the bootstrapped database, named
 `default`, by convention (CREATE DATABASE'd databases were unusable for most of
