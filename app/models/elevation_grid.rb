@@ -33,7 +33,7 @@ class ElevationGrid
     # "already exists" on a second run.
     def create!(name: NAME)
       connection.create_array(array_name(name), dims: { lon: DOMAIN, lat: DOMAIN },
-        attrs: { height: :float64, label: :string }, tile_extents: [10, 10], cell_order: :hilbert)
+        attrs: { height: :float64, label: :string }, tile_extents: [ 10, 10 ], cell_order: :hilbert)
     end
 
     # DROP COLLECTION does not remove an array. DROP ARRAY does.
@@ -69,8 +69,8 @@ class ElevationGrid
     # Rows of [lon, lat, height, label], lowest lat first.
     def slice(lon:, lat:, name: NAME)
       read_rows(slice_sql(lon: lon, lat: lat, name: name))
-        .map { |x, y, height, label| [x.to_i, y.to_i, height.to_f, label.to_s] }
-        .sort_by { |x, y, _height, _label| [y, x] }
+        .map { |x, y, height, label| [ x.to_i, y.to_i, height.to_f, label.to_s ] }
+        .sort_by { |x, y, _height, _label| [ y, x ] }
     end
 
     # One reducer over `height`, grouped by `by` (lat or lon), inside a window.
@@ -85,7 +85,7 @@ class ElevationGrid
     def band_stats(by:, lon:, lat:, name: NAME)
       counts, means, maxes = %w[count mean max].map do |reducer|
         read_rows(band_sql(by: by, reducer: reducer, lon: lon, lat: lat, name: name))
-          .to_h { |group, result| [group.to_i, result.to_f] }
+          .to_h { |group, result| [ group.to_i, result.to_f ] }
       end
       counts.keys.sort.map do |band|
         { band: band, count: counts[band].to_i, mean: means.fetch(band), max: maxes.fetch(band) }
@@ -128,7 +128,7 @@ class ElevationGrid
         lats.map do |lat|
           wobble = (((lon * 7) + (lat * 13)) % 9 - 4) * 0.6
           height = (12 + (110 * Math.exp(-(((lat - crest) / 4.5)**2))) + wobble).round(1)
-          [lon, lat, height, label_for(height)]
+          [ lon, lat, height, label_for(height) ]
         end
       end
     end

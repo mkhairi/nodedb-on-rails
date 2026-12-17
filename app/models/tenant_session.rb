@@ -35,7 +35,7 @@ class TenantSession
       ensure_notes(c)
       c.exec_params(
         "INSERT INTO tenant_notes (id, body, created_at) VALUES ($1, $2, $3)",
-        [SecureRandom.uuid, body.to_s, Time.current.iso8601]
+        [ SecureRandom.uuid, body.to_s, Time.current.iso8601 ]
       )
     end
   end

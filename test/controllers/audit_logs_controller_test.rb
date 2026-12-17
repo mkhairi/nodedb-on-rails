@@ -20,7 +20,7 @@ class AuditLogsControllerTest < ActionDispatch::IntegrationTest
     log = entry
     sleep 0.01
     log.update!(context: "after")
-    [log, *AuditLog.trail(log.id).map { |v| v["_ts_system"].to_i }]
+    [ log, *AuditLog.trail(log.id).map { |v| v["_ts_system"].to_i } ]
   end
 
   test "the list is the log now and marks a corrected entry" do
@@ -61,7 +61,7 @@ class AuditLogsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#trail tbody tr", 2
     assert_select "#trail tbody tr.bg-muted", text: /after/, count: 1
     assert_select "#detail .query-line code", text: AuditLog.history_sql(log.id)
-    assert_equal [first_ms, last_ms].map { |ms| audit_log_path(log, as_of: ms) }, css_select("#trail a[data-turbo-frame=_top]").map { |a| a["href"] }
+    assert_equal [ first_ms, last_ms ].map { |ms| audit_log_path(log, as_of: ms) }, css_select("#trail a[data-turbo-frame=_top]").map { |a| a["href"] }
   end
 
   test "as_of shows the list and the entry as they stood at that commit" do
@@ -129,7 +129,7 @@ class AuditLogsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "a malformed as_of shows the log now and an old one shows an empty log" do
-    ["yesterday; DROP", "9" * 40, ["1"], "-5"].each do |value|
+    [ "yesterday; DROP", "9" * 40, [ "1" ], "-5" ].each do |value|
       get audit_logs_path, params: { as_of: value }
       assert_response :success
       assert_select "#as-of", 0
@@ -145,7 +145,7 @@ class AuditLogsControllerTest < ActionDispatch::IntegrationTest
     post audit_logs_path, params: { audit_log: { actor: @actor, action: "created", target: "/t", context: "" } }
     log = AuditLog.find_by(actor: @actor)
     assert_redirected_to audit_log_path(log)
-    assert_equal ["created", "/t", "{}"], [log.action, log.target, log.context]
+    assert_equal [ "created", "/t", "{}" ], [ log.action, log.target, log.context ]
     follow_redirect!
     assert_split detail: /Entry recorded/
     assert_select "#trail h3", text: /never corrected/

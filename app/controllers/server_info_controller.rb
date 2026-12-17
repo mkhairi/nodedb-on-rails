@@ -94,7 +94,7 @@ class ServerInfoController < ApplicationController
       g.merge("labels" => parse_labels(g["labels"]))
     end
 
-    @stats_by_name = @ops_stats.to_h { |r| [r["name"], r["value"]] }
+    @stats_by_name = @ops_stats.to_h { |r| [ r["name"], r["value"] ] }
 
     # What the adapter stands in for on this build, read live rather
     # than copied from docs.

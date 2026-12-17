@@ -51,7 +51,7 @@ class AppAssetsTest < ActionDispatch::IntegrationTest
 
   test "Propshaft rewrites the image URLs in the Leaflet CSS" do
     get ActionController::Base.helpers.asset_path("leaflet.css")
-    urls = response.body.scan(%r{url\(["']?([^"')]+)}).flatten - ["#default#VML"]
+    urls = response.body.scan(%r{url\(["']?([^"')]+)}).flatten - [ "#default#VML" ]
     assert_equal 3, urls.size
     urls.each { |url| assert_match %r{\A/assets/images/}, url; get url; assert_response :success, url }
   end

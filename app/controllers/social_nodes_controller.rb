@@ -105,7 +105,7 @@ class SocialNodesController < ApplicationController
   def load_list
     @list  = SocialNode.order(:name)
     @nodes = @list.to_a
-    @names = @nodes.to_h { |node| [node.id, node.name.presence || node.id] }
+    @names = @nodes.to_h { |node| [ node.id, node.name.presence || node.id ] }
   end
 
   def set_node
@@ -130,7 +130,7 @@ class SocialNodesController < ApplicationController
   # Nodes and follow edges for the 3D graph. An edge can name an id with
   # no document, so those ids join the node list too.
   def graph_payload(nodes, ranks)
-    names = nodes.to_h { |n| [n.id, n.name] }
+    names = nodes.to_h { |n| [ n.id, n.name ] }
     edges = SocialNode.follow_edges
     ids   = (names.keys + edges.flatten).uniq
     {

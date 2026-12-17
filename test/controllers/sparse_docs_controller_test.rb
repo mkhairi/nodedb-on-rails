@@ -52,12 +52,12 @@ class SparseDocsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 1, css_select("#ignored-words").first.text.scan("zzqword").size
 
     rows = css_select("#search tbody tr").map { |tr| tr.css("td").map { |td| td.text.strip } }
-    assert_equal [strong, weak].map { |doc| sparse_doc_path(doc) }, css_select("#search tbody a").first(2).map { |a| a["href"] }
+    assert_equal [ strong, weak ].map { |doc| sparse_doc_path(doc) }, css_select("#search tbody a").first(2).map { |a| a["href"] }
     assert_equal %w[1 2], rows.first(2).map(&:first)
     assert_equal %w[18.00 13.00], rows.first(2).map { |row| row[2] }
 
     hits = SparseDoc.search(weights).select { |hit| @ids.include?(hit[:id]) }
-    assert_equal [strong.id, weak.id], hits.map { |hit| hit[:id] }
+    assert_equal [ strong.id, weak.id ], hits.map { |hit| hit[:id] }
     assert_in_delta 18.0, hits[0][:score], 1e-6
     assert_in_delta 13.0, hits[1][:score], 1e-6
   end
@@ -112,9 +112,9 @@ class SparseDocsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#detail form[data-turbo-frame=_top] input[name='sparse_doc[title]']"
     total = SparseDoc.count
     bad = [
-      [{ title: "  ", body: "rust" },                                      /Title can't be blank/],
-      [{ title: "t_sp_" + "x" * SparseDoc::TITLE_MAX, body: "rust" },      /Title is too long \(maximum is #{SparseDoc::TITLE_MAX} characters\)/],
-      [{ title: "t_sp_long_body", body: "rust " * SparseDoc::BODY_MAX },   /Body is too long \(maximum is #{SparseDoc::BODY_MAX} characters\)/]
+      [ { title: "  ", body: "rust" },                                      /Title can't be blank/ ],
+      [ { title: "t_sp_" + "x" * SparseDoc::TITLE_MAX, body: "rust" },      /Title is too long \(maximum is #{SparseDoc::TITLE_MAX} characters\)/ ],
+      [ { title: "t_sp_long_body", body: "rust " * SparseDoc::BODY_MAX },   /Body is too long \(maximum is #{SparseDoc::BODY_MAX} characters\)/ ]
     ]
     bad.each do |params, pattern|
       post sparse_docs_path, params: { sparse_doc: params }
@@ -146,7 +146,7 @@ class SparseDocsControllerTest < ActionDispatch::IntegrationTest
     assert_equal %w[foo bar], parsed[:ignored]
     assert_equal "{0: 3.0, 11: 1.0}", SparseDoc.literal(parsed[:weights])
     assert_equal({ 0 => 3.0, 11 => 1.0 }, SparseDoc.parse_literal("{0: 3.0, 11: 1.0}"))
-    assert_equal ["rust x 3", "cache x 1"], SparseDoc.term_labels(parsed[:weights])
+    assert_equal [ "rust x 3", "cache x 1" ], SparseDoc.term_labels(parsed[:weights])
 
     assert_raises(ArgumentError) { SparseDoc.literal({ "1; DROP" => 1.0 }) }
     assert_raises(ArgumentError) { SparseDoc.search_sql({ 0 => 1.0 }, table: "x; DROP") }

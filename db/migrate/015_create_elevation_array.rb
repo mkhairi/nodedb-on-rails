@@ -5,7 +5,7 @@ class CreateElevationArray < ActiveRecord::Migration[8.0]
     create_array :elevation,
       dims: { lon: 0..29, lat: 0..29 },
       attrs: { height: :float64, label: :string },
-      tile_extents: [10, 10],
+      tile_extents: [ 10, 10 ],
       cell_order: :hilbert
   end
 

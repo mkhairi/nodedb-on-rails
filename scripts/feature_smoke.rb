@@ -62,12 +62,12 @@ class FeatureSmoke
   end
 
   MIGRATIONS = [
-    ["001_create_articles.rb",  "CreateArticles",  "articles"],
-    ["002_create_social.rb",    "CreateSocial",    "social_nodes"],
-    ["003_create_metrics.rb",   "CreateMetrics",   "metrics"],
-    ["004_create_sessions.rb",  "CreateSessions",  "kv_sessions"],
-    ["005_create_locations.rb", "CreateLocations", "locations"],
-    ["006_create_posts.rb",     "CreatePosts",     "posts"]
+    [ "001_create_articles.rb",  "CreateArticles",  "articles" ],
+    [ "002_create_social.rb",    "CreateSocial",    "social_nodes" ],
+    [ "003_create_metrics.rb",   "CreateMetrics",   "metrics" ],
+    [ "004_create_sessions.rb",  "CreateSessions",  "kv_sessions" ],
+    [ "005_create_locations.rb", "CreateLocations", "locations" ],
+    [ "006_create_posts.rb",     "CreatePosts",     "posts" ]
   ].freeze
 
   def setup
@@ -85,14 +85,14 @@ class FeatureSmoke
 
   # Column migrations: the collection exists already, so check the column.
   def migrate_columns
-    [["011_add_workflow_to_articles.rb", "AddWorkflowToArticles"],
-     ["012_add_topic_to_posts.rb",       "AddTopicToPosts"]].each do |file, const|
+    [ [ "011_add_workflow_to_articles.rb", "AddWorkflowToArticles" ],
+     [ "012_add_topic_to_posts.rb",       "AddTopicToPosts" ] ].each do |file, const|
       load Rails.root.join("db/migrate/#{file}")
       Object.const_get(const).new.migrate(:up)
     rescue => e
       puts "  setup #{const}: #{e.message[0, 120]}"
     end
-    [Article, Post].each(&:reset_column_information)
+    [ Article, Post ].each(&:reset_column_information)
   end
 
   def teardown
@@ -139,7 +139,7 @@ class FeatureSmoke
   def section_document_crud
     puts
     puts "=== Document (strict) CRUD ==="
-    Article.where(title: ["smoke_create", "smoke_update"]).each(&:destroy) rescue nil
+    Article.where(title: [ "smoke_create", "smoke_update" ]).each(&:destroy) rescue nil
     a = Article.create!(title: "smoke_create", body: "body-#{SecureRandom.hex(4)}")
     record("document.create", a.persisted? ? :ok : :fail, "id=#{a.id}")
     found = Article.find(a.id)
@@ -149,7 +149,7 @@ class FeatureSmoke
     record("document.status_default", (Article.find(a.id).status == "draft" ? :ok : :fail), Article.find(a.id).status.inspect)
     a.update!(status: "review", section: "smoke")
     hits = Article.workflow(status: "review", section: "smoke").map(&:id)
-    record("document.workflow_filter", (hits == [a.id] ? :ok : :fail), "rows=#{hits.size}")
+    record("document.workflow_filter", (hits == [ a.id ] ? :ok : :fail), "rows=#{hits.size}")
     counts = Article.status_counts
     record("document.status_counts", (counts["review"].to_i >= 1 && counts.values.sum == Article.count ? :ok : :fail), counts.inspect)
     fields = Article.schema_rows.map { |r| r["field"] }
@@ -179,15 +179,15 @@ class FeatureSmoke
     record("kv.ttl_expiry", (seen == "expiring" && expired ? :ok : :fail), "before=#{seen.inspect}")
 
     counter = "smoke_counter_#{SecureRandom.hex(4)}"
-    values = [KvSession.incr!(counter), KvSession.incr!(counter), KvSession.incr!(counter, 5)]
-    record("kv.incr", (values == [1, 2, 7] ? :ok : :fail), values.inspect)
+    values = [ KvSession.incr!(counter), KvSession.incr!(counter), KvSession.incr!(counter, 5) ]
+    record("kv.incr", (values == [ 1, 2, 7 ] ? :ok : :fail), values.inspect)
     KvSession.kv_delete(counter)
 
     user = "smoke_#{SecureRandom.hex(4)}"
     allowed = Array.new(KvSession::RATE_LIMIT + 1) { KvSession.rate_check!(user)["allowed"] }
     budget  = KvSession.rate_remaining(user)
     record("kv.rate_gate",
-           (allowed == [true] * KvSession::RATE_LIMIT + [false] && budget["remaining"] == 0 ? :ok : :fail),
+           (allowed == [ true ] * KvSession::RATE_LIMIT + [ false ] && budget["remaining"] == 0 ? :ok : :fail),
            "allowed=#{allowed.count(true)} remaining=#{budget['remaining']}")
     KvSession.rate_reset!(user)
   end
@@ -204,7 +204,7 @@ class FeatureSmoke
     rows = @conn.execute("SELECT host, value FROM metrics WHERE host = 'web-01'").to_a
     record("timeseries.insert", rows.any? ? :ok : :fail, "rows=#{rows.size}")
     bucket_sql = NodeDB::SQL::Timeseries.time_bucket("1 minute", as: :bucket)
-    rows = @conn.execute("SELECT #{bucket_sql}, host FROM metrics WHERE host = 'web-01' GROUP BY bucket, host").to_a rescue (record("timeseries.time_bucket", :error, "#{$!.class}: #{$!.message[0,120]}"); nil)
+    rows = @conn.execute("SELECT #{bucket_sql}, host FROM metrics WHERE host = 'web-01' GROUP BY bucket, host").to_a rescue (record("timeseries.time_bucket", :error, "#{$!.class}: #{$!.message[0, 120]}"); nil)
     record("timeseries.time_bucket", rows&.any? ? :ok : :fail, "rows=#{rows&.size}") if rows
 
     rollup = @conn.select_all(Metric.rollup_sql(bucket: "1 hour", since: now - 3600)).to_a
@@ -243,7 +243,7 @@ class FeatureSmoke
 
     sums = @conn.select_rows(
       "SELECT country, SUM(latency_ms) FROM page_views WHERE path = #{@conn.quote(marker)} GROUP BY country"
-    ).to_h { |country, total| [country, total.to_f] }
+    ).to_h { |country, total| [ country, total.to_f ] }
     record("columnar.group_sum", (sums == { "MY" => 400.0, "SG" => slow_ms } ? :ok : :fail), sums.inspect)
 
     marked = @conn.select_value("SELECT COUNT(*) FROM page_views WHERE path = #{@conn.quote(marker)}").to_i
@@ -263,18 +263,18 @@ class FeatureSmoke
     name   = "smoke_arr_#{SecureRandom.hex(3)}"
     domain = ElevationGrid::DOMAIN
     ElevationGrid.create!(name: name)
-    ElevationGrid.upsert_cells([[1, 2, 10.0, "ridge"], [1, 3, 20.0, "slope"], [5, 3, 30.0, "plain"]], name: name)
+    ElevationGrid.upsert_cells([ [ 1, 2, 10.0, "ridge" ], [ 1, 3, 20.0, "slope" ], [ 5, 3, 30.0, "plain" ] ], name: name)
 
     # The window holds cells A and B. Cell C sits at lon 5, outside it.
     inside = ElevationGrid.slice(lon: 0..2, lat: domain, name: name)
-    record("array.slice_window", (inside == [[1, 2, 10.0, "ridge"], [1, 3, 20.0, "slope"]] ? :ok : :fail), inside.inspect[0, 100])
+    record("array.slice_window", (inside == [ [ 1, 2, 10.0, "ridge" ], [ 1, 3, 20.0, "slope" ] ] ? :ok : :fail), inside.inspect[0, 100])
 
-    means = ElevationGrid.band_stats(by: "lat", lon: domain, lat: domain, name: name).to_h { |row| [row[:band], row[:mean]] }
-    ok = means.keys == [2, 3] && (means[2] - 10.0).abs < 1e-6 && (means[3] - 25.0).abs < 1e-6
+    means = ElevationGrid.band_stats(by: "lat", lon: domain, lat: domain, name: name).to_h { |row| [ row[:band], row[:mean] ] }
+    ok = means.keys == [ 2, 3 ] && (means[2] - 10.0).abs < 1e-6 && (means[3] - 25.0).abs < 1e-6
     record("array.agg_by_dim", (ok ? :ok : :fail), means.inspect)
 
     # A second write at the coordinates of cell A overwrites it.
-    ElevationGrid.upsert_cells([[1, 2, 12.0, "ridge"]], name: name)
+    ElevationGrid.upsert_cells([ [ 1, 2, 12.0, "ridge" ] ], name: name)
     count  = ElevationGrid.cell_count(name: name)
     height = ElevationGrid.slice(lon: 0..2, lat: domain, name: name).find { |lon, lat, *| lon == 1 && lat == 2 }&.at(2)
     ElevationGrid.delete_cell(1, 3, name: name)
@@ -327,7 +327,7 @@ class FeatureSmoke
     Article.where(title: "smoke_where").each(&:destroy)
     a = Article.create!(title: "smoke_where", body: "dequalifier canary")
     found = Article.where(title: "smoke_where").to_a
-    record("ar.hash_where", (found.map(&:id) == [a.id] ? :ok : :fail), "rows=#{found.size}")
+    record("ar.hash_where", (found.map(&:id) == [ a.id ] ? :ok : :fail), "rows=#{found.size}")
     record("ar.conditional_count", (Article.where(title: "smoke_where").count == 1 ? :ok : :fail))
     record("ar.find_by", (Article.find_by(title: "smoke_where")&.id == a.id ? :ok : :fail))
     a.destroy
@@ -379,10 +379,10 @@ class FeatureSmoke
     entry = current.first
     entry.update!(context: '{"corrected":true}')
     trail = AuditLog.trail(entry.id)
-    record("bitemporal.trail", (trail.map { |v| v["context"] } == ["{}", '{"corrected":true}'] ? :ok : :fail),
+    record("bitemporal.trail", (trail.map { |v| v["context"] } == [ "{}", '{"corrected":true}' ] ? :ok : :fail),
            "versions=#{trail.size}")
     seen = trail.map { |v| AuditLog.rows_as_of(v["_ts_system"].to_i).find { |row| row["id"] == entry.id }&.fetch("context") }
-    record("bitemporal.as_of", (seen == ["{}", '{"corrected":true}'] ? :ok : :fail), seen.inspect)
+    record("bitemporal.as_of", (seen == [ "{}", '{"corrected":true}' ] ? :ok : :fail), seen.inspect)
   ensure
     # Removes the current rows. Earlier versions stay in the history.
     AuditLog.where(actor: marker).each(&:destroy) if marker
@@ -405,7 +405,7 @@ class FeatureSmoke
     end
     record("files.roundtrip", (files.map(&:body) == %w[aaaa bbbbbb] ? :ok : :fail))
     row = StoredFile.usage.find { |r| r["content_type"] == type }
-    record("files.usage_by_type", (row && [row["files"].to_i, row["bytes"].to_i] == [2, 10] ? :ok : :fail), row.inspect[0, 100])
+    record("files.usage_by_type", (row && [ row["files"].to_i, row["bytes"].to_i ] == [ 2, 10 ] ? :ok : :fail), row.inspect[0, 100])
   ensure
     files.to_a.each(&:purge!)
   end
@@ -490,7 +490,7 @@ class FeatureSmoke
   def section_fts_engine
     puts
     puts "=== Full-text search engine ==="
-    Post.where(title: ["fts_post_a", "fts_post_b"]).each(&:destroy) rescue nil
+    Post.where(title: [ "fts_post_a", "fts_post_b" ]).each(&:destroy) rescue nil
     Post.create!(title: "fts_post_a", topic: "smoke_ml", body: "neural networks and deep learning fundamentals")
     Post.create!(title: "fts_post_b", topic: "smoke_rails", body: "ruby on rails active record postgres adapter")
     record("fts.insert", :ok)
@@ -501,7 +501,7 @@ class FeatureSmoke
       record("fts.ranked", (scores.any? && scores.first.positive? && scores == scores.sort.reverse ? :ok : :fail),
              "rows=#{rows.size} top=#{scores.first}")
       rows = Post.ranked_search("neural networks", topic: "smoke_ml")
-      record("fts.topic_filter", (rows.map { |r| r["title"] } == ["fts_post_a"] ? :ok : :fail), "rows=#{rows.size}")
+      record("fts.topic_filter", (rows.map { |r| r["title"] } == [ "fts_post_a" ] ? :ok : :fail), "rows=#{rows.size}")
       facets = Post.topic_facets
       record("fts.topic_facets", (facets["smoke_ml"] == 1 && facets["smoke_rails"] == 1 ? :ok : :fail), facets.inspect[0, 80])
     rescue => e
@@ -523,7 +523,7 @@ class FeatureSmoke
     end
   ensure
     # Destroy deletes one id per statement.
-    Post.where(title: ["fts_post_a", "fts_post_b"]).each(&:destroy) rescue nil
+    Post.where(title: [ "fts_post_a", "fts_post_b" ]).each(&:destroy) rescue nil
   end
 
   def section_vector_engine
@@ -546,10 +546,10 @@ class FeatureSmoke
 
     begin
       rows = @conn.select_all("SELECT title, COUNT(*) AS n FROM #{coll} GROUP BY title ORDER BY title").to_a
-      record("vector.undeclared_field_group", (rows.map { |r| r["title"] } == ["Deep Learning", "Intro to AI"] ? :ok : :fail),
+      record("vector.undeclared_field_group", (rows.map { |r| r["title"] } == [ "Deep Learning", "Intro to AI" ] ? :ok : :fail),
              "rows=#{rows.size}")
       rows = @conn.select_all("SELECT id FROM #{coll} WHERE title = 'Deep Learning'").to_a
-      record("vector.undeclared_field_filter", (rows.map { |r| r["id"] } == ["a2"] ? :ok : :fail), "rows=#{rows.size}")
+      record("vector.undeclared_field_filter", (rows.map { |r| r["id"] } == [ "a2" ] ? :ok : :fail), "rows=#{rows.size}")
     rescue => e
       record("vector.undeclared_field_group", :error, "#{e.class}: #{e.message[0, 200]}")
     end
@@ -561,7 +561,7 @@ class FeatureSmoke
     klass.table_name = coll
 
     begin
-      hits = klass.search_vector(:embedding, [0.1, 0.2, 0.3], limit: 1)
+      hits = klass.search_vector(:embedding, [ 0.1, 0.2, 0.3 ], limit: 1)
       ok = hits.is_a?(Array) && hits.first&.key?("distance")
       record("vector.search", (ok ? :ok : :fail), "row=#{hits.first.inspect}")
     rescue => e
@@ -648,16 +648,16 @@ class FeatureSmoke
 
     # Query {0: 1.0, 11: 1.0}: s1 scores 3 + 1, s2 scores 2, s3 shares no dimension.
     query = SparseDoc.weights("rust cache")
-    hits  = SparseDoc.search(query, table: coll).map { |hit| [hit[:id], hit[:score]] }
-    record("sparse.rank", (hits == [["s1", 4.0], ["s2", 2.0]] ? :ok : :fail), hits.inspect)
+    hits  = SparseDoc.search(query, table: coll).map { |hit| [ hit[:id], hit[:score] ] }
+    record("sparse.rank", (hits == [ [ "s1", 4.0 ], [ "s2", 2.0 ] ] ? :ok : :fail), hits.inspect)
 
     stored = @conn.select_value("SELECT terms FROM #{coll} WHERE id = 's1'")
     record("sparse.read_back", (stored == "{0: 3.0, 11: 1.0}" ? :ok : :fail), stored.inspect)
 
     @conn.execute("UPDATE #{coll} SET terms = '#{SparseDoc.literal({ 11 => 5.0 })}' WHERE id = 's2'")
     @conn.execute("DELETE FROM #{coll} WHERE id = 's1'")
-    hits = SparseDoc.search(query, table: coll).map { |hit| [hit[:id], hit[:score]] }
-    record("sparse.reindex", (hits == [["s2", 5.0]] ? :ok : :fail), hits.inspect)
+    hits = SparseDoc.search(query, table: coll).map { |hit| [ hit[:id], hit[:score] ] }
+    record("sparse.reindex", (hits == [ [ "s2", 5.0 ] ] ? :ok : :fail), hits.inspect)
   ensure
     @conn.execute("DROP COLLECTION #{coll} PURGE") rescue nil
   end
@@ -709,7 +709,7 @@ class FeatureSmoke
   def section_order_feed
     puts
     puts "=== Change stream (consumer groups) ==="
-    saved = [FeedOrder.table_name, FeedReceipt.table_name, FeedStation.stream]
+    saved = [ FeedOrder.table_name, FeedReceipt.table_name, FeedStation.stream ]
     tag   = SecureRandom.hex(3)
     FeedOrder.table_name, FeedReceipt.table_name, FeedStation.stream = "smoke_fo_#{tag}", "smoke_fr_#{tag}", "smoke_fe_#{tag}"
     begin
@@ -741,20 +741,20 @@ class FeatureSmoke
     kitchen    = FeedStation.new("kitchen")
     deliveries = -> { FeedReceipt.where(station: "kitchen").pluck(:deliveries) }
     sizes = FeedStation.all.map { |station| station.queue.size }
-    record("feed.deliver", (sizes == [3, 3, 3] ? :ok : :fail), "queues=#{sizes.inspect}")
+    record("feed.deliver", (sizes == [ 3, 3, 3 ] ? :ok : :fail), "queues=#{sizes.inspect}")
 
     kitchen.process!(commit: false)
     kitchen.process!
-    ok = deliveries.call == [2, 2, 2] && kitchen.queue.empty?
+    ok = deliveries.call == [ 2, 2, 2 ] && kitchen.queue.empty?
     record("feed.redeliver", (ok ? :ok : :fail), "deliveries=#{deliveries.call.inspect} queue=#{kitchen.queue.size}")
 
     kitchen.replay!
     replayed = kitchen.queue.size
     kitchen.process!
-    record("feed.replay", (replayed == 3 && deliveries.call == [3, 3, 3] ? :ok : :fail), "replayed=#{replayed} deliveries=#{deliveries.call.inspect}")
+    record("feed.replay", (replayed == 3 && deliveries.call == [ 3, 3, 3 ] ? :ok : :fail), "replayed=#{replayed} deliveries=#{deliveries.call.inspect}")
   ensure
     FeedStation.drop! rescue nil
-    [FeedOrder, FeedReceipt].each { |model| @conn.execute("DROP COLLECTION #{model.table_name} PURGE") rescue nil }
+    [ FeedOrder, FeedReceipt ].each { |model| @conn.execute("DROP COLLECTION #{model.table_name} PURGE") rescue nil }
     FeedOrder.table_name, FeedReceipt.table_name, FeedStation.stream = saved
   end
 end

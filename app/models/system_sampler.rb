@@ -34,7 +34,7 @@ class SystemSampler
     rows = Metric.since(Time.now.utc - window).to_a
     SERIES.keys.map do |name|
       data = rows.select { |m| m.host == name }
-                 .map { |m| [(m.ts.to_f * 1000).to_i, m.value.to_f] }
+                 .map { |m| [ (m.ts.to_f * 1000).to_i, m.value.to_f ] }
                  .sort_by(&:first)
       { name: name, data: data }
     end

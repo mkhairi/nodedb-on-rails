@@ -26,7 +26,7 @@ class PageView < ApplicationRecord
     rows = connection.select_rows(BY_COUNTRY_DEVICE_SQL).map do |country, device, views, avg_ms, total_bytes|
       { country: country, device: device, views: views.to_i, avg_ms: avg_ms.to_f, bytes: total_bytes.to_f.round }
     end
-    rows.sort_by { |row| [row[:country].to_s, row[:device].to_s] }
+    rows.sort_by { |row| [ row[:country].to_s, row[:device].to_s ] }
   end
 
   # One row per path. A country narrows the scan before the GROUP BY.

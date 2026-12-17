@@ -87,7 +87,7 @@ class SparseDoc < ApplicationRecord
 
     # { dimension => weight } read back from a stored literal.
     def parse_literal(text)
-      text.to_s.scan(/(\d+):\s*([-+.\deE]+)/).to_h { |dim, weight| [dim.to_i, weight.to_f] }
+      text.to_s.scan(/(\d+):\s*([-+.\deE]+)/).to_h { |dim, weight| [ dim.to_i, weight.to_f ] }
     end
 
     # The vocabulary words of a weight map, as "word x weight".
@@ -108,7 +108,7 @@ class SparseDoc < ApplicationRecord
       sql = search_sql(weights, table: table, limit: limit)
       connection.uncached { connection.select_rows(sql) }
         .map { |id, title, score| { id: id, title: title, score: score.to_f } }
-        .sort_by { |row| [-row[:score], row[:id].to_s] }
+        .sort_by { |row| [ -row[:score], row[:id].to_s ] }
     end
 
     # Every doc, read with LIST_SQL, sorted by id.

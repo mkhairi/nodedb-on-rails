@@ -21,7 +21,7 @@ class StoredFilesControllerTest < ActionDispatch::IntegrationTest
 
   test "the list shows every file and the default pane sums the storage per type" do
     type  = "text/x-usage-#{SecureRandom.hex(3)}"
-    files = [upload("x" * 10, type), upload("x" * 11, type)]
+    files = [ upload("x" * 10, type), upload("x" * 11, type) ]
 
     get stored_files_path
     assert_response :success
@@ -29,7 +29,7 @@ class StoredFilesControllerTest < ActionDispatch::IntegrationTest
     files.each { |file| assert_select row(stored_file_path(file)), text: /#{file.filename}.*#{type}.*1\d Bytes/m }
     assert_select "#usage pre", text: StoredFile::USAGE_SQL
     cells = css_select("#usage tbody tr").map { |tr| tr.css("td").map { |td| td.text.strip } }
-    assert_includes cells, [type, "2", "21 Bytes"]
+    assert_includes cells, [ type, "2", "21 Bytes" ]
     assert_select "#list-pane #upload[data-turbo-frame=_top] input[type=file][name=file]", 1
     assert_select "#list-pane .query-line code", text: StoredFile.order(uploaded_at: :desc).to_sql
   end
@@ -95,7 +95,7 @@ class StoredFilesControllerTest < ActionDispatch::IntegrationTest
     StoredFile.where(id: file.id).update_all(content_type: nil)
     get download_stored_file_path(file)
     assert_response :success
-    assert_equal ["application/octet-stream", "typeless"], [response.media_type, response.body]
+    assert_equal [ "application/octet-stream", "typeless" ], [ response.media_type, response.body ]
   end
 
   test "a row without a body says so and offers no download" do
@@ -110,7 +110,7 @@ class StoredFilesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "an unknown id answers 404 beside the list" do
-    [stored_file_path("nope"), download_stored_file_path("nope")].each do |path|
+    [ stored_file_path("nope"), download_stored_file_path("nope") ].each do |path|
       get path
       assert_response :not_found
       assert_split detail: /No file has this id/
@@ -124,7 +124,7 @@ class StoredFilesControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to stored_files_path
     assert_match(/Too large/, flash[:alert])
 
-    [{}, { file: "" }, { file: "a string" }].each do |params|
+    [ {}, { file: "" }, { file: "a string" } ].each do |params|
       post stored_files_path, params: params
       assert_redirected_to stored_files_path
       assert_equal "Pick a file first.", flash[:alert]

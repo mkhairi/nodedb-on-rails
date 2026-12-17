@@ -43,7 +43,7 @@ class CrdtNote < ApplicationRecord
     # The Loro snapshot of one live note, as binary.
     def state(id, table: table_name)
       sql = state_sql(id, table: table)
-      [connection.uncached { connection.select_value(sql) }].pack("H*")
+      [ connection.uncached { connection.select_value(sql) } ].pack("H*")
     end
 
     # Bytesize of the state, or nil when the id does not exist.

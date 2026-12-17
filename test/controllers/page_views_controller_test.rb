@@ -50,7 +50,7 @@ class PageViewsControllerTest < ActionDispatch::IntegrationTest
   test "the rollups return numbers computed over the rows" do
     run    = SecureRandom.hex(4)
     marker = "/rollup-#{run}"
-    [10.0, 30.0].each_with_index do |ms, i|
+    [ 10.0, 30.0 ].each_with_index do |ms, i|
       PageView.create!(id: "t_pv_#{run}_#{i}", path: marker, country: "MY", device: "desktop",
                        latency_ms: ms, bytes: 200)
     end
@@ -80,7 +80,7 @@ class PageViewsControllerTest < ActionDispatch::IntegrationTest
 
     rows = PageView.where(path: marker).to_a
     assert_equal 1, rows.size
-    assert_equal ["MY", "mobile", 2048], [rows.first.country, rows.first.device, rows.first.bytes.to_i]
+    assert_equal [ "MY", "mobile", 2048 ], [ rows.first.country, rows.first.device, rows.first.bytes.to_i ]
     assert_in_delta 42.5, rows.first.latency_ms.to_f, 0.001
     assert_match(/\A[0-9a-f-]{36}\z/, rows.first.id)
   ensure

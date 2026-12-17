@@ -14,7 +14,7 @@ class Post < ApplicationRecord
   def self.topic_facets
     connection.select_all(TOPIC_FACETS_SQL).to_a
               .reject { |row| row["topic"].nil? }
-              .to_h { |row| [row["topic"], row["n"].to_i] }
+              .to_h { |row| [ row["topic"], row["n"].to_i ] }
   end
 
   # BM25-ranked search over the indexed body, best match first. The

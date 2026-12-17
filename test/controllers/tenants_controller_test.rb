@@ -56,7 +56,7 @@ class TenantsControllerTest < ActionDispatch::IntegrationTest
 
   # A lost connection also makes the isolation query fail, so it must
   # not count as proof. The page opens three connections.
-  [1, 3].each do |failing|
+  [ 1, 3 ].each do |failing|
     test "connection #{failing} of a tenant page that fails is an error, not an isolation proof" do
       Tenant.find_or_provision!(NAME)
       failing_connection(failing) { get tenant_path(NAME) }

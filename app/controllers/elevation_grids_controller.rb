@@ -38,7 +38,7 @@ class ElevationGridsController < ApplicationController
     errors << "Label must be one of #{ElevationGrid::LABELS.join(', ')}. Example: ridge." unless ElevationGrid::LABELS.include?(label)
     return redirect_to(elevation_grids_path, alert: errors.join(" ")) if errors.any?
 
-    ElevationGrid.upsert_cells([[lon, lat, height, label]])
+    ElevationGrid.upsert_cells([ [ lon, lat, height, label ] ])
     redirect_to elevation_grids_path, notice: "Surveyed lon #{lon}, lat #{lat}: #{height.round(3)} m, #{label}."
   rescue => e
     redirect_to elevation_grids_path, alert: "Survey failed: #{e.message}"
@@ -81,9 +81,9 @@ class ElevationGridsController < ApplicationController
   # as the bottom row, so the highest lat lands on top. A cell nobody
   # surveyed has y null.
   def heatmap_series
-    heights = @cells.to_h { |lon, lat, height, _label| [[lon, lat], height] }
+    heights = @cells.to_h { |lon, lat, height, _label| [ [ lon, lat ], height ] }
     @window[:lat].map do |lat|
-      { name: lat.to_s, data: @window[:lon].map { |lon| { x: lon, y: heights[[lon, lat]] } } }
+      { name: lat.to_s, data: @window[:lon].map { |lon| { x: lon, y: heights[[ lon, lat ]] } } }
     end
   end
 end

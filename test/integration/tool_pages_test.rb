@@ -21,13 +21,13 @@ class ToolPagesTest < ActionDispatch::IntegrationTest
   test "the bar holds the actions of the page" do
     skip_if_daemon_down!
     get order_feed_path
-    [["Place an order", order_feed_path], ["Rush hour: 50 orders", rush_order_feed_path]].each do |name, path|
+    [ [ "Place an order", order_feed_path ], [ "Rush hour: 50 orders", rush_order_feed_path ] ].each do |name, path|
       assert_select "main .sticky form[action=?] button[title='#{name}']", path, text: name
     end
   end
 
   test "home and docs have the top bar and keep a readable width" do
-    [root_path, docs_path].each do |path|
+    [ root_path, docs_path ].each do |path|
       get path
       assert_select "main > .max-w-6xl", 1
       assert_select "main .sticky button[aria-controls=sidebar]", 1
