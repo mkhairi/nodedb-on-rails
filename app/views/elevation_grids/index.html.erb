@@ -63,9 +63,10 @@
       <% if @cells.empty? %>
         <p class="text-muted-foreground">No cells in this window. Run <code>bin/rails runner db/seeds.rb</code>.</p>
       <% end %>
-      <div id="heatmap-chart" class="w-full"
-           data-series="<%= @series.to_json %>"
-           data-ranges="<%= ElevationGrid.height_ranges.to_json %>"></div>
+      <div id="heatmap-chart" class="w-full" data-controller="heatmap" data-action="themechange@document->heatmap#retheme"
+           data-heatmap-series-value="<%= @series.to_json %>"
+           data-heatmap-ranges-value="<%= ElevationGrid.height_ranges.to_json %>"
+           data-heatmap-library-value="<%= asset_path "apexcharts.min.js" %>"></div>
       <p class="text-muted-foreground text-sm mt-2 mb-0">A blank cell is not surveyed.</p>
     </section>
   </div>
@@ -150,81 +151,3 @@
     </section>
   </div>
 </div>
-
-<%= javascript_include_tag "apexcharts.min", id: "apexcharts-script" %>
-<script>
-  (function () {
-    // Under Turbo Drive body swaps the external script above loads async,
-    // so wait for it instead of assuming ApexCharts is already defined.
-    function start() {
-    const el = document.getElementById("heatmap-chart");
-    if (!el) return;
-    const series = JSON.parse(el.dataset.series);
-    if (!series.length) return;
-
-    const dark = () => document.documentElement.classList.contains("dark");
-    const look = () => ({
-      theme:   { mode: dark() ? "dark" : "light" },
-      chart:   { background: "transparent", foreColor: dark() ? "#a1a1aa" : "#52525b" },
-      grid:    { borderColor: dark() ? "rgba(255,255,255,0.12)" : "#e5e7eb" },
-      tooltip: { theme: dark() ? "dark" : "light" }
-    });
-
-    // One flat colour per label band. The band limits come from ElevationGrid.
-    const colors = { valley: "#60a5fa", plain: "#4ade80", slope: "#fbbf24", ridge: "#f87171" };
-    const ranges = JSON.parse(el.dataset.ranges).map(r => ({ ...r, color: colors[r.name] }));
-
-    // A cell nobody surveyed has y null. A null compares as 0, which sits in
-    // the valley band, so the chart gets a value below every real height and
-    // a range of its own with a faint neutral fill.
-    const EMPTY = -1000000;
-    ranges.push({ from: EMPTY, to: EMPTY, color: "rgba(128, 128, 128, 0.12)", name: "not surveyed" });
-    const cells = series.map(row => ({
-      name: row.name,
-      // x goes in as text. A numeric x makes ApexCharts size each cell for
-      // a domain that starts at 0, so a window that starts higher draws short.
-      data: row.data.map(point => ({ x: String(point.x), y: point.y == null ? EMPTY : point.y }))
-    }));
-
-    const chart = new ApexCharts(el, {
-      // look() supplies theme and grid; chart and tooltip merge below.
-      ...look(),
-      chart: { type: "heatmap", height: Math.max(240, series.length * 16 + 110),
-               toolbar: { show: false }, zoom: { enabled: false }, ...look().chart },
-      series: cells,
-      plotOptions: { heatmap: { radius: 0, enableShades: false, colorScale: { ranges: ranges } } },
-      dataLabels: { enabled: false },
-      stroke: { width: 0 },
-      legend: { position: "bottom" },
-      // A wide window labels every fifth column, so the labels stay apart
-      // on a narrow screen.
-      xaxis: { type: "category", title: { text: "lon" }, tooltip: { enabled: false },
-               labels: { rotate: 0, formatter: v => (cells[0].data.length > 16 && v % 5 !== 0) ? "" : v } },
-      yaxis: { title: { text: "lat" }, labels: { formatter: v => v } },
-      tooltip: {
-        ...look().tooltip,
-        // Reads the parsed series, which still has null for a blank cell.
-        custom: ({ seriesIndex, dataPointIndex }) => {
-          const row = series[seriesIndex];
-          const point = row.data[dataPointIndex];
-          const height = point.y == null ? "not surveyed" : point.y.toFixed(1) + " m";
-          return '<div class="px-2 py-1 text-sm">lon ' + point.x + ", lat " + row.name + ": " + height + "</div>";
-        }
-      }
-    });
-    chart.render();
-
-    const onTheme = () => chart.updateOptions(look());
-    document.addEventListener("themechange", onTheme);
-    // Drop the theme listener and the chart when Turbo swaps the page out,
-    // so none outlives its page.
-    document.addEventListener("turbo:before-render", () => {
-      document.removeEventListener("themechange", onTheme);
-      chart.destroy();
-    }, { once: true });
-    }
-
-    if (window.ApexCharts) start();
-    else document.getElementById("apexcharts-script").addEventListener("load", start, { once: true });
-  })();
-</script>

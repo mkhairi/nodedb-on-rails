@@ -63,9 +63,9 @@ class AppAssetsTest < ActionDispatch::IntegrationTest
 
   test "the chart pages load the vendored ApexCharts" do
     skip_if_daemon_down!
-    %w[/metrics /elevation_grids].each do |path|
+    { "/metrics" => "live-chart", "/elevation_grids" => "heatmap" }.each do |path, controller|
       get path
-      assert_select "script#apexcharts-script[src^='/assets/apexcharts.min-']", 1
+      assert_select "[data-controller=#{controller}][data-#{controller}-library-value^='/assets/apexcharts.min-']", 1
     end
   end
 

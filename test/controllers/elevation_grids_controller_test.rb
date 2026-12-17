@@ -25,7 +25,7 @@ class ElevationGridsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, CGI.escapeHTML(ElevationGrid.band_sql(by: "lat", reducer: "mean", lon: DOMAIN, lat: DOMAIN))
     assert_includes response.body, CGI.escapeHTML(ElevationGrid.count_sql)
     assert_select "#heatmap"
-    assert_select "#heatmap-chart[data-series]"
+    assert_select "#heatmap-chart[data-heatmap-series-value]"
     assert_select "#bands"
     assert_select "#window form"
     assert_select "#survey form"
@@ -45,7 +45,7 @@ class ElevationGridsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#window input[name=lon_min][value='28']"
     assert_select "#window input[name=lat_max][value='6']"
 
-    series = JSON.parse(css_select("#heatmap-chart").first["data-series"])
+    series = JSON.parse(css_select("#heatmap-chart").first["data-heatmap-series-value"])
     assert_equal %w[3 4 5 6], series.map { |row| row["name"] }
     series.each { |row| assert_equal [ 28, 29 ], row["data"].map { |point| point["x"] } }
 
