@@ -25,68 +25,13 @@
       })();
     </script>
     <script>
-      // The sidebar width the browser keeps, before first paint. The sidebar
-      // controller does the rest.
-      try { document.documentElement.classList.toggle("sidebar-mini", localStorage.getItem("nodedb-sidebar") === "mini"); } catch (e) {}
-    </script>
-    <script>
-      // Split pages. Turbo runs <head> scripts again after an error response.
-      (function () {
-        if (window.nodedbSplit) return;
-        window.nodedbSplit = true;
-        var KEY = "nodedb-split", root = document.documentElement;
-        function rows() { return document.querySelectorAll("#list-pane a[data-turbo-frame=detail]"); }
-        function current() { return document.querySelector("#list-pane a[data-turbo-frame=detail][aria-current]"); }
-
-        // The divider keeps its size. A double click resets it.
-        function size(v) { if (v >= 20 && v <= 50) root.style.setProperty("--split-size", v); }
-        try { size(localStorage.getItem(KEY)); } catch (e) {}
-        ["pointerup", "keyup", "dblclick"].forEach(function (type) {
-          document.addEventListener(type, function (e) {
-            if (!e.target.matches || !e.target.matches(".split > [role=separator]")) return;
-            if (type === "dblclick") {
-              var group = e.target.parentElement;
-              root.style.removeProperty("--split-size");
-              try { localStorage.removeItem(KEY); } catch (e) {}
-              return group.setSize(Number(getComputedStyle(group).getPropertyValue("--resizable-size")));
-            }
-            var v = e.target.getAttribute("aria-valuenow");
-            size(v);
-            try { localStorage.setItem(KEY, v); } catch (e) {}
-          });
-        });
-
-        // A click swaps only the detail pane, so mark the open row here and
-        // keep the focus on something visible.
-        document.addEventListener("turbo:frame-load", function (e) {
-          if (e.target.id !== "detail") return;
-          var last = current(), path = new URL(e.target.src, location).pathname;
-          rows().forEach(function (a) {
-            if (path === a.pathname || path === a.pathname + "/edit") a.setAttribute("aria-current", "page");
-            else a.removeAttribute("aria-current");
-          });
-          document.querySelectorAll("#list-pane [data-flash]").forEach(function (a) { a.remove(); });
-          if (e.target.contains(document.activeElement)) return; // a form took the focus
-          var close = e.target.querySelector("[data-split-close]");
-          if (!current() && last && last.offsetParent) last.focus();
-          else if (close && close.offsetParent && !document.getElementById("list-pane").offsetParent) close.focus();
-          else if (document.activeElement === document.body && current()) current().focus(); // the link was in the old pane
-        });
-        // A cached page holds the divider size of its time.
-        document.addEventListener("turbo:before-render", function (e) {
-          var divider = e.detail.newBody.querySelector(".split > [role=separator]");
-          if (divider) divider.removeAttribute("aria-valuenow");
-        });
-        document.addEventListener("turbo:load", function () {
-          var row = current();
-          if (row) row.scrollIntoView({ block: "nearest" });
-        });
-        document.addEventListener("keydown", function (e) {
-          if (e.key !== "Escape" || e.defaultPrevented || e.target.closest("input, textarea, select, dialog, .sidebar")) return;
-          var close = document.querySelector("#detail [data-split-close=esc]");
-          if (close) close.click();
-        });
-      })();
+      // The sidebar and list pane widths the browser keeps, before first
+      // paint. The sidebar and split controllers do the rest.
+      try {
+        var root = document.documentElement, size = localStorage.getItem("nodedb-split");
+        root.classList.toggle("sidebar-mini", localStorage.getItem("nodedb-sidebar") === "mini");
+        if (size >= 20 && size <= 50) root.style.setProperty("--split-size", size);
+      } catch (e) {}
     </script>
     <%= yield :head %>
     <title>NodeDB On Rails</title>
