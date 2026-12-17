@@ -1,6 +1,8 @@
 # Pin npm packages by running ./bin/importmap
 
 pin "application"
+# Basecoat 1.4.6 dist/js/all.min.js, a script with no exports.
+pin "basecoat", to: "basecoat.min.js"
 pin "@hotwired/turbo-rails", to: "turbo.min.js"
 pin "@hotwired/stimulus", to: "stimulus.min.js"
 pin "@hotwired/stimulus-loading", to: "stimulus-loading.js"

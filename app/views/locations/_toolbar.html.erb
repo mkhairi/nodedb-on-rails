@@ -6,8 +6,8 @@
 <%# In <head>, so a click on a site swaps the pane without a new Leaflet. The
     script draws the #map that the pane brings, from its data attributes. %>
 <% content_for :head do %>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+  <%= stylesheet_link_tag "leaflet" %>
+  <%= javascript_include_tag "leaflet" %>
   <script>
     (function () {
       if (window.nodedbMap) return;
@@ -18,6 +18,14 @@
         var el = document.getElementById("map");
         if (!el || el._leaflet_id) return;
         if (!window.L) { clearTimeout(waiting); waiting = setTimeout(boot, 50); return; }
+        // Leaflet finds its marker images by the name in its CSS. The asset
+        // digest changes that name, so give the paths.
+        L.Icon.Default.imagePath = "";
+        L.Icon.Default.mergeOptions({
+          iconUrl: "<%= asset_path "images/marker-icon.png" %>",
+          iconRetinaUrl: "<%= asset_path "images/marker-icon-2x.png" %>",
+          shadowUrl: "<%= asset_path "images/marker-shadow.png" %>"
+        });
         if (map) { resize.disconnect(); map.remove(); }
         el.replaceChildren(); // a cached page brings the old tiles
 

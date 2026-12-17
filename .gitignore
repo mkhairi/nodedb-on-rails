@@ -25,6 +25,8 @@ vendor/cache
 /storage/*
 !/storage/.keep
 /public/assets
+/app/assets/builds/*
+!/app/assets/builds/.keep
 
 # Local-only files
 /db/schema.rb.cache
