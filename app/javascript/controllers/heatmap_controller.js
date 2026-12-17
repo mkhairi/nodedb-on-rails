@@ -16,7 +16,7 @@ export default class extends Controller {
     this.chart = null
     this.aborter = new AbortController()
     const { signal } = this.aborter
-    this.element.replaceChildren() // a page from the Turbo cache holds the old chart
+    this.element.replaceChildren() // a page from the Turbo cache can hold an old chart
     if (!this.seriesValue.length) return
     await loadScript(this.libraryValue)
     if (signal.aborted) return // the page went while the library loaded

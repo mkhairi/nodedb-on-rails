@@ -35,9 +35,14 @@ export default class extends Controller {
     this.charts = {}
     this.aborter = new AbortController()
     const { signal } = this.aborter
-    // A page from the Turbo cache holds the old charts.
+    // A page from the Turbo cache can hold old charts.
     for (const { target } of Object.values(PANELS)) this[`${target}Target`].replaceChildren()
-    await loadScript(this.libraryValue)
+    try {
+      await loadScript(this.libraryValue)
+    } catch (error) {
+      if (!signal.aborted) this.statusTarget.textContent = `feed error: ${error.message}`
+      return
+    }
     if (signal.aborted) return // the page went while the library loaded
     for (const [name, panel] of Object.entries(PANELS)) {
       this.charts[name] = new ApexCharts(this[`${panel.target}Target`], options(panel))

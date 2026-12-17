@@ -14,11 +14,19 @@ class ChartsTest < ApplicationSystemTestCase
   test "leaving the metrics page stops the polling" do
     visit "/metrics"
     assert_selector CHART, count: 3
+    # A fetch with an aborted signal sends no request, so count the calls too.
+    execute_script(<<~JS)
+      const fetch = window.fetch
+      window.liveTicks = 0
+      window.fetch = (...args) => { if (String(args[0]).includes("/metrics/live")) window.liveTicks++; return fetch(...args) }
+    JS
     find("#sidebar a[href='/docs']").click
     assert_current_path "/docs"
     sleep 0.5 # a request sent before the leave can still finish
+    execute_script("window.liveTicks = 0")
 
     assert_equal 0, count_requests("/metrics/live") { sleep 3.5 }
+    assert_equal 0, evaluate_script("window.liveTicks")
     assert_no_browser_errors
   end
 
@@ -26,8 +34,9 @@ class ChartsTest < ApplicationSystemTestCase
     visit "/metrics"
     assert_selector CHART, count: 3
     before = find(".apexcharts-title-text", match: :first)[:fill]
+    assert before.present?
     find("button[aria-label='Toggle dark mode']").click
-    assert_no_selector ".apexcharts-title-text[fill='#{before}']"
+    assert_selector ".apexcharts-title-text:not([fill='#{before}'])", count: 3
     assert_no_browser_errors
   end
 
@@ -57,8 +66,11 @@ class ChartsTest < ApplicationSystemTestCase
     page.document.synchronize(10) { raise Capybara::ExpectationNotMet if evaluate_script("window.removedEarly").nil? }
     assert evaluate_script("window.removedEarly"), "ApexCharts loaded before the removal"
 
-    assert_equal 0, count_requests("/metrics/live") { sleep 2.5 }
-    assert evaluate_script("!!window.ApexCharts"), "ApexCharts did not arrive after the removal"
+    polls = count_requests("/metrics/live") do
+      page.document.synchronize(10) { raise Capybara::ExpectationNotMet unless evaluate_script("!!window.ApexCharts") }
+      sleep 0.5
+    end
+    assert_equal 0, polls
     assert_equal 0, evaluate_script("window.chartsBuilt")
     assert_no_browser_errors
   ensure

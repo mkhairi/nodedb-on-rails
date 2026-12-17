@@ -7,7 +7,7 @@ export function loadScript(url) {
     loading.set(url, new Promise((resolve, reject) => {
       const script = document.createElement("script")
       script.src = url
-      script.onload = resolve
+      script.onload = () => resolve()
       script.onerror = () => {
         loading.delete(url)
         script.remove()
