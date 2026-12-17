@@ -163,6 +163,7 @@ class ArticlesControllerTest < ActionDispatch::IntegrationTest
       get article_path(gone)
       assert_response :not_found
       assert_match %r{<turbo-stream action="append" target="toaster"><template>.*Article deleted.*</template>}m, response.body
+      assert_select "turbo-stream[action=append][target=toaster]", 1
     end
   end
 

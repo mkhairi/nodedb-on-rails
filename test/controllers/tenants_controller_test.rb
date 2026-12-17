@@ -60,6 +60,7 @@ class TenantsControllerTest < ActionDispatch::IntegrationTest
     failing_connection(1) { get tenant_path(NAME) }
     assert_response :service_unavailable
     assert_match %r{<turbo-stream action="append" target="toaster"><template>.*Note written inside tenant.*</template>}m, response.body
+    assert_select "turbo-stream[action=append][target=toaster]", 1
   end
 
   # A lost connection also makes the isolation query fail, so it must
