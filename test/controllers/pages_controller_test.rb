@@ -25,7 +25,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
       assert_response :success
       assert_select "main header h1", text: title, count: 1
       assert_select "h1", count: 1
-      assert_select "main header button[aria-controls=sidebar]", count: 1
+      assert_select "main header button[aria-controls=sidebar][onclick='window.nodedbSidebar.toggle()']", count: 1
     end
   end
 
@@ -37,7 +37,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
         assert_predicate link.at_css("> span").text, :present?
       end
     end
-    assert_match(/nodedb-sidebar/, response.body)
+    assert_match(/classList\.toggle\("sidebar-mini"/, response.body)
   end
 
   test "GET / shows the active transport badge in the sidebar footer" do

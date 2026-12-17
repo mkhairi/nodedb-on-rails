@@ -2,7 +2,7 @@
 <% content_for :toolbar do %>
   <%= render layout: "shared/toolbar", locals: { icon: "ti-home", title: "NodeDB on Rails", engine: "overview" } do %>
     <% if @daemon_up %>
-      <span class="badge text-green-600" data-variant="outline"><i class="ti ti-circle-check mr-1"></i>daemon connected<% if @daemon_version %><span class="max-sm:sr-only"> · NodeDB <%= @daemon_version %></span><% end %></span>
+      <span class="badge text-green-600" data-variant="outline"><i class="ti ti-circle-check mr-1"></i><span class="max-[22rem]:sr-only">daemon connected</span><% if @daemon_version %><span class="max-sm:sr-only"> · NodeDB <%= @daemon_version %></span><% end %></span>
     <% else %>
       <span class="badge text-red-600" data-variant="outline"><i class="ti ti-plug-off mr-1"></i>daemon unreachable</span>
     <% end %>
