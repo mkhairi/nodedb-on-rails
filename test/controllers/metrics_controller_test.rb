@@ -142,10 +142,11 @@ class MetricsControllerTest < ActionDispatch::IntegrationTest
 
   private
 
-  # One point per fleet host now, so the 48 h window holds data however old the seeds are.
+  # One point per fleet host a minute ago, so the 48 h window holds data however old the
+  # seeds are. A point recorded now never ties with these on the second-precision timestamp.
   def record_fleet_points
     conn = ActiveRecord::Base.connection
-    values = Metric::FLEET.map { |host| "(#{conn.quote(Time.now.utc.iso8601)}, #{conn.quote(host)}, 0.5)" }.join(", ")
+    values = Metric::FLEET.map { |host| "(#{conn.quote(1.minute.ago.utc.iso8601)}, #{conn.quote(host)}, 0.5)" }.join(", ")
     conn.execute("INSERT INTO metrics (timestamp, host, value) VALUES #{values}")
   end
 end
