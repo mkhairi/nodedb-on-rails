@@ -3,7 +3,7 @@ require "test_helper"
 # The tool pages share the top bar of the split pages and use the full width.
 class ToolPagesTest < ActionDispatch::IntegrationTest
   {
-    "/metrics" => "Timeseries", "/page_views" => "Columnar", "/elevation_grids" => "Array",
+    "/page_views" => "Columnar", "/elevation_grids" => "Array",
     "/kv_sessions" => "KV Store", "/order_feed" => "Order feed", "/server_info" => "Server info"
   }.each do |path, title|
     test "#{path} has the top bar and the full width" do

@@ -1,0 +1,17 @@
+<%= render "shared/form_header", back: metrics_path, heading: "Record a point", form: "metric-form" %>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <%= form_with url: metrics_path, id: "metric-form", class: "mx-auto w-full max-w-3xl space-y-6 px-6 py-8", data: { turbo_frame: "_top" } do |f| %>
+    <%= render "shared/flash" %>
+    <p class="text-sm text-muted-foreground">The server stamps the point with the current time. The load gauge reads from 0 to 1.</p>
+    <div class="grid gap-4 @md:grid-cols-2">
+      <div role="group" class="field">
+        <%= f.label :host %>
+        <%= f.select :host, Metric::FLEET, {}, class: "select min-h-11" %>
+      </div>
+      <div role="group" class="field">
+        <%= f.label :value, "Load" %>
+        <%= f.number_field :value, value: 0.5, step: 0.01, min: 0, max: 1, required: true, class: "input" %>
+      </div>
+    </div>
+  <% end %>
+</div>

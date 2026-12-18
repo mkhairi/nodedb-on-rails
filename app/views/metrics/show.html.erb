@@ -1,0 +1,60 @@
+<%= render layout: "shared/detail_header", locals: { back: metrics_path, esc: true } do %>
+  <span class="text-sm text-muted-foreground">Last 48 hours</span>
+<% end %>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <div class="mx-auto w-full max-w-3xl space-y-8 px-6 py-8">
+    <%= render "shared/flash" %>
+    <div class="space-y-2">
+      <h2 class="text-2xl font-semibold tracking-tight"><%= @host %></h2>
+      <p class="font-mono text-sm text-muted-foreground">
+        <% if @stats %>
+          min <%= @stats["min_v"].to_f.round(3) %> · avg <%= @stats["avg_v"].to_f.round(3) %> · max <%= @stats["max_v"].to_f.round(3) %> · <%= pluralize(@stats["n"].to_i, "point") %>
+        <% else %>
+          No points in the window.
+        <% end %>
+      </p>
+    </div>
+    <section class="space-y-3" id="chart">
+      <div class="flex flex-wrap items-center gap-2">
+        <h3 class="mr-auto text-sm font-medium">Load per <%= @bucket %></h3>
+        <%= render "buckets", path: ->(bucket) { metric_path(@host, bucket: bucket) } %>
+      </div>
+      <% chart = load_chart(@rollup.reverse, label: "#{@host}, load per #{@bucket}", from: @since, to: Time.current, step: Metric::STEPS.fetch(@bucket), width: 600, height: 160, band: true, class: "h-40 w-full") %>
+      <% if chart %>
+        <div class="grid grid-cols-[auto_1fr] gap-x-2 font-mono text-xs text-muted-foreground">
+          <div class="flex flex-col justify-between text-end"><span>1.0</span><span>0.5</span><span>0</span></div>
+          <div class="border-b border-l text-foreground"><%= chart %></div>
+          <span></span>
+          <div class="flex justify-between pt-1"><span><%= @since.utc.strftime("%b %-d %H:00") %> UTC</span><span>now</span></div>
+        </div>
+        <p class="text-sm text-muted-foreground">The line is the average of each bucket. The band runs from its low to its peak.</p>
+      <% else %>
+        <p class="text-sm text-muted-foreground">No buckets to draw.</p>
+      <% end %>
+    </section>
+    <section class="space-y-3" id="host-rollup">
+      <h3 class="text-sm font-medium">Buckets</h3>
+      <%= render "rollup", rows: @rollup, hosts: false %>
+    </section>
+    <section class="space-y-3" id="recent">
+      <h3 class="text-sm font-medium">Newest points</h3>
+      <div class="table-container">
+        <table class="table">
+          <thead><tr><th>Timestamp (UTC)</th><th class="text-end">Value</th></tr></thead>
+          <tbody>
+            <% @recent.each do |metric| %>
+              <tr>
+                <td><code><%= metric.ts.strftime("%Y-%m-%d %H:%M:%S") %></code></td>
+                <td class="text-end"><code><%= metric.value %></code></td>
+              </tr>
+            <% end %>
+            <% if @recent.empty? %>
+              <tr><td colspan="2" class="text-muted-foreground">No points yet.</td></tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>
+<%= render "shared/query_line", sql: @host_sql, rows: @rollup.size %>

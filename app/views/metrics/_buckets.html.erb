@@ -1,0 +1,7 @@
+<%# Links that redraw the pane at another bucket size. locals: path (a lambda from bucket to path). %>
+<div class="flex gap-1">
+  <% Metric::BUCKETS.each do |bucket| %>
+    <%= link_to bucket, path.(bucket), class: "btn pointer-coarse:h-11", "aria-current": ("true" if @bucket == bucket),
+          data: { variant: (@bucket == bucket ? "secondary" : "ghost"), size: "sm" } %>
+  <% end %>
+</div>

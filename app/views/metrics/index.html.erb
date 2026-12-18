@@ -1,181 +1,37 @@
-<% content_for :toolbar do %>
-  <%= render layout: "shared/toolbar", locals: { icon: "ti-chart-line", title: "Timeseries", engine: "timeseries" } do %><% end %>
-<% end %>
-<p class="max-w-[75ch] text-sm text-muted-foreground"><%= pluralize(@metrics.size, "recent point") %> · NodeDB timeseries engine (<code>metrics</code>)</p>
-
-<% if @error %>
-  <div class="alert mt-4" role="alert">
-    <i class="ti ti-alert-circle"></i>
-    <h2><%= @error %></h2>
-  </div>
-<% end %>
-
-<% if @rollup_sql %>
-  <%= render "shared/use_case",
-        title: "host monitoring for a small fleet",
-        scenario: "Three hosts report a load gauge once an hour. Nobody reads raw samples on a dashboard, so the page downsamples them: one row per time bucket and host with the low, the average and the peak. A second query ranks the hosts over the whole window.",
-        features: ["timeseries engine", "TIME_KEY", "time_bucket()", "MIN / MAX / AVG", "time-range filter"],
-        queries: [
-          ["Downsample into #{@bucket} buckets", @rollup_sql],
-          ["Per-host summary, last 48 hours", @summary_sql]
-        ] %>
-
-  <div class="grid gap-4 mt-4 lg:grid-cols-3">
-    <div class="card h-full" id="host-summary">
-      <header><h2>Fleet, last 48 hours</h2></header>
-      <section>
-        <div class="table-container">
-          <table class="table">
-            <thead><tr><th>Host</th><th class="text-end">Min</th><th class="text-end">Avg</th><th class="text-end">Max</th><th class="text-end">Points</th></tr></thead>
-            <tbody>
-              <% @summary.each do |row| %>
-                <tr>
-                  <td><span class="badge text-blue-600" data-variant="outline"><%= row["host"] %></span></td>
-                  <td class="text-end"><code><%= row["min_v"].to_f.round(3) %></code></td>
-                  <td class="text-end"><code><%= row["avg_v"].to_f.round(3) %></code></td>
-                  <td class="text-end"><code><%= row["max_v"].to_f.round(3) %></code></td>
-                  <td class="text-end text-muted-foreground"><%= row["n"] %></td>
-                </tr>
-              <% end %>
-              <% if @summary.empty? %>
-                <tr><td colspan="5" class="text-muted-foreground">No fleet samples in the window. Run <code>bin/rails runner db/seeds.rb</code>.</td></tr>
-              <% end %>
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </div>
-
-    <div class="card h-full lg:col-span-2" id="rollup">
-      <header>
-        <h2>Rollup per <%= @bucket %></h2>
-        <div class="card-action flex gap-1">
-          <% Metric::BUCKETS.each do |bucket| %>
-            <%= link_to bucket, metrics_path(bucket: bucket), class: "btn", data: { variant: (@bucket == bucket ? "secondary" : "ghost"), size: "sm" } %>
+<%= render layout: "shared/about", locals: {
+      title: "Watch the load of a small fleet",
+      scenario: "Three hosts report a load gauge once an hour. Nobody reads raw samples on a dashboard, so the page downsamples them: one row per time bucket and host with the low, the average and the peak. The list sums up each host over the whole window. Open a host for its chart and its newest points.",
+      features: ["timeseries engine", "TIME_KEY", "time_bucket()", "MIN / MAX / AVG", "time-range filter"]
+    } do %>
+  <section class="space-y-3" id="host-summary">
+    <h3 class="text-sm font-medium">Fleet, last 48 hours</h3>
+    <pre><code><%= @summary_sql %></code></pre>
+    <div class="table-container">
+      <table class="table">
+        <thead><tr><th>Host</th><th class="text-end">Min</th><th class="text-end">Avg</th><th class="text-end">Max</th><th class="text-end">Points</th></tr></thead>
+        <tbody>
+          <% @summary.each do |row| %>
+            <tr>
+              <td><%= link_to row["host"], metric_path(row["host"]), class: "underline-offset-4 hover:underline" %></td>
+              <td class="text-end"><code><%= row["min_v"].to_f.round(3) %></code></td>
+              <td class="text-end"><code><%= row["avg_v"].to_f.round(3) %></code></td>
+              <td class="text-end"><code><%= row["max_v"].to_f.round(3) %></code></td>
+              <td class="text-end text-muted-foreground"><%= row["n"] %></td>
+            </tr>
           <% end %>
-        </div>
-      </header>
-      <section>
-        <div class="table-container table-scroll">
-          <table class="table">
-            <thead><tr><th>Bucket (UTC)</th><th>Host</th><th class="text-end">Min</th><th class="text-end">Avg</th><th class="text-end">Max</th><th class="text-end">Points</th></tr></thead>
-            <tbody>
-              <% @rollup.each do |row| %>
-                <tr>
-                  <td class="text-sm"><code><%= Metric.time_from(row["bucket"]).strftime("%Y-%m-%d %H:%M") %></code></td>
-                  <td><%= row["host"] %></td>
-                  <td class="text-end"><code><%= row["min_v"].to_f.round(3) %></code></td>
-                  <td class="text-end"><code><%= row["avg_v"].to_f.round(3) %></code></td>
-                  <td class="text-end"><code><%= row["max_v"].to_f.round(3) %></code></td>
-                  <td class="text-end text-muted-foreground"><%= row["n"] %></td>
-                </tr>
-              <% end %>
-              <% if @rollup.empty? %>
-                <tr><td colspan="6" class="text-muted-foreground">No fleet samples in the window.</td></tr>
-              <% end %>
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </div>
-  </div>
-<% end %>
-
-<div class="card mt-4" data-controller="live-chart" data-action="themechange@document->live-chart#retheme"
-     data-live-chart-url-value="<%= live_metrics_path %>" data-live-chart-library-value="<%= asset_path "apexcharts.min.js" %>">
-  <header>
-    <h2>
-      Live system gauges
-      <span class="badge text-green-600 ml-2" data-variant="outline">REALTIME</span>
-    </h2>
-    <div class="card-action text-muted-foreground text-sm" id="live-status" data-live-chart-target="status">
-      polls <code>/metrics/live</code> every 3s — each tick INSERTs
-      <code>sys.*</code> gauge rows and range-reads the last 10 minutes
-    </div>
-  </header>
-  <section>
-    <div class="grid gap-4 lg:grid-cols-3">
-      <div><div id="chart-cpu" data-live-chart-target="cpu"></div></div>
-      <div><div id="chart-mem" data-live-chart-target="mem"></div></div>
-      <div><div id="chart-disk" data-live-chart-target="disk"></div></div>
+          <% if @summary.empty? %>
+            <tr><td colspan="5" class="text-muted-foreground">No fleet samples in the window. Run <code>bin/rails runner db/seeds.rb</code>.</td></tr>
+          <% end %>
+        </tbody>
+      </table>
     </div>
   </section>
-</div>
-
-<div class="grid gap-4 mt-2 lg:grid-cols-2">
-  <div class="lg:col-span-2">
-    <div class="card">
-      <header><h2>Record a point</h2></header>
-      <section>
-        <%= form_with url: metrics_path, method: :post, local: true, class: "grid max-w-2xl gap-2 sm:grid-cols-12" do |f| %>
-          <div class="sm:col-span-5">
-            <%= f.text_field :host, value: "web-01", class: "input", placeholder: "host" %>
-          </div>
-          <div class="sm:col-span-4">
-            <%= f.text_field :value, value: "0.5", class: "input", placeholder: "value" %>
-          </div>
-          <div class="sm:col-span-3">
-            <%= f.submit "Add", class: "btn w-full" %>
-          </div>
-        <% end %>
-        <p class="text-muted-foreground text-sm mt-2 mb-0">
-          Timestamp is set to <code>now()</code> server-side.
-        </p>
-      </section>
+  <section class="space-y-3" id="rollup">
+    <div class="flex flex-wrap items-center gap-2">
+      <h3 class="mr-auto text-sm font-medium">Rollup per <%= @bucket %></h3>
+      <%= render "buckets", path: ->(bucket) { metrics_path(bucket: bucket, pane: params[:pane].presence_in(%w[about])) } %>
     </div>
-  </div>
-  <div>
-    <div class="card h-full">
-      <header>
-        <h2>Avg value / 1-minute bucket</h2>
-      </header>
-      <section>
-        <div class="table-container table-scroll">
-          <table class="table">
-            <thead><tr><th>Bucket (UTC)</th><th>Host</th><th class="text-end">Avg</th></tr></thead>
-            <tbody>
-              <% if @buckets.empty? %>
-                <tr><td colspan="3" class="text-muted-foreground">
-                  No aggregate rows yet — insert some metrics above.
-                </td></tr>
-              <% else %>
-                <% @buckets.each do |b| %>
-                  <tr>
-                    <td class="text-sm"><code><%= Metric.time_from(b["bucket"]).strftime("%Y-%m-%d %H:%M") %></code></td>
-                    <td><%= b["host"] %></td>
-                    <td class="text-end"><code><%= b["avg_value"] %></code></td>
-                  </tr>
-                <% end %>
-              <% end %>
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </div>
-  </div>
-  <div>
-    <div class="card h-full">
-      <header><h2>Recent points</h2></header>
-      <section>
-        <div class="table-container table-scroll">
-          <table class="table">
-            <thead><tr><th>Timestamp (UTC)</th><th>Host</th><th class="text-end">Value</th></tr></thead>
-            <tbody>
-              <% if @metrics.empty? %>
-                <tr><td colspan="3" class="text-muted-foreground">No metrics yet — add one or run <code>bin/rails runner db/seeds.rb</code>.</td></tr>
-              <% else %>
-                <% @metrics.each do |m| %>
-                  <tr>
-                    <td class="text-sm"><code><%= Metric.time_from(m.ts).strftime("%Y-%m-%d %H:%M:%S") %></code></td>
-                    <td><span class="badge text-blue-600" data-variant="outline"><%= m.host %></span></td>
-                    <td class="text-end"><code><%= m.value %></code></td>
-                  </tr>
-                <% end %>
-              <% end %>
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </div>
-  </div>
-</div>
+    <pre><code><%= @rollup_sql %></code></pre>
+    <%= render "rollup", rows: @rollup, hosts: true %>
+  </section>
+<% end %>

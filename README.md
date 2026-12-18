@@ -347,8 +347,8 @@ were run on `1cc7e23d5` (2026-12-18), the last on 2026-07-05:
 
 - `scripts/feature_smoke.rb` — **73/73** over pgwire, **73/73** over native
   (every engine end-to-end, including the tenants isolation proof)
-- `rake test:both_transports` — **229 runs, 0 failures, 0 skips** on both legs
-- `rails test:system` — **37 runs, 0 failures, 0 skips** over pgwire, headless
+- `rake test:both_transports` — **237 runs, 0 failures, 0 skips** on both legs
+- `rails test:system` — **38 runs, 0 failures, 0 skips** over pgwire, headless
   Chrome 158
 - Adapter RSpec suite — **253 examples, 0 failures**
 - CRUD walkthrough — all 7 REST verbs pass against a live NodeDB build

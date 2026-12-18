@@ -1,15 +1,31 @@
 class MetricsController < ApplicationController
+  layout "split"
+
+  WINDOW = 48.hours
+
+  # The split pages show the list beside the detail pane. The live feed polls
+  # every 3 s and a write redirects, so neither loads it.
+  before_action :load_list, except: %i[live create]
+  before_action :set_bucket, only: %i[index show]
+  before_action :set_host, only: :show
+
+  # Host monitoring: the fleet over the last 48 hours, downsampled.
   def index
-    @metrics = Metric.order(timestamp: :desc).limit(50).to_a
-    @buckets = bucketed_averages
-    load_use_case
-  rescue => e
-    @error   = e.message
-    @metrics ||= []
-    @buckets ||= []
-    @rollup  ||= []
-    @summary ||= []
+    @rollup_sql = Metric.rollup_sql(bucket: @bucket, since: @since)
+    @rollup     = rows(@rollup_sql)
   end
+
+  # One fleet host: its buckets and its newest points.
+  def show
+    @host_sql = Metric.rollup_sql(bucket: @bucket, since: @since, hosts: [ @host ])
+    @rollup   = rows(@host_sql)
+    @stats    = @summary.find { |row| row["host"] == @host }
+    @recent   = Metric.where(host: @host).order(timestamp: :desc).limit(20).to_a
+  end
+
+  def gauges; end
+
+  def new; end
 
   # Realtime feed for the ApexCharts panel: every poll writes a fresh
   # sample of the sys.* gauges into the timeseries collection, then
@@ -22,50 +38,50 @@ class MetricsController < ApplicationController
     render json: { error: e.message }, status: :service_unavailable
   end
 
+  # The point goes to a fleet host, so the list shows it.
   def create
+    host  = params[:host].to_s
+    value = Float(params[:value].to_s, exception: false)
+    value = 0.0 if value&.zero? # -0 reads as 0
+    errors = []
+    errors << "Host must be one of #{Metric::FLEET.join(', ')}." unless Metric::FLEET.include?(host)
+    errors << "Value must be a number from 0 to 1. Example: 0.42." unless value&.between?(0, 1)
+    return redirect_to(new_metric_path, alert: errors.join(" ")) if errors.any?
+
     # Raw INSERT: AR's wrapped insert into a timeseries collection trips
     # NodeDB's MVCC ("could not serialize access due to concurrent
     # update"); a direct statement is the pattern used by db/seeds.rb.
     conn = ActiveRecord::Base.connection
     conn.execute(
       "INSERT INTO metrics (timestamp, host, value) VALUES (" \
-      "#{conn.quote(Time.now.utc.iso8601)}, " \
-      "#{conn.quote(params[:host].presence || 'web-01')}, " \
-      "#{params[:value].to_f})"
+      "#{conn.quote(Time.now.utc.iso8601)}, #{conn.quote(host)}, #{conn.quote(value)})"
     )
-    redirect_to metrics_path, notice: "Metric recorded."
+    redirect_to metric_path(host), notice: "Recorded #{value} on #{host}."
   rescue => e
-    redirect_to metrics_path, alert: "Insert failed: #{e.message}"
+    redirect_to new_metric_path, alert: "Insert failed: #{e.message}"
   end
 
   private
 
-  # Host monitoring: the last 48 hours of the fleet, downsampled.
-  def load_use_case
-    @bucket = Metric::BUCKETS.include?(params[:bucket]) ? params[:bucket] : "6 hours"
-    since   = Time.current.beginning_of_hour - 48.hours
-    conn    = ActiveRecord::Base.connection
+  def since = Time.current.beginning_of_hour - WINDOW
 
-    @rollup_sql  = Metric.rollup_sql(bucket: @bucket, since: since)
+  def rows(sql) = ActiveRecord::Base.connection.select_all(sql).to_a
+
+  # Each host over the window, and its hourly averages, oldest first, for the sparklines.
+  def load_list
+    @since       = since
     @summary_sql = Metric.host_summary_sql(since: since)
-    @rollup  = conn.select_all(@rollup_sql).to_a
-    @summary = conn.select_all(@summary_sql).to_a
+    @summary     = rows(@summary_sql)
+    @trend       = rows(Metric.rollup_sql(bucket: "1 hour", since: since)).reverse.group_by { |row| row["host"] }
   end
 
-  # AVG()/GROUP over a time_bucket — works on both transports since
-  # NodeDB's response-shaping rework. Fails soft to an empty table on
-  # a stricter build rather than raising.
-  def bucketed_averages
-    sql = "SELECT #{Metric.time_bucket('1 minute', as: :bucket)}, " \
-          "host, AVG(value) AS avg_value " \
-          "FROM metrics GROUP BY bucket, host"
-    # NodeDB drops the AS alias on aggregate columns (returns "avg(value)");
-    # normalize so the view can rely on "avg_value".
-    ActiveRecord::Base.connection.execute(sql).to_a.map do |row|
-      row["avg_value"] ||= row["avg(value)"]
-      row
-    end
-  rescue StandardError
-    []
+  def set_bucket
+    @bucket = Metric::BUCKETS.include?(params[:bucket]) ? params[:bucket] : "6 hours"
+  end
+
+  # The id is a host name. Only the fleet has a pane.
+  def set_host
+    @host = params[:id].to_s
+    render_missing Metric, "host", back: metrics_path, sql: Metric.where(host: @host).where(host: Metric::FLEET).limit(1).to_sql unless Metric::FLEET.include?(@host)
   end
 end
