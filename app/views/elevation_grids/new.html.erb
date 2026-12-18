@@ -1,0 +1,28 @@
+<% lat = Integer(@survey[:lat].to_s, 10, exception: false) %>
+<%= render "shared/form_header", back: (lat&.between?(0, ElevationGrid::DOMAIN.end) ? elevation_grid_path(lat) : elevation_grids_path),
+      heading: "Survey a cell", form: "survey-form" %>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <%= form_with url: elevation_grids_path, id: "survey-form", class: "mx-auto w-full max-w-3xl space-y-6 px-6 py-8", data: { turbo_frame: "_top" } do |f| %>
+    <%= render "shared/flash" %>
+    <p class="text-sm text-muted-foreground">A cell at existing coordinates is overwritten. Each write ends with <code>ARRAY_FLUSH</code>.</p>
+    <div class="grid gap-4 @md:grid-cols-2">
+      <div role="group" class="field">
+        <%= f.label :lon, "Lon" %>
+        <%= f.number_field :lon, value: @survey[:lon], min: 0, max: ElevationGrid::DOMAIN.end, step: 1, required: true, class: "input" %>
+      </div>
+      <div role="group" class="field">
+        <%= f.label :lat, "Lat" %>
+        <%= f.number_field :lat, value: @survey[:lat], min: 0, max: ElevationGrid::DOMAIN.end, step: 1, required: true, class: "input" %>
+      </div>
+      <div role="group" class="field">
+        <%= f.label :height, "Height (m)" %>
+        <%= f.number_field :height, value: @survey[:height], min: ElevationGrid::HEIGHT_RANGE.begin.to_i, max: ElevationGrid::HEIGHT_RANGE.end.to_i,
+              step: "any", required: true, class: "input" %>
+      </div>
+      <div role="group" class="field">
+        <%= f.label :label, "Label" %>
+        <%= f.select :label, ElevationGrid::LABELS, { selected: @survey[:label] }, class: "select min-h-11" %>
+      </div>
+    </div>
+  <% end %>
+</div>

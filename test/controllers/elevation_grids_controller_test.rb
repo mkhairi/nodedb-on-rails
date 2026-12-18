@@ -17,20 +17,68 @@ class ElevationGridsControllerTest < ActionDispatch::IntegrationTest
     @touched.each { |lon, lat| ElevationGrid.delete_cell(lon, lat) rescue nil }
   end
 
-  test "GET /elevation_grids renders the use-case panel, heatmap, bands and forms" do
+  test "GET /elevation_grids shows the lat rows beside the use case with its heatmap" do
     get elevation_grids_path
-    assert_response :success
+    assert_split detail: /Use case/
     assert_select "#use-case pre code", count: 3
     assert_includes response.body, CGI.escapeHTML(ElevationGrid.slice_sql(lon: DOMAIN, lat: DOMAIN))
     assert_includes response.body, CGI.escapeHTML(ElevationGrid.band_sql(by: "lat", reducer: "mean", lon: DOMAIN, lat: DOMAIN))
     assert_includes response.body, CGI.escapeHTML(ElevationGrid.count_sql)
-    assert_select "#heatmap"
     assert_select "#heatmap-chart[data-heatmap-series-value]"
-    assert_select "#bands"
     assert_select "#window form"
-    assert_select "#survey form"
+    assert_select "#bands"
     assert_select "#sidebar a[aria-current=page]", count: 1, text: /Array/
-    refute_select ".alert"
+  end
+
+  test "the list holds all 30 lat rows, highest first, each with its own count" do
+    @touched << [ 29, 4 ]
+    ElevationGrid.upsert_cells([ [ 29, 4, 33.3, "plain" ] ])
+
+    get elevation_grids_path
+    links = css_select("#list-pane > div a[data-turbo-frame=detail]").map { |a| a["href"] }
+    assert_equal DOMAIN.to_a.reverse.map { |lat| elevation_grid_path(lat) }, links
+    count = ElevationGrid.band_stats(by: "lat", lon: DOMAIN, lat: 4..4).first[:count]
+    assert_select row(elevation_grid_path(4)), text: /\b#{count} cells? · mean/
+    assert_select "#{row(elevation_grid_path(4))} svg rect[x='29']", 1
+    assert_select "#list-pane .query-line code", text: /ARRAY_AGG\('elevation', 'height', 'mean', 'lat'/
+  end
+
+  test "the window form and band links of the use case pane keep it open" do
+    get elevation_grids_path(pane: "about")
+    assert_select "#window form input[name=pane][value=about]", 1
+    assert_select "#bands a[href*='pane=about']", 2
+  end
+
+  test "a lat row opens in the pane with its profile and a Remove per cell" do
+    @touched << [ 29, 4 ]
+    ElevationGrid.upsert_cells([ [ 29, 4, 33.3, "plain" ] ])
+
+    get elevation_grid_path(4)
+    assert_split detail: /lat 4/
+    assert_select "#{row(elevation_grid_path(4))}[aria-current=page]", 1
+    assert_select "#detail [data-open]"
+    assert_select "#profile svg[role=img] rect", ElevationGrid.slice(lon: DOMAIN, lat: 4..4).size
+    assert_select "#cells tbody tr", text: /33\.3/ do
+      assert_select "form[action$='/elevation_grids/cell'][data-turbo-frame=_top] input[name=lon][value='29']"
+      assert_select "form input[name=lat][value='4']"
+      assert_select "a[href='#{new_elevation_grid_path(lon: 29, lat: 4, height: 33.3, label: "plain")}']"
+    end
+    assert_select "#detail .query-line code", text: ElevationGrid.slice_sql(lon: DOMAIN, lat: 4..4)
+  end
+
+  test "a lat outside the grid shows the missing pane" do
+    [ "30", "-1", "abc", "010x" ].each do |id|
+      get "/elevation_grids/#{id}"
+      assert_response :not_found
+      assert_split detail: /No row has this id/
+    end
+  end
+
+  test "the survey form opens in the pane, filled from the row" do
+    get new_elevation_grid_path(lat: 4)
+    assert_split detail: /Survey a cell/
+    assert_select "#detail form[data-turbo-frame=_top] input[name=lat][value='4']"
+    assert_select "#detail select[name=label] option", ElevationGrid::LABELS.size
   end
 
   test "a narrowed window shows its slice SQL and keeps every point inside it" do
@@ -75,38 +123,38 @@ class ElevationGridsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_includes response.body, CGI.escapeHTML(ElevationGrid.band_sql(by: "lat", reducer: "mean", lon: DOMAIN, lat: DOMAIN))
     assert_select "#bands a.btn[data-variant=secondary]", count: 1, text: /latitude/i
-    refute_select ".alert"
 
     # The window keeps its bounds across the toggle links.
     get elevation_grids_path, params: { band: "lon", lon_min: "4" }
     assert_response :success
     assert_includes response.body, CGI.escapeHTML(ElevationGrid.band_sql(by: "lon", reducer: "mean", lon: 4..29, lat: DOMAIN))
-    refute_includes response.body, CGI.escapeHTML(ElevationGrid.band_sql(by: "lat", reducer: "mean", lon: 4..29, lat: DOMAIN))
     assert_select "#bands a.btn[data-variant=secondary]", count: 1, text: /longitude/i
     assert_select "#bands a.btn[href*='lon_min=4']", count: 2
   end
 
-  test "POST /elevation_grids upserts a cell and DELETE removes it" do
+  test "POST /elevation_grids upserts a cell into its row pane and DELETE removes it" do
     @touched << [ 29, 3 ]
     post elevation_grids_path, params: { lon: "29", lat: "3", height: "42.5", label: "ridge" }
-    assert_redirected_to elevation_grids_path
+    assert_redirected_to elevation_grid_path(3)
     follow_redirect!
     assert_match(/Surveyed lon 29, lat 3/, flash[:notice].to_s)
+    assert_select "#cells tbody tr", text: /42\.5/
     assert_equal [ [ 29, 3, 42.5, "ridge" ] ], ElevationGrid.slice(lon: 29..29, lat: DOMAIN)
 
     # The same coordinates again overwrite the cell, so the count holds.
     post elevation_grids_path, params: { lon: "29", lat: "3", height: "50", label: "slope" }
-    assert_redirected_to elevation_grids_path
+    assert_redirected_to elevation_grid_path(3)
     assert_equal [ [ 29, 3, 50.0, "slope" ] ], ElevationGrid.slice(lon: 29..29, lat: DOMAIN)
 
     delete cell_elevation_grids_path, params: { lon: "29", lat: "3" }
-    assert_redirected_to elevation_grids_path
+    assert_redirected_to elevation_grid_path(3)
+    assert_response :see_other
     follow_redirect!
     assert_match(/No cell remains/, flash[:notice].to_s)
     assert_empty ElevationGrid.slice(lon: 29..29, lat: DOMAIN)
   end
 
-  test "invalid input writes nothing and redirects with an alert" do
+  test "invalid input writes nothing and returns to the form with the values kept" do
     before = ElevationGrid.slice(lon: 29..29, lat: DOMAIN)
     total  = ElevationGrid.cell_count
     # Teardown removes a stray write here, unless the cell existed before.
@@ -119,9 +167,10 @@ class ElevationGridsControllerTest < ActionDispatch::IntegrationTest
     ]
     bad.each do |params, pattern|
       post elevation_grids_path, params: params
-      assert_redirected_to elevation_grids_path
+      assert_redirected_to new_elevation_grid_path(params)
       follow_redirect!
       assert_match pattern, flash[:alert].to_s
+      assert_select "#detail input[name=height][value='#{params[:height]}']"
     end
 
     delete cell_elevation_grids_path, params: { lon: "x", lat: "3" }

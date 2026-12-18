@@ -84,8 +84,9 @@ Rails.application.routes.draw do
   resources :page_views, only: %i[index new create]
   get "page_views/paths(/*id)", to: "page_views#show", as: :page_view_page, format: false
 
-  # Array engine demo (ElevationGrid model -> elevation array).
-  resources :elevation_grids, only: %i[index create] do
+  # Array engine demo (ElevationGrid model -> elevation array). A lat row is
+  # the id.
+  resources :elevation_grids, only: %i[index show new create] do
     collection do
       delete :cell, action: :destroy # a cell has no id: lon and lat are params
     end
