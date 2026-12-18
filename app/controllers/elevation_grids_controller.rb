@@ -23,9 +23,10 @@ class ElevationGridsController < ApplicationController
     @series    = heatmap_series
   end
 
-  # One lat row: its cells along lon.
+  # One lat row: its cells along lon. Only the plain number is the id, so
+  # 010 or +4 is missing and every row has one URL.
   def show
-    @lat = coordinate(params[:id])
+    @lat = DOMAIN.find { |lat| lat.to_s == params[:id] }
     return render_missing(ElevationGrid, "row", back: elevation_grids_path, sql: @list_sql) unless @lat
 
     @row_sql = ElevationGrid.slice_sql(lon: DOMAIN, lat: @lat..@lat)

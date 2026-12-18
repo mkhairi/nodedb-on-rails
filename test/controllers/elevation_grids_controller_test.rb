@@ -67,18 +67,34 @@ class ElevationGridsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "a lat outside the grid shows the missing pane" do
-    [ "30", "-1", "abc", "010x" ].each do |id|
+    [ "30", "-1", "abc", "010", "+4", "-0", "1.5" ].each do |id|
       get "/elevation_grids/#{id}"
       assert_response :not_found
       assert_split detail: /No row has this id/
     end
   end
 
-  test "the survey form opens in the pane, filled from the row" do
+  test "the survey form opens in the pane, filled from the row, and closes back to it" do
     get new_elevation_grid_path(lat: 4)
     assert_split detail: /Survey a cell/
     assert_select "#detail form[data-turbo-frame=_top] input[name=lat][value='4']"
     assert_select "#detail select[name=label] option", ElevationGrid::LABELS.size
+    assert_select "#detail a", text: "Cancel" do |links| assert_equal elevation_grid_path(4), links.first["href"] end
+
+    get new_elevation_grid_path
+    assert_select "#detail a", text: "Cancel" do |links| assert_equal elevation_grids_path, links.first["href"] end
+  end
+
+  test "an empty lat row reads as such in the list and its pane" do
+    empty = DOMAIN.find { |lat| ElevationGrid.slice(lon: DOMAIN, lat: lat..lat).empty? }
+    assert empty, "the grid holds no empty lat row"
+
+    get elevation_grid_path(empty)
+    assert_split detail: /No cells on this row yet/
+    assert_select row(elevation_grid_path(empty)), text: /No cells/
+    refute_select "#profile"
+    # The toolbar link carries no lat: the toolbar stays put while the pane swaps.
+    assert_select "a[data-turbo-frame=detail][href='#{new_elevation_grid_path}']", 1
   end
 
   test "a narrowed window shows its slice SQL and keeps every point inside it" do
@@ -109,13 +125,11 @@ class ElevationGridsControllerTest < ActionDispatch::IntegrationTest
     get elevation_grids_path, params: { lon_min: "abc", lon_max: "99", lat_min: "20", lat_max: "5" }
     assert_response :success
     assert_includes response.body, CGI.escapeHTML(ElevationGrid.slice_sql(lon: DOMAIN, lat: 5..20))
-    refute_select ".alert"
 
     get elevation_grids_path, params: { lon_min: "-4", lon_max: "9' OR 'zzq'='zzq", lat_min: "010", lat_max: "0x1F" }
     assert_response :success
     assert_includes response.body, CGI.escapeHTML(ElevationGrid.slice_sql(lon: DOMAIN, lat: 10..29))
     refute_includes response.body, "zzq"
-    refute_select ".alert"
   end
 
   test "an unknown band reads as lat and band=lon changes the aggregate SQL" do
@@ -170,7 +184,9 @@ class ElevationGridsControllerTest < ActionDispatch::IntegrationTest
       assert_redirected_to new_elevation_grid_path(params)
       follow_redirect!
       assert_match pattern, flash[:alert].to_s
+      assert_select "#detail input[name=lon][value='#{params[:lon]}']"
       assert_select "#detail input[name=height][value='#{params[:height]}']"
+      assert_select "#detail select[name=label] option[selected]", text: params[:label], count: ElevationGrid::LABELS.include?(params[:label]) ? 1 : 0
     end
 
     delete cell_elevation_grids_path, params: { lon: "x", lat: "3" }

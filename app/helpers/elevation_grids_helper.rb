@@ -9,6 +9,7 @@ module ElevationGridsHelper
     y    = ->(metres) { height * (high - metres) / (high - low).to_f }
     bars = cells.map do |lon, _lat, metres, _label|
       top, bottom = [ y[metres], y[0] ].minmax
+      top = [ top, height - 1 ].min # a bar near 0 m keeps 1 unit inside the box
       tag.rect(x: (lon * slot + (slot * 0.15)).round(2), y: top.round(2), width: (slot * 0.7).round(2),
                height: [ bottom - top, 1 ].max.round(2), class: "fill-current")
     end

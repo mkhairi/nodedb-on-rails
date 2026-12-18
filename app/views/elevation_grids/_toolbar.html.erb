@@ -1,5 +1,5 @@
 <%= render layout: "shared/toolbar", locals: { icon: "ti-grid-dots", title: "Array", engine: "array", about: elevation_grids_path(pane: "about") } do %>
-  <%= link_to new_elevation_grid_path(lat: @lat), class: "btn pointer-coarse:h-11", data: { turbo_frame: "detail", size: "sm" } do %>
+  <%= link_to new_elevation_grid_path, class: "btn pointer-coarse:h-11", data: { turbo_frame: "detail", size: "sm" } do %>
     <i class="ti ti-plus"></i><span class="max-sm:sr-only">Survey cell</span>
   <% end %>
 <% end %>

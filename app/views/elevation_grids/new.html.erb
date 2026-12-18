@@ -1,5 +1,6 @@
-<% lat = Integer(@survey[:lat].to_s, 10, exception: false) %>
-<%= render "shared/form_header", back: (lat&.between?(0, ElevationGrid::DOMAIN.end) ? elevation_grid_path(lat) : elevation_grids_path),
+<%# Close returns to the row the form came from, or to the list. %>
+<% lat = ElevationGrid::DOMAIN.find { |row| row.to_s == params[:lat] } %>
+<%= render "shared/form_header", back: (lat ? elevation_grid_path(lat) : elevation_grids_path),
       heading: "Survey a cell", form: "survey-form" %>
 <div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
   <%= form_with url: elevation_grids_path, id: "survey-form", class: "mx-auto w-full max-w-3xl space-y-6 px-6 py-8", data: { turbo_frame: "_top" } do |f| %>
