@@ -10,8 +10,8 @@ const DARK = { bone: "#e8e6e1", muted: "#7b8794", edge: "#4b545d", line: "#232c3
 const LIGHT = { bone: "#161c22", muted: "#616c77", edge: "#a0a7ae", line: "#d6dbe1", glacier: "#277479", saffron: "#87650f", rust: "#a83a2d" }
 export const palette = () => document.documentElement.classList.contains("dark") ? DARK : LIGHT
 
-// The library, and the three.js parts the floor needs. Every page loads the
-// controllers, so the parts load here, on a graph page only.
+// The library, and the three.js parts the floor and the hulls need. Every page
+// loads the controllers, so the parts load here, on a graph page only.
 export async function loadGraph(url) {
   const [, three] = await Promise.all([loadScript(url), import("three-parts")])
   return three
@@ -62,11 +62,11 @@ function circle(x, y, z, r, n = 96) {
 // node labels in the strongest colour inside a dashed bracket. The layer sits
 // under the canvas, so the hover tooltip stays on top.
 //
-// A hull is an inverted shell in the page colour, HULL x the body, so
-// overlapping bodies stay apart. Labels sit outside it, as it hides what is
-// behind it. All hulls share one geometry and one
-// material: the library's three.js and three-parts number their geometries
-// and materials apart, and the renderer caches by those numbers.
+// A hull is an inverted shell in the page colour, HULL x the body radius. It
+// hides what is behind it, so overlapping bodies stay apart and labels sit
+// outside it. All hulls share one geometry and one material. The library's
+// three.js and three-parts each number geometries and materials from 0, and
+// the renderer caches by those numbers.
 //
 // The floor shows once setFloor() places it: three rings and a rust horizon,
 // and a stem down from each node that `stem` accepts. The fog starts at 0.9x

@@ -149,21 +149,26 @@ class GraphsTest < ApplicationSystemTestCase
   private
 
   def assert_stage(name)
-    fog, stems, nodes, hulls, shared = stage(name)
+    fog, stems, nodes, hulls, shared, hull_colors, hull_parts = stage(name)
     # The vector space draws no stems for the origin and the three axis marks.
     assert_equal 2 * (name == "vector-space" ? nodes - 4 : nodes), stems, name
     assert_equal nodes, hulls, name
-    # The library's three.js and three-parts number geometries and materials
-    # apart, and the renderer caches by those numbers.
+    assert_equal 2, hull_parts, "#{name}: one hull geometry and one hull material"
+    assert_equal [ page_ground ], hull_colors, name
+    # The library's three.js and three-parts each number geometries and
+    # materials from 0, and the renderer caches by those numbers.
     assert_empty shared, "#{name}: ids drawn by both three.js copies"
     assert_equal page_ground, fog, name
     execute_script("nodedbTheme.toggle()")
-    assert_equal page_ground, stage(name).first, "#{name} after a theme change"
+    after = stage(name)
+    assert_equal page_ground, after.first, "#{name} after a theme change"
+    assert_equal [ page_ground ], after[5], "#{name} hull after a theme change"
     execute_script("nodedbTheme.toggle()")
   end
 
   # [fog colour, stem vertices drawn, node count, hull count, ids both three.js
-  # copies draw] once the floor and the stems draw.
+  # copies draw, hull colours, hull geometries and materials] once the floor
+  # and the stems draw.
   def stage(name)
     script = <<~JS
       (() => {
@@ -175,15 +180,20 @@ class GraphsTest < ApplicationSystemTestCase
         const ours = new Set(["stems", "floor-rings", "floor-horizon", "hull"])
         const ids = { true: new Set(), false: new Set() }
         let hulls = 0
+        const hullColors = new Set(), hullParts = new Set()
         graph.scene().traverse((object) => {
-          if (object.name === "hull") hulls++
+          if (object.name === "hull") {
+            hulls++
+            hullColors.add("#" + object.material.color.getHexString())
+            hullParts.add("geometry " + object.geometry.id).add("material " + object.material.id)
+          }
           if (!object.geometry) return
           const mine = ours.has(object.name)
           ids[mine].add("geometry " + object.geometry.id)
           for (const material of [object.material].flat()) ids[mine].add("material " + material.id)
         })
         const shared = [...ids.true].filter((id) => ids.false.has(id))
-        return ["#" + graph.scene().fog.color.getHexString(), stems.geometry.drawRange.count, graph.graphData().nodes.length, hulls, shared]
+        return ["#" + graph.scene().fog.color.getHexString(), stems.geometry.drawRange.count, graph.graphData().nodes.length, hulls, shared, [...hullColors], hullParts.size]
       })()
     JS
     page.document.synchronize(30, errors: [ Capybara::ExpectationNotMet ]) do
