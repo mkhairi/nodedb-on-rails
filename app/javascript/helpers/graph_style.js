@@ -1,12 +1,21 @@
 // The AQL graph look for a ForceGraph3D in either theme: flat colours, no
-// alpha, the page background behind the canvas, and names as page text
-// beside each node.
+// alpha, the page background behind the canvas, names as page text beside
+// each node, and a floor with a stem down from each node, fogged toward the
+// page background.
+import { loadScript } from "helpers/load_script"
 
 // AQL's palette. `bone` is the strongest foreground: light on dark, dark on
 // light. `edge` is `muted` mixed 45% toward AQL's background.
-const DARK = { bone: "#e8e6e1", muted: "#7b8794", edge: "#4b545d", glacier: "#57a9ae", saffron: "#d9a536", rust: "#cb5f53" }
-const LIGHT = { bone: "#161c22", muted: "#616c77", edge: "#a0a7ae", glacier: "#277479", saffron: "#87650f", rust: "#a83a2d" }
+const DARK = { bone: "#e8e6e1", muted: "#7b8794", edge: "#4b545d", line: "#232c36", glacier: "#57a9ae", saffron: "#d9a536", rust: "#cb5f53" }
+const LIGHT = { bone: "#161c22", muted: "#616c77", edge: "#a0a7ae", line: "#d6dbe1", glacier: "#277479", saffron: "#87650f", rust: "#a83a2d" }
 export const palette = () => document.documentElement.classList.contains("dark") ? DARK : LIGHT
+
+// The library, and the three.js parts the floor needs. Every page loads the
+// controllers, so the parts load here, on a graph page only.
+export async function loadGraph(url) {
+  const [, three] = await Promise.all([loadScript(url), import("three-parts")])
+  return three
+}
 
 // A transparent canvas, so the container's page background shows in both
 // themes. Unlit: only the ambient light, white at pi, so each sphere shows its
@@ -24,20 +33,74 @@ const LABEL = "absolute left-0 top-0 whitespace-nowrap [text-shadow:0_0_3px_var(
 const PLAIN = `${LABEL} text-[#616c77] dark:text-[#a7a9ab]`
 const BRIGHT = `${LABEL} text-[#161c22] dark:text-[#e8e6e1] outline-1 outline-offset-4 outline-dashed outline-[#161c22] dark:outline-[#e8e6e1]`
 
-// One label per node, right of it on screen, moved each frame: the camera
-// tween, an orbit drag and the force layout all move nodes. `size` gives a
-// node's nodeVal. The `first` node and then larger nodes place first. A label
-// that overlaps a placed one, or a node behind the camera, hides for that
-// frame. The `first` node labels in the strongest colour inside a dashed
-// bracket. The layer sits under the canvas, so the hover tooltip stays on top.
-export class GraphLabels {
-  constructor(el, graph, { size, first }) {
-    Object.assign(this, { graph, size, first })
+// The page background as a colour three reads. The computed style is oklch,
+// so a 1x1 canvas converts it.
+function ground(el) {
+  const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true })
+  ctx.fillStyle = getComputedStyle(el).backgroundColor
+  ctx.fillRect(0, 0, 1, 1)
+  const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data
+  return `rgb(${r},${g},${b})`
+}
+
+// A circle of `n` line segments on the floor, as positions for LineSegments.
+function circle(x, y, z, r, n = 96) {
+  const out = []
+  for (let i = 0; i < n; i++) {
+    const a = 2 * Math.PI * i / n, b = 2 * Math.PI * (i + 1) / n
+    out.push(x + r * Math.cos(a), y, z + r * Math.sin(a), x + r * Math.cos(b), y, z + r * Math.sin(b))
+  }
+  return out
+}
+
+// Labels, floor and fog, updated each frame: the camera tween, an orbit drag
+// and the force layout all move nodes.
+//
+// One label per node, right of it on screen. `size` gives a node's nodeVal.
+// The `first` node and then larger nodes place first. A label that overlaps a
+// placed one, or a node behind the camera, hides for that frame. The `first`
+// node labels in the strongest colour inside a dashed bracket. The layer sits
+// under the canvas, so the hover tooltip stays on top.
+//
+// The floor shows once setFloor() places it: three rings and a rust horizon,
+// and a stem down from each node that `stem` accepts. The fog starts at 0.9x
+// the camera distance to the graph centre and ends at 2.4x, so a zoom never
+// fades the whole graph. The labels are page text and take no fog.
+export class GraphStage {
+  constructor(el, graph, three, { size, first, stem = () => true }) {
+    Object.assign(this, { el, graph, size, first, stem })
     // ForceGraph3D cleared the element, so a copy restored from the Turbo cache is gone.
     this.layer = document.createElement("div")
     this.layer.className = "pointer-events-none absolute inset-0 overflow-hidden font-mono text-[11px]"
     el.prepend(this.layer)
+    const lines = (name) => Object.assign(new three.LineSegments(new three.BufferGeometry(), new three.LineBasicMaterial()),
+      { name, visible: false, frustumCulled: false })
+    this.stems = lines("stems")
+    this.stems.geometry.setDrawRange(0, 0) // none until a frame draws them
+    this.rings = lines("floor-rings")
+    this.horizon = lines("floor-horizon")
+    this.attribute = (values) => new three.BufferAttribute(values, 3)
+    this.fog = new three.Fog()
+    graph.scene().add(this.stems, this.rings, this.horizon)
+    graph.scene().fog = this.fog
+    this.colors()
     this.track()
+  }
+
+  // The floor plane at height `y`, its rings around (x, z) out to `radius`.
+  setFloor({ x, y, z, radius }) {
+    this.floor = y
+    this.rings.geometry.setAttribute("position", this.attribute(new Float32Array([1, 2, 3].flatMap((k) => circle(x, y, z, radius * k / 3)))))
+    this.horizon.geometry.setAttribute("position", this.attribute(new Float32Array(circle(x, y, z, radius * 1.15))))
+    this.stems.visible = this.rings.visible = this.horizon.visible = true
+  }
+
+  colors() {
+    const p = palette()
+    this.fog.color.set(ground(this.el))
+    this.stems.material.color.set(p.line)
+    this.rings.material.color.set(p.line)
+    this.horizon.material.color.set(p.rust)
   }
 
   tag(nodes, text) {
@@ -53,6 +116,7 @@ export class GraphLabels {
 
   track() {
     this.frame = requestAnimationFrame(() => this.track())
+    this.drawFloor()
     const m = this.graph.camera().matrixWorld.elements // [0..2] right axis, [8..10] back axis, [12..14] position
     const rel = this.graph.nodeRelSize()
     const placed = []
@@ -72,8 +136,32 @@ export class GraphLabels {
     }
   }
 
+  drawFloor() {
+    const box = this.graph.getGraphBbox()
+    if (!box) return
+    const camera = this.graph.camera().position
+    const d = Math.hypot(camera.x - (box.x[0] + box.x[1]) / 2, camera.y - (box.y[0] + box.y[1]) / 2, camera.z - (box.z[0] + box.z[1]) / 2)
+    if (!Number.isFinite(d)) return // no node placed yet
+    this.fog.near = 0.9 * d
+    this.fog.far = 2.4 * d
+    if (this.floor === undefined) return
+    const nodes = this.graph.graphData().nodes.filter((node) => node.x !== undefined && this.stem(node))
+    const geometry = this.stems.geometry
+    let at = geometry.getAttribute("position")
+    if (!at || at.count < 2 * nodes.length) geometry.setAttribute("position", at = this.attribute(new Float32Array(6 * nodes.length)))
+    nodes.forEach((node, i) => at.array.set([node.x, node.y, node.z, node.x, this.floor, node.z], 6 * i))
+    at.needsUpdate = true
+    geometry.setDrawRange(0, 2 * nodes.length)
+  }
+
   remove() {
     cancelAnimationFrame(this.frame)
     this.layer.remove()
+    this.graph.scene().fog = null
+    for (const lines of [this.stems, this.rings, this.horizon]) {
+      lines.removeFromParent()
+      lines.geometry.dispose()
+      lines.material.dispose()
+    }
   }
 }

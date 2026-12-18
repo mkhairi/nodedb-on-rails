@@ -343,12 +343,12 @@ when it is set, both transports use that one port. With a `Gemfile.local` presen
 `Gemfile.local.lock`.
 
 Verified against upstream `main`, both transports. The first four lines
-were run on `8fd197474` (2026-12-18), the last on 2026-07-05:
+were run on `1cc7e23d5` (2026-12-18), the last on 2026-07-05:
 
 - `scripts/feature_smoke.rb` — **73/73** over pgwire, **73/73** over native
   (every engine end-to-end, including the tenants isolation proof)
 - `rake test:both_transports` — **229 runs, 0 failures, 0 skips** on both legs
-- `rails test:system` — **36 runs, 0 failures, 0 skips** over pgwire, headless
+- `rails test:system` — **37 runs, 0 failures, 0 skips** over pgwire, headless
   Chrome 158
 - Adapter RSpec suite — **253 examples, 0 failures**
 - CRUD walkthrough — all 7 REST verbs pass against a live NodeDB build
