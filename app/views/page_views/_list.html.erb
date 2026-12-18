@@ -1,0 +1,23 @@
+<header class="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2 text-sm">
+  <span class="mr-auto truncate text-muted-foreground"><%= pluralize(@path_stats.size, "path") %></span>
+  <%# A row click swaps only the pane and advances the URL, so a query-only
+      link keeps whichever path is open now. %>
+  <nav aria-label="Country" class="button-group" id="country-filter">
+    <% [ nil, *PageView::COUNTRIES ].each do |country| %>
+      <%= link_to country || "All", (country ? "?country=#{country}" : "?"),
+            "aria-current": ("page" if @country == country), data: { variant: "outline", size: "sm" },
+            class: "btn px-2 text-xs pointer-coarse:h-11 aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground" %>
+    <% end %>
+  </nav>
+</header>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <% @path_stats.each do |row| %>
+    <%= render "shared/row", href: page_pane_path(row[:path], **@filter), current: row[:path] == @page,
+          icon: tag.i(class: "ti ti-file shrink-0 text-muted-foreground group-aria-[current=page]:text-foreground", "aria-hidden": true),
+          title: row[:path], meta: "#{pluralize(row[:views], "view")} · avg #{row[:avg_ms].round} ms", aside: "max #{row[:max_ms].round} ms" %>
+  <% end %>
+  <% if @path_stats.empty? %>
+    <p class="px-3 py-6 text-sm text-muted-foreground">No page views<%= " from #{@country}" if @country %> yet. Run <code>bin/rails runner db/seeds.rb</code>.</p>
+  <% end %>
+</div>
+<%= render "shared/query_line", sql: @path_sql, rows: @path_stats.size %>

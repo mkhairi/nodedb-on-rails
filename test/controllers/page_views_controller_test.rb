@@ -5,21 +5,19 @@ require "test_helper"
 class PageViewsControllerTest < ActionDispatch::IntegrationTest
   setup { skip_if_daemon_down! }
 
-  test "GET /page_views renders the use-case panel, both rollups and the form" do
+  test "GET /page_views shows the paths beside the use case" do
     get page_views_path
-    assert_response :success
-    assert_select "#use-case pre code", minimum: 3
+    assert_split detail: /Use case/
+    assert_select "#use-case pre code", minimum: 2
     assert_includes response.body, CGI.escapeHTML(PageView::BY_COUNTRY_DEVICE_SQL)
-    assert_includes response.body, CGI.escapeHTML(PageView.path_stats_sql)
     assert_includes response.body, CGI.escapeHTML(PageView::SLOW_SQL)
     assert_select "#by-country"
-    assert_select "#by-path"
-    assert_select "#record form"
+    assert_select "#list-pane .query-line code", text: PageView.path_stats_sql
+    assert_select "#list-pane > div a[data-turbo-frame=detail]", PageView.path_stats.size
     assert_select "#sidebar a[aria-current=page]", count: 1, text: /Columnar/
-    refute_select ".alert"
   end
 
-  test "country filter narrows the per-path table to that country" do
+  test "country filter narrows the list to that country and stays in the row links" do
     run   = SecureRandom.hex(4)
     paths = { "SG" => "/filter-sg-#{run}", "MY" => "/filter-my-#{run}" }
     paths.each_with_index do |(country, path), i|
@@ -29,11 +27,12 @@ class PageViewsControllerTest < ActionDispatch::IntegrationTest
 
     get page_views_path, params: { country: "SG" }
     assert_response :success
-    assert_select "#by-path a.btn[data-variant=secondary]", count: 1
-    assert_select "#by-path a.btn[data-variant=secondary]", text: "SG"
-    assert_select "#by-path td code", text: paths["SG"]
-    assert_select "#by-path td code", text: paths["MY"], count: 0
-    assert_includes response.body, CGI.escapeHTML(PageView.path_stats_sql(country: "SG"))
+    assert_select "#country-filter a[aria-current=page]", count: 1, text: "SG"
+    assert_select "#country-filter a[href='?country=MY']", text: "MY"
+    assert_select "#country-filter a[href='?']", text: "All"
+    assert_select "#{row(page_view_page_path(id: paths["SG"].delete_prefix("/")))}[href$='country=SG']", 1
+    assert_select row(page_view_page_path(id: paths["MY"].delete_prefix("/"))), 0
+    assert_select "#list-pane .query-line code", text: PageView.path_stats_sql(country: "SG")
   ensure
     delete_rows(paths&.values)
   end
@@ -41,10 +40,51 @@ class PageViewsControllerTest < ActionDispatch::IntegrationTest
   test "an unknown country reads as All" do
     get page_views_path, params: { country: "ZZ' OR '1'='1" }
     assert_response :success
-    assert_select "#by-path a.btn[data-variant=secondary]", count: 1
-    assert_select "#by-path a.btn[data-variant=secondary]", text: "All"
-    assert_includes response.body, CGI.escapeHTML(PageView.path_stats_sql)
-    refute_select ".alert"
+    assert_select "#country-filter a[aria-current=page]", count: 1, text: "All"
+    assert_select "#list-pane .query-line code", text: PageView.path_stats_sql
+  end
+
+  test "a path opens in the pane with its load time per country and device" do
+    run    = SecureRandom.hex(4)
+    marker = "/pane-#{run}/intro.html" # a dot stays in the path
+    [ [ "MY", "desktop", 10.0 ], [ "SG", "mobile", 900.0 ] ].each_with_index do |(country, device, ms), i|
+      PageView.create!(id: "t_pv_#{run}_#{i}", path: marker, country: country, device: device, latency_ms: ms, bytes: 100)
+    end
+
+    get page_view_page_path(id: marker.delete_prefix("/"))
+    assert_response :success
+    assert_split detail: /#{Regexp.escape(marker)}/
+    assert_select "#{row(page_view_page_path(id: marker.delete_prefix("/")))}[aria-current=page]", 1
+    assert_select "#detail [data-open]"
+    assert_select "#breakdown tbody tr", 2
+    # optimum 0 keeps the warning colour on the slow end, whatever the max.
+    assert_select "#breakdown meter[optimum='0'][high='#{PageView::SLOW_MS}'][value='900.0'][aria-label]", 1
+    assert_select "#breakdown tbody tr", text: /slow/, count: 1
+    assert_select "#detail .query-line code", text: PageView.path_breakdown_sql(path: marker)
+
+    get page_view_page_path(id: marker.delete_prefix("/"), country: "MY")
+    assert_select "#breakdown tbody tr", 1
+    assert_select "#country-filter a[aria-current=page]", text: "MY"
+
+    # No views from US: an empty pane, not the missing one.
+    get page_view_page_path(id: marker.delete_prefix("/"), country: "US")
+    assert_response :success
+    assert_split detail: /No views from US on this path/
+    refute_select "#breakdown"
+  ensure
+    delete_rows(marker)
+  end
+
+  test "a path with no views shows the missing pane" do
+    get "/page_views/paths/nothing-#{SecureRandom.hex(4)}"
+    assert_response :not_found
+    assert_split detail: /No path has this id/
+  end
+
+  test "the new view form targets the whole page" do
+    get new_page_view_path
+    assert_split detail: /Record a page view/
+    assert_select "#detail form[data-turbo-frame=_top] input[name='page_view[path]']"
   end
 
   test "the rollups return numbers computed over the rows" do
@@ -70,13 +110,14 @@ class PageViewsControllerTest < ActionDispatch::IntegrationTest
     delete_rows(marker)
   end
 
-  test "POST /page_views records a row readable through the model" do
+  test "POST /page_views records a row and opens its path" do
     marker = "/post-#{SecureRandom.hex(4)}"
     post page_views_path, params: { page_view: { path: marker, country: "MY", device: "mobile",
                                                  latency_ms: "42.5", bytes: "2048" } }
-    assert_redirected_to page_views_path
+    assert_redirected_to page_view_page_path(id: marker.delete_prefix("/"))
     follow_redirect!
     assert_equal "Page view recorded.", flash[:notice]
+    assert_select "#breakdown tbody tr", 1
 
     rows = PageView.where(path: marker).to_a
     assert_equal 1, rows.size
@@ -87,16 +128,28 @@ class PageViewsControllerTest < ActionDispatch::IntegrationTest
     delete_rows(marker)
   end
 
-  test "POST /page_views with a non-numeric latency writes nothing" do
+  test "POST /page_views with a bad value writes nothing and keeps the filter" do
     marker = "/bad-#{SecureRandom.hex(4)}"
-    post page_views_path, params: { page_view: { path: marker, country: "MY", device: "mobile",
-                                                 latency_ms: "fast", bytes: "2048" } }
-    assert_redirected_to page_views_path
-    follow_redirect!
-    assert_match(/Latency/, flash[:alert].to_s)
-    assert_empty PageView.where(path: marker).to_a
+    { { latency_ms: "fast" } => /Latency/, { path: marker.delete_prefix("/") } => /Path must start with \//,
+      { bytes: "99999999999" } => /Bytes must be less than/, { latency_ms: "1e400" } => /Latency/ }.each do |fields, message|
+      post page_views_path(country: "SG"), params: { page_view: { path: marker, country: "MY", device: "mobile",
+                                                                  latency_ms: "5", bytes: "2048" }.merge(fields) }
+      assert_response :unprocessable_entity
+      assert_split detail: message
+      assert_select "#country-filter a[aria-current=page]", text: "SG"
+    end
+    assert_empty PageView.where(path: [ marker, marker.delete_prefix("/") ]).to_a
   ensure
-    delete_rows(marker)
+    delete_rows(marker, marker.delete_prefix("/"))
+  end
+
+  test "a path that cannot round-trip through its pane URL is invalid" do
+    [ "/docs/", "//", "/a//b", "/a/../b", "/./a", "/a b", "/a?b", "/a#b", "/#{"a" * 200}" ].each do |path|
+      refute PageView.new(path: path, country: "MY", device: "mobile", latency_ms: 1, bytes: 1).valid?, path
+    end
+    [ "/", "/docs", "/docs/intro.html", "/.well-known", "/a..b", "/%C3%A9" ].each do |path|
+      assert PageView.new(path: path, country: "MY", device: "mobile", latency_ms: 1, bytes: 1).valid?, path
+    end
   end
 
   private
