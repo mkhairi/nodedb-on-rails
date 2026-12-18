@@ -2,8 +2,8 @@
 
 > ## ⚠️ ALPHA DEMO — DO NOT USE IN PRODUCTION
 >
-> Depends on `activerecord-nodedb-adapter` (**`0.1.0.alpha.25`**) and
-> `nodedb-ruby` (**`0.1.0.alpha.18`**), both **experimental and never
+> Depends on `activerecord-nodedb-adapter` (**`0.1.0.alpha.26`**) and
+> `nodedb-ruby` (**`0.1.0.alpha.20`**), both **experimental and never
 > tested in production**. This app exists solely as an end-to-end smoke
 > test for the adapter stack.
 >
@@ -71,9 +71,9 @@ fills `content_for :toolbar` gets both. Home and Docs keep a readable width.
 | Ruby     | 4.0.1 (mise-managed) |
 | Rails    | 8.1.4.1 |
 | Puma     | 8.2.0 |
-| Adapter  | `activerecord-nodedb-adapter` 0.1.0.alpha.25 |
-| Core lib | `nodedb-ruby` 0.1.0.alpha.18 |
-| NodeDB   | **0.7.1, upstream `main` at `7e636b3ff` or newer** — local source build (`../nodedb`), pgwire `127.0.0.1:6432`, native `:6433` |
+| Adapter  | `activerecord-nodedb-adapter` 0.1.0.alpha.26 |
+| Core lib | `nodedb-ruby` 0.1.0.alpha.20 |
+| NodeDB   | **0.7.1, upstream `main` at `8fd197474` or newer** — local source build (`../nodedb`), pgwire `127.0.0.1:6432`, native `:6433` |
 | UI       | Basecoat 1.4.6, Tailwind CSS 4.3.5 (`tailwindcss-rails`), Tabler Icons 3.59.0, Turbo 8.0.23 and Stimulus (`importmap-rails`). Propshaft serves all of them from the app, with no CDN |
 
 ## Layout
@@ -96,7 +96,7 @@ nodedb-on-rails/
 
 ## Setup
 
-NodeDB **0.7.1, upstream `main` at `7e636b3ff` or newer**, must be
+NodeDB **0.7.1, upstream `main` at `8fd197474` or newer**, must be
 running. Until NodeDB 1.0, this app supports only the latest NodeDB
 build. NodeDB can change its on-disk format between builds, so start
 with a fresh data directory.
@@ -147,8 +147,8 @@ bundle exec ruby bin/setup
 NODEDB_TRANSPORT=native bundle exec rails server -p 3737 -b 127.0.0.1
 ```
 
-The native transport matches pgwire on `1db539229` (retested
-2026-12-16): `feature_smoke` passes 73/73 and the minitest suite is green
+The native transport matches pgwire on `8fd197474` (retested
+2026-12-18): `feature_smoke` passes 73/73 and the minitest suite is green
 on both legs (`rake test:both_transports`). pgwire remains the
 documented primary transport — the hand-rolled native client will be
 replaced by NodeDB's official SDK once one ships. `/server_info` shows
@@ -342,14 +342,13 @@ only, because the tests need a NodeDB server. Leave `NODEDB_PORT` unset:
 when it is set, both transports use that one port. With a `Gemfile.local` present, `bin/ci` tests
 `Gemfile.local.lock`.
 
-Verified against upstream `main`, both transports. The first three lines
-were run on `1db539229` (2026-12-17), the adapter suite on `1db539229`
-(2026-12-16), the last on 2026-07-05:
+Verified against upstream `main`, both transports. The first four lines
+were run on `8fd197474` (2026-12-18), the last on 2026-07-05:
 
 - `scripts/feature_smoke.rb` — **73/73** over pgwire, **73/73** over native
   (every engine end-to-end, including the tenants isolation proof)
-- `rake test:both_transports` — **227 runs, 0 failures, 0 skips** on both legs
+- `rake test:both_transports` — **229 runs, 0 failures, 0 skips** on both legs
 - `rails test:system` — **36 runs, 0 failures, 0 skips** over pgwire, headless
   Chrome 158
-- Adapter RSpec suite — **251 examples, 0 failures**
+- Adapter RSpec suite — **253 examples, 0 failures**
 - CRUD walkthrough — all 7 REST verbs pass against a live NodeDB build

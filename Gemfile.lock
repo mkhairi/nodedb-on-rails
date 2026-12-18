@@ -1,18 +1,18 @@
 GIT
   remote: https://github.com/mkhairi/activerecord-nodedb-adapter.git
-  revision: 199a5b1f7baad9f404bb57a1aede81fa1c8eb17d
+  revision: ee41d4ebc56da21447a2a421a7a1d38744bd5116
   branch: main
   specs:
-    activerecord-nodedb-adapter (0.1.0.alpha.25)
+    activerecord-nodedb-adapter (0.1.0.alpha.26)
       activerecord (>= 8.1, < 8.2.a)
       nodedb-ruby (>= 0.1.0.alpha.17)
 
 GIT
   remote: https://github.com/mkhairi/nodedb-ruby.git
-  revision: dc8a23caf97e07de1731ccf3aa9eaecf04466ae5
+  revision: 4ae79b36f5034123eebae07b7a4725a117649b9c
   branch: main
   specs:
-    nodedb-ruby (0.1.0.alpha.19)
+    nodedb-ruby (0.1.0.alpha.20)
       connection_pool (>= 2.5.4)
       msgpack (~> 1.7)
       pg (~> 1.5)
@@ -472,7 +472,7 @@ CHECKSUMS
   activejob (8.1.4.1) sha256=82c4c9311ea1016d5f7f134a0c5f9b6527cad5a6237f5f3f60aa17984ef36229
   activemodel (8.1.4.1) sha256=063caf105372fbc98b2d789e4be23de63ac5c043f7d9330f04e2caddb7012805
   activerecord (8.1.4.1) sha256=bd65599ca0b5d210937f835d42c7aff69d271741c75aab022730be6cbce67e87
-  activerecord-nodedb-adapter (0.1.0.alpha.25)
+  activerecord-nodedb-adapter (0.1.0.alpha.26)
   activestorage (8.1.4.1) sha256=0f4e2f114f3584723a80a2c089aacc6170e765a0b2c385c9782e26ed78f05c66
   activesupport (8.1.4.1) sha256=16ac4f341ca65c85a1fcdb8ac73f68891aae9e3c4a6f9c3a27daed8b00017ed7
   addressable (2.10.0) sha256=5e13b9c001adf01dd65ad6e0d2a91d2bc07885c0ff2b83f48cbcd95e08d9de62
@@ -535,7 +535,7 @@ CHECKSUMS
   net-smtp (0.5.2) sha256=35103cc04d6b2d94632f9928ede07483c24b70b9c0db1f231fea43909b678f3c
   net-ssh (7.3.10) sha256=8b54591acc8f9dbb63cd906add66a816c302f950cf92137b14155e809abea472
   nio4r (2.7.5) sha256=6c90168e48fb5f8e768419c93abb94ba2b892a1d0602cb06eef16d8b7df1dca1
-  nodedb-ruby (0.1.0.alpha.19)
+  nodedb-ruby (0.1.0.alpha.20)
   nokogiri (1.19.7-aarch64-linux-gnu) sha256=8f5e15d299602456406e1f03a9f3456cceb33a0722811e818d2ee2214eb4c84a
   nokogiri (1.19.7-aarch64-linux-musl) sha256=efe0c3602e6e54521bc21c681930ce5568e2d11203de17400710b2b3ca2e4cb4
   nokogiri (1.19.7-arm-linux-gnu) sha256=7fd1907125691aa89e838cc91161761c758b4e17bb32f0dd9b5515a82cc759af
