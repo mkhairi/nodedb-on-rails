@@ -43,8 +43,6 @@ export default class extends Controller {
       return
     }
     this.labels = new GraphLabels(el, this.graph, { size: (node) => node.size, first: (node) => node.id === this.seed })
-    this.recolor = () => this.colors()
-    document.addEventListener("themechange", this.recolor)
     // People with no follows drift off screen under unbounded repulsion.
     this.graph.d3Force("charge").distanceMax(90)
     this.load()
@@ -55,7 +53,6 @@ export default class extends Controller {
 
   disconnect() {
     this.aborter.abort()
-    document.removeEventListener("themechange", this.recolor)
     this.labels?.remove()
     clearInterval(this.timer)
     this.resizer?.disconnect()
@@ -129,12 +126,13 @@ export default class extends Controller {
     })
     this.graph.nodeVal((node) => node.size)
     this.colors()
-    this.labels.tag(nodes, label, (node) => node.id === this.seed)
+    this.labels.tag(nodes, label)
   }
 
   // A new accessor makes the library re-read the colours: after a rank
   // change and after a theme change.
   colors() {
+    if (!this.graph) return // a theme change while the library loads
     const p = palette()
     this.graph.nodeColor((node) => node.id === this.seed ? p.bone : band(p, node.norm))
       .linkColor(() => p.edge).linkDirectionalArrowColor(() => p.muted)

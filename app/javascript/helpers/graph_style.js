@@ -3,7 +3,7 @@
 // beside each node.
 
 // AQL's palette. `bone` is the strongest foreground: light on dark, dark on
-// light. `edge` is `muted` mixed 45% toward the background.
+// light. `edge` is `muted` mixed 45% toward AQL's background.
 const DARK = { bone: "#e8e6e1", muted: "#7b8794", edge: "#4b545d", glacier: "#57a9ae", saffron: "#d9a536", rust: "#cb5f53" }
 const LIGHT = { bone: "#161c22", muted: "#616c77", edge: "#a0a7ae", glacier: "#277479", saffron: "#87650f", rust: "#a83a2d" }
 export const palette = () => document.documentElement.classList.contains("dark") ? DARK : LIGHT
@@ -24,34 +24,36 @@ const LABEL = "absolute left-0 top-0 whitespace-nowrap [text-shadow:0_0_3px_var(
 const PLAIN = `${LABEL} text-[#616c77] dark:text-[#a7a9ab]`
 const BRIGHT = `${LABEL} text-[#161c22] dark:text-[#e8e6e1] outline-1 outline-offset-4 outline-dashed outline-[#161c22] dark:outline-[#e8e6e1]`
 
-// One label per node, just right of it on screen, moved each frame: the camera
+// One label per node, right of it on screen, moved each frame: the camera
 // tween, an orbit drag and the force layout all move nodes. `size` gives a
 // node's nodeVal. The `first` node and then larger nodes place first. A label
-// that overlaps a placed one hides for that frame.
+// that overlaps a placed one, or a node behind the camera, hides for that
+// frame. The `first` node labels in the strongest colour inside a dashed
+// bracket. The layer sits under the canvas, so the hover tooltip stays on top.
 export class GraphLabels {
   constructor(el, graph, { size, first }) {
     Object.assign(this, { graph, size, first })
     // ForceGraph3D cleared the element, so a copy restored from the Turbo cache is gone.
     this.layer = document.createElement("div")
     this.layer.className = "pointer-events-none absolute inset-0 overflow-hidden font-mono text-[11px]"
-    el.append(this.layer)
+    el.prepend(this.layer)
     this.track()
   }
 
-  // `bright(node)` labels in the strongest colour inside a dashed bracket.
-  tag(nodes, text, bright) {
+  tag(nodes, text) {
     this.layer.replaceChildren(...nodes.map((node) => {
       node.tag = document.createElement("span")
       node.tag.dataset.graphLabel = node.id
       node.tag.textContent = text(node)
-      node.tag.className = bright(node) ? BRIGHT : PLAIN
+      node.tag.className = this.first(node) ? BRIGHT : PLAIN
+      node.tag.style.visibility = "hidden" // until track() places it
       return node.tag
     }))
   }
 
   track() {
     this.frame = requestAnimationFrame(() => this.track())
-    const right = this.graph.camera().matrixWorld.elements // [0..2]: the camera's right axis
+    const m = this.graph.camera().matrixWorld.elements // [0..2] right axis, [8..10] back axis, [12..14] position
     const rel = this.graph.nodeRelSize()
     const placed = []
     const nodes = this.graph.graphData().nodes.filter((node) => node.tag && node.x !== undefined)
@@ -59,10 +61,11 @@ export class GraphLabels {
     for (const node of nodes) {
       const r = Math.cbrt(this.size(node)) * rel // the library's sphere radius
       const { x, y } = this.graph.graph2ScreenCoords(node.x, node.y, node.z)
-      const edge = this.graph.graph2ScreenCoords(node.x + right[0] * r, node.y + right[1] * r, node.z + right[2] * r)
+      const edge = this.graph.graph2ScreenCoords(node.x + m[0] * r, node.y + m[1] * r, node.z + m[2] * r)
       const left = x + Math.hypot(edge.x - x, edge.y - y) + 6
       const box = { left, right: left + (node.tag.width ||= node.tag.offsetWidth), top: y - 8, bottom: y + 8 } // measured once
-      const hidden = placed.some((p) => box.left < p.right && box.right > p.left && box.top < p.bottom && box.bottom > p.top)
+      const behind = (node.x - m[12]) * m[8] + (node.y - m[13]) * m[9] + (node.z - m[14]) * m[10] >= 0
+      const hidden = behind || placed.some((p) => box.left < p.right && box.right > p.left && box.top < p.bottom && box.bottom > p.top)
       node.tag.style.visibility = hidden ? "hidden" : ""
       if (!hidden) placed.push(box)
       node.tag.style.transform = `translate(${left}px, ${y}px) translateY(-50%)`

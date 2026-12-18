@@ -2,7 +2,7 @@
   <div id="vector3d" data-vector-space-target="canvas" class="relative h-[45%] min-h-64 shrink-0 overflow-hidden border-b bg-background max-lg:h-64"></div>
 <% end %>
 <%# The wrapper holds the about block, which renders the lead. %>
-<%= tag.div class: "contents", data: { controller: "vector-space", vector_space_points_url_value: embeddings_path(format: :json),
+<%= tag.div class: "contents", data: { controller: "vector-space", action: "themechange@document->vector-space#colors", vector_space_points_url_value: embeddings_path(format: :json),
       vector_space_search_url_value: search_embeddings_path(format: :json), vector_space_library_value: asset_path("3d-force-graph.min.js") } do %>
 <%= render layout: "shared/about", locals: {
       title: "Article catalog for semantic search",

@@ -40,8 +40,6 @@ export default class extends Controller {
     }
     this.colors()
     this.labels = new GraphLabels(el, this.graph, { size: (node) => node.val, first: (node) => node.id === "__query" })
-    this.recolor = () => this.colors()
-    document.addEventListener("themechange", this.recolor)
     this.resizer = new ResizeObserver(() => this.graph.width(el.clientWidth).height(el.clientHeight))
     this.resizer.observe(el)
 
@@ -54,7 +52,7 @@ export default class extends Controller {
       marks.forEach(([id, name, at]) => nodes.push(pin({ id, name, val: 0.5, hue: "edge" }, at)))
       nodes.push(pin({ id: "__query", name: "query", val: 8, hue: "bone" }, this.query))
       this.nodes = nodes // a slider moves the query from here on
-      this.labels.tag(nodes, (node) => node.title || node.name, (node) => node.id === "__query")
+      this.labels.tag(nodes, (node) => node.title || node.name || "(untitled)")
       this.axes = ["__x", "__y", "__z"].map((id) => ({ source: "__origin", target: id }))
       await this.search()
       if (signal.aborted) return
@@ -66,7 +64,6 @@ export default class extends Controller {
 
   disconnect() {
     this.aborter.abort()
-    document.removeEventListener("themechange", this.recolor)
     this.labels?.remove()
     clearTimeout(this.debounce)
     this.resizer?.disconnect()
@@ -76,6 +73,7 @@ export default class extends Controller {
 
   // A new accessor makes the library re-read the colours after a theme change.
   colors() {
+    if (!this.graph) return // a theme change while the library loads
     const p = palette()
     this.graph.nodeColor((node) => p[node.hue])
       .linkColor((link) => link.hit ? p.bone : p.edge)

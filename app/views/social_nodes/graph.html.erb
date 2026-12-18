@@ -1,4 +1,4 @@
-<%= tag.div class: "contents", data: { controller: "social-graph", social_graph_graph_url_value: graph_social_nodes_path(format: :json),
+<%= tag.div class: "contents", data: { controller: "social-graph", action: "themechange@document->social-graph#colors", social_graph_graph_url_value: graph_social_nodes_path(format: :json),
       social_graph_recommend_url_value: recommend_social_nodes_path(format: :json), social_graph_library_value: asset_path("3d-force-graph.min.js") } do %>
 <%= render layout: "shared/detail_header", locals: { back: social_nodes_path, esc: true } do %>
   <h2 class="text-sm font-medium">3D graph</h2>
