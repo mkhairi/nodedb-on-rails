@@ -33,14 +33,22 @@ class ChartsTest < ApplicationSystemTestCase
   test "a host opened from the gauges pane swaps the pane and stops the polling" do
     visit "/metrics/gauges"
     assert_selector CHART, count: 3
+    # An aborted fetch sends no request, so count the calls too.
+    execute_script(<<~JS)
+      const fetch = window.fetch
+      window.liveTicks = 0
+      window.fetch = (...args) => { if (String(args[0]).includes("/metrics/live")) window.liveTicks++; return fetch(...args) }
+    JS
     find("#list-pane a[href='/metrics/web-01']").click
     assert_current_path "/metrics/web-01"
     assert_selector "#list-pane a[href='/metrics/web-01'][aria-current=page]"
     assert_selector "#detail svg[role=img]", count: 1
     assert_no_selector CHART
     sleep 0.5 # a request sent before the swap can still finish
+    execute_script("window.liveTicks = 0")
 
     assert_equal 0, count_requests("/metrics/live") { sleep 3.5 }
+    assert_equal 0, evaluate_script("window.liveTicks")
     assert_no_browser_errors
   end
 
@@ -70,7 +78,7 @@ class ChartsTest < ApplicationSystemTestCase
     browser.execute_cdp("Network.setCacheDisabled", cacheDisabled: true)
     browser.network_conditions = { offline: false, latency: 1500, download_throughput: -1, upload_throughput: -1 }
     # Remove the charts as soon as the gauges pane renders, while ApexCharts is
-    # still on its way. Stimulus disconnects the controller, as on a page swap.
+    # still on its way. Stimulus disconnects the controller, as on a pane swap.
     # The setter counts the charts built once the library sets its global.
     execute_script(<<~JS)
       let library

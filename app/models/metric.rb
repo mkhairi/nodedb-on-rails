@@ -22,6 +22,7 @@ class Metric < ApplicationRecord
   # The hosts db/seeds.rb writes telemetry for.
   FLEET   = %w[web-01 web-02 db-01].freeze
   BUCKETS = [ "1 hour", "6 hours", "1 day" ].freeze
+  STEPS   = BUCKETS.zip([ 1.hour, 6.hours, 1.day ]).to_h.freeze
 
   def self.fleet_filter(since, hosts: FLEET)
     hosts = hosts.map { |host| connection.quote(host) }.join(", ")

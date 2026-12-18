@@ -11,13 +11,13 @@ class MetricsController < ApplicationController
 
   # Host monitoring: the fleet over the last 48 hours, downsampled.
   def index
-    @rollup_sql = Metric.rollup_sql(bucket: @bucket, since: since)
+    @rollup_sql = Metric.rollup_sql(bucket: @bucket, since: @since)
     @rollup     = rows(@rollup_sql)
   end
 
   # One fleet host: its buckets and its newest points.
   def show
-    @host_sql = Metric.rollup_sql(bucket: @bucket, since: since, hosts: [ @host ])
+    @host_sql = Metric.rollup_sql(bucket: @bucket, since: @since, hosts: [ @host ])
     @rollup   = rows(@host_sql)
     @stats    = @summary.find { |row| row["host"] == @host }
     @recent   = Metric.where(host: @host).order(timestamp: :desc).limit(20).to_a
@@ -42,6 +42,7 @@ class MetricsController < ApplicationController
   def create
     host  = params[:host].to_s
     value = Float(params[:value].to_s, exception: false)
+    value = 0.0 if value&.zero? # -0 reads as 0
     errors = []
     errors << "Host must be one of #{Metric::FLEET.join(', ')}." unless Metric::FLEET.include?(host)
     errors << "Value must be a number from 0 to 1. Example: 0.42." unless value&.between?(0, 1)
@@ -81,6 +82,6 @@ class MetricsController < ApplicationController
   # The id is a host name. Only the fleet has a pane.
   def set_host
     @host = params[:id].to_s
-    render_missing Metric, "host", back: metrics_path, sql: Metric.where(host: @host).limit(1).to_sql unless Metric::FLEET.include?(@host)
+    render_missing Metric, "host", back: metrics_path, sql: Metric.where(host: @host).where(host: Metric::FLEET).limit(1).to_sql unless Metric::FLEET.include?(@host)
   end
 end

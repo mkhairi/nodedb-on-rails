@@ -19,13 +19,13 @@
         <h3 class="mr-auto text-sm font-medium">Load per <%= @bucket %></h3>
         <%= render "buckets", path: ->(bucket) { metric_path(@host, bucket: bucket) } %>
       </div>
-      <% chart = load_chart(@rollup.reverse, label: "#{@host}, load per #{@bucket}", from: @since, to: Time.current, width: 600, height: 160, band: true, class: "h-40 w-full") %>
+      <% chart = load_chart(@rollup.reverse, label: "#{@host}, load per #{@bucket}", from: @since, to: Time.current, step: Metric::STEPS.fetch(@bucket), width: 600, height: 160, band: true, class: "h-40 w-full") %>
       <% if chart %>
         <div class="grid grid-cols-[auto_1fr] gap-x-2 font-mono text-xs text-muted-foreground">
           <div class="flex flex-col justify-between text-end"><span>1.0</span><span>0.5</span><span>0</span></div>
           <div class="border-b border-l text-foreground"><%= chart %></div>
           <span></span>
-          <div class="flex justify-between pt-1"><span>48 h ago</span><span>now</span></div>
+          <div class="flex justify-between pt-1"><span><%= @since.utc.strftime("%b %-d %H:00") %> UTC</span><span>now</span></div>
         </div>
         <p class="text-sm text-muted-foreground">The line is the average of each bucket. The band runs from its low to its peak.</p>
       <% else %>

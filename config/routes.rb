@@ -70,8 +70,8 @@ Rails.application.routes.draw do
   end
 
   # Timeseries engine demo (Metric model -> metrics collection). A fleet
-  # host's name is the id.
-  resources :metrics, only: %i[index show new create] do
+  # host's name is the id. A dot stays in the id: no format suffix.
+  resources :metrics, only: %i[index show new create], constraints: { id: %r{[^/]+} } do
     collection do
       get :live   # realtime JSON feed: samples sys.* gauges + returns series
       get :gauges # the live charts that poll it

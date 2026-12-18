@@ -9,7 +9,7 @@
           icon: tag.i(class: "ti ti-server shrink-0 text-muted-foreground group-aria-[current=page]:text-foreground", "aria-hidden": true),
           title: host,
           meta: stats ? "avg #{stats["avg_v"].to_f.round(3)} · #{pluralize(stats["n"].to_i, "point")}" : "No points in the window",
-          aside: load_chart(@trend.fetch(host, []), label: "#{host}, hourly average load", from: @since, to: Time.current, class: "h-4 w-16") %>
+          aside: load_chart(@trend.fetch(host, []), label: "#{host}, hourly average load", from: @since, to: Time.current, step: 1.hour, class: "h-4 w-16") %>
   <% end %>
 </div>
 <%= render "shared/query_line", sql: @summary_sql, rows: @summary.size %>
