@@ -1,7 +1,9 @@
 import { Controller } from "@hotwired/stimulus"
 import { loadScript } from "helpers/load_script"
+import { palette, styleGraph, GraphLabels } from "helpers/graph_style"
 
 const label = (node) => node.name || node.id
+const band = (p, norm) => norm >= 0.5 ? p.glacier : norm >= 0.2 ? p.saffron : p.rust
 // nodeLabel renders HTML, and names come from the node form.
 const esc = (text) => String(text ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c])
 
@@ -28,14 +30,11 @@ export default class extends Controller {
     const el = this.canvasTarget
     let fitted = false
     try {
-      this.graph = new ForceGraph3D(el)
+      this.graph = styleGraph(new ForceGraph3D(el))
         .width(el.clientWidth).height(el.clientHeight)
-        .backgroundColor("#0f172a")
         .nodeLabel((node) => `${esc(label(node))} · ${(node.score || 0).toFixed(4)}`)
-        .nodeOpacity(0.95)
-        .linkColor(() => "rgba(148,163,184,0.55)")
+        .nodeRelSize(2)
         .linkDirectionalArrowLength(4).linkDirectionalArrowRelPos(1)
-        .linkDirectionalParticles(1).linkDirectionalParticleSpeed(0.006)
         .onNodeClick((node) => this.personalize(node))
         .cooldownTicks(120)
         .onEngineStop(() => { if (!fitted) { fitted = true; this.graph.zoomToFit(400, 40) } })
@@ -43,6 +42,9 @@ export default class extends Controller {
       this.statusTarget.textContent = `The 3D view needs WebGL: ${error.message}`
       return
     }
+    this.labels = new GraphLabels(el, this.graph, { size: (node) => node.size, first: (node) => node.id === this.seed })
+    this.recolor = () => this.colors()
+    document.addEventListener("themechange", this.recolor)
     // People with no follows drift off screen under unbounded repulsion.
     this.graph.d3Force("charge").distanceMax(90)
     this.load()
@@ -53,10 +55,12 @@ export default class extends Controller {
 
   disconnect() {
     this.aborter.abort()
+    document.removeEventListener("themechange", this.recolor)
+    this.labels?.remove()
     clearInterval(this.timer)
     this.resizer?.disconnect()
     this.graph?._destructor()
-    this.graph = this.resizer = null
+    this.graph = this.resizer = this.labels = null
   }
 
   reset() {
@@ -119,9 +123,21 @@ export default class extends Controller {
   paint() {
     const nodes = this.graph.graphData().nodes
     const max = Math.max(...nodes.map((node) => node.score || 0), 1e-9)
-    nodes.forEach((node) => { node.norm = (node.score || 0) / max })
-    this.graph.nodeVal((node) => 1 + 24 * node.norm)
-      .nodeColor((node) => node.id === this.seed ? "#10b981" : `hsl(${220 - 180 * node.norm}, 85%, ${45 + 15 * node.norm}%)`)
+    nodes.forEach((node) => {
+      node.norm = (node.score || 0) / max
+      node.size = 1 + 24 * node.norm
+    })
+    this.graph.nodeVal((node) => node.size)
+    this.colors()
+    this.labels.tag(nodes, label, (node) => node.id === this.seed)
+  }
+
+  // A new accessor makes the library re-read the colours: after a rank
+  // change and after a theme change.
+  colors() {
+    const p = palette()
+    this.graph.nodeColor((node) => node.id === this.seed ? p.bone : band(p, node.norm))
+      .linkColor(() => p.edge).linkDirectionalArrowColor(() => p.muted)
   }
 
   async json(url) {

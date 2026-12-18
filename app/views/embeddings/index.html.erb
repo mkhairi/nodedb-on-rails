@@ -1,5 +1,5 @@
 <% content_for :lead do %>
-  <div id="vector3d" data-vector-space-target="canvas" class="h-[45%] min-h-64 shrink-0 overflow-hidden border-b bg-[#0f172a] max-lg:h-64"></div>
+  <div id="vector3d" data-vector-space-target="canvas" class="relative h-[45%] min-h-64 shrink-0 overflow-hidden border-b bg-background max-lg:h-64"></div>
 <% end %>
 <%# The wrapper holds the about block, which renders the lead. %>
 <%= tag.div class: "contents", data: { controller: "vector-space", vector_space_points_url_value: embeddings_path(format: :json),
