@@ -12,6 +12,8 @@ class PageView < ApplicationRecord
   SLOW_MS = 500
 
   validates :path, :country, :device, presence: true
+  # The path is the rest of a pane URL, so it starts with a slash.
+  validates :path, format: { with: %r{\A/[^\s?#]*\z}, message: "must start with / and hold no space, ? or #" }
   validates :latency_ms, numericality: { greater_than_or_equal_to: 0 }
   validates :bytes, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
 
@@ -41,6 +43,20 @@ class PageView < ApplicationRecord
       { path: path, views: views.to_i, min_ms: min_ms.to_f, avg_ms: avg_ms.to_f, max_ms: max_ms.to_f }
     end
     rows.sort_by { |row| row[:path].to_s }
+  end
+
+  # One path by country and device. A country narrows the scan.
+  def self.path_breakdown_sql(path:, country: nil)
+    filter = country ? " AND country = #{connection.quote(country)}" : ""
+    "SELECT country, device, COUNT(*), AVG(latency_ms), MAX(latency_ms), SUM(bytes) " \
+    "FROM page_views WHERE path = #{connection.quote(path)}#{filter} GROUP BY country, device"
+  end
+
+  def self.path_breakdown(path:, country: nil)
+    rows = connection.select_rows(path_breakdown_sql(path: path, country: country)).map do |c, device, views, avg_ms, max_ms, total_bytes|
+      { country: c, device: device, views: views.to_i, avg_ms: avg_ms.to_f, max_ms: max_ms.to_f, bytes: total_bytes.to_f.round }
+    end
+    rows.sort_by { |row| [ row[:country].to_s, row[:device].to_s ] }
   end
 
   # Views over SLOW_MS: a filtered scan.

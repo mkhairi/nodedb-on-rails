@@ -78,8 +78,11 @@ Rails.application.routes.draw do
     end
   end
 
-  # Columnar engine demo (PageView model -> page_views collection).
-  resources :page_views, only: %i[index create]
+  # Columnar engine demo (PageView model -> page_views collection). A page
+  # path is the rest of the URL: /page_views/paths/docs shows /docs, and
+  # /page_views/paths shows /.
+  resources :page_views, only: %i[index new create]
+  get "page_views/paths(/*id)", to: "page_views#show", as: :page_view_page, format: false
 
   # Array engine demo (ElevationGrid model -> elevation array).
   resources :elevation_grids, only: %i[index create] do

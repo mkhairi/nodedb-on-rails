@@ -1,0 +1,29 @@
+<%= render "shared/form_header", back: page_views_path(@filter), heading: "Record a page view", form: "page-view-form" %>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <%= form_with model: @page_view, url: page_views_path, id: "page-view-form", class: "mx-auto w-full max-w-3xl space-y-6 px-6 py-8", data: { turbo_frame: "_top" } do |f| %>
+    <%= render "shared/errors", record: @page_view %>
+    <p class="text-sm text-muted-foreground">The id is a generated UUID. A columnar INSERT must carry one.</p>
+    <div role="group" class="field">
+      <%= f.label :path %>
+      <%= f.text_field :path, class: "input font-mono", autofocus: true, "aria-invalid": (true if @page_view.errors[:path].any?) %>
+    </div>
+    <div class="grid gap-4 @md:grid-cols-2">
+      <div role="group" class="field">
+        <%= f.label :country %>
+        <%= f.select :country, PageView::COUNTRIES, {}, class: "select min-h-11" %>
+      </div>
+      <div role="group" class="field">
+        <%= f.label :device %>
+        <%= f.select :device, PageView::DEVICES, {}, class: "select min-h-11" %>
+      </div>
+      <div role="group" class="field">
+        <%= f.label :latency_ms, "Load time (ms)" %>
+        <%= f.number_field :latency_ms, min: 0, step: "any", class: "input", "aria-invalid": (true if @page_view.errors[:latency_ms].any?) %>
+      </div>
+      <div role="group" class="field">
+        <%= f.label :bytes %>
+        <%= f.number_field :bytes, min: 0, step: 1, class: "input", "aria-invalid": (true if @page_view.errors[:bytes].any?) %>
+      </div>
+    </div>
+  <% end %>
+</div>
