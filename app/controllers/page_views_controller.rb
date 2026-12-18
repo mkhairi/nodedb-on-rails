@@ -4,19 +4,22 @@ class PageViewsController < ApplicationController
   # The country filter takes a known country only. Anything else reads as All.
   # Every render loads the list, the paths under that filter.
   before_action :set_country
-  before_action :load_list
+  before_action :load_list, except: :create
 
   def index
     @by_country = PageView.by_country_device
     @slow_views = PageView.slow_count
   end
 
-  # One path. The glob id is the path without its leading slash.
+  # One path. The glob id is the path without its leading slash. A path with
+  # no views from the chosen country shows an empty pane, not the missing one.
   def show
     @page          = "/#{params[:id]}"
     @breakdown_sql = PageView.path_breakdown_sql(path: @page, country: @country)
     @breakdown     = PageView.path_breakdown(path: @page, country: @country)
-    render_missing PageView, "path", back: page_views_path(@filter), sql: @breakdown_sql if @breakdown.empty?
+    return if @breakdown.any? || (@country && PageView.where(path: @page).limit(1).pluck(:id).any?)
+
+    render_missing PageView, "path", back: page_views_path(@filter), sql: @breakdown_sql
   end
 
   def new
@@ -29,11 +32,11 @@ class PageViewsController < ApplicationController
     if @page_view.save
       redirect_to helpers.page_pane_path(@page_view.path), notice: "Page view recorded."
     else
-      render :new, status: :unprocessable_entity
+      refuse
     end
   rescue ActiveRecord::StatementInvalid => e
     @page_view.errors.add(:base, "Insert failed: #{e.message}")
-    render :new, status: :unprocessable_entity
+    refuse
   end
 
   private
@@ -46,6 +49,11 @@ class PageViewsController < ApplicationController
   def load_list
     @path_sql   = PageView.path_stats_sql(country: @country)
     @path_stats = PageView.path_stats(country: @country)
+  end
+
+  def refuse
+    load_list
+    render :new, status: :unprocessable_entity
   end
 
   def view_params

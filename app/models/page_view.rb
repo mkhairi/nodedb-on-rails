@@ -12,10 +12,15 @@ class PageView < ApplicationRecord
   SLOW_MS = 500
 
   validates :path, :country, :device, presence: true
-  # The path is the rest of a pane URL, so it starts with a slash.
-  validates :path, format: { with: %r{\A/[^\s?#]*\z}, message: "must start with / and hold no space, ? or #" }
-  validates :latency_ms, numericality: { greater_than_or_equal_to: 0 }
-  validates :bytes, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
+  # The path is the rest of a pane URL. Rails squeezes an empty segment and
+  # the browser resolves . and .., so a path holding one never opens its pane.
+  validates :path, length: { maximum: 200 }, format: {
+    with: %r{\A(?:/|(?:/(?!\.{1,2}(?:/|\z))[^\s?#/]+)+)\z},
+    message: "must start with / and hold no whitespace, ?, #, empty segment, or . or .. segment. Example: /docs/intro"
+  }
+  # The bounds keep the integer column and the float sums finite.
+  validates :latency_ms, numericality: { greater_than_or_equal_to: 0, less_than: 1_000_000 }
+  validates :bytes, numericality: { only_integer: true, greater_than_or_equal_to: 0, less_than: 2**31 }
 
   # Shown on the index page and run as written. The SQL has no aliases,
   # so the readers take each column by position.

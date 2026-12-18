@@ -8,35 +8,44 @@
     <div class="space-y-2">
       <h2 class="font-mono text-2xl font-semibold tracking-tight wrap-anywhere"><%= @page %></h2>
       <p class="font-mono text-sm text-muted-foreground">
-        <%= pluralize(views, "view") %> · avg <%= (@breakdown.sum { |row| row[:avg_ms] * row[:views] } / views).round %> ms · <%= number_to_human_size(@breakdown.sum { |row| row[:bytes] }) %> sent
+        <% if @breakdown.any? %>
+          <%= pluralize(views, "view") %> · avg <%= (@breakdown.sum { |row| row[:avg_ms] * row[:views] } / views).round %> ms · <%= number_to_human_size(@breakdown.sum { |row| row[:bytes] }) %> sent
+        <% else %>
+          No views from <%= @country %> on this path.
+        <% end %>
       </p>
     </div>
-    <section class="space-y-3" id="breakdown">
-      <h3 class="text-sm font-medium">Load time per country and device</h3>
-      <% top = [ @breakdown.map { |row| row[:max_ms] }.max, PageView::SLOW_MS * 2 ].max %>
-      <div class="table-container">
-        <table class="table">
-          <thead><tr><th>Country</th><th>Device</th><th class="text-end">Views</th><th class="w-2/5">Avg (ms)</th><th class="text-end">Max (ms)</th></tr></thead>
-          <tbody>
-            <% @breakdown.each do |row| %>
-              <tr>
-                <td><%= row[:country] %></td>
-                <td><%= row[:device] %></td>
-                <td class="text-end"><%= number_with_delimiter(row[:views]) %></td>
-                <td>
-                  <div class="flex items-center gap-2">
-                    <meter class="h-2 flex-1" min="0" max="<%= top %>" high="<%= PageView::SLOW_MS %>" value="<%= row[:avg_ms] %>"><%= row[:avg_ms].round %> ms</meter>
-                    <code class="w-14 text-end"><%= row[:avg_ms].round(1) %></code>
-                  </div>
-                </td>
-                <td class="text-end"><code><%= row[:max_ms].round(1) %></code></td>
-              </tr>
-            <% end %>
-          </tbody>
-        </table>
-      </div>
-      <p class="text-sm text-muted-foreground">A bar past <%= PageView::SLOW_MS %> ms counts as slow and shows in the warning colour.</p>
-    </section>
+    <% if @breakdown.any? %>
+      <section class="space-y-3" id="breakdown">
+        <h3 class="text-sm font-medium">Load time per country and device</h3>
+        <% top = [ @breakdown.map { |row| row[:max_ms] }.max, PageView::SLOW_MS * 2 ].max %>
+        <div class="table-container">
+          <table class="table">
+            <thead><tr><th>Country</th><th>Device</th><th class="text-end">Views</th><th class="w-2/5">Avg (ms)</th><th class="text-end">Max (ms)</th></tr></thead>
+            <tbody>
+              <% @breakdown.each do |row| %>
+                <tr>
+                  <td><%= row[:country] %></td>
+                  <td><%= row[:device] %></td>
+                  <td class="text-end"><%= number_with_delimiter(row[:views]) %></td>
+                  <td>
+                    <div class="flex items-center gap-2">
+                      <%# optimum 0 makes the low end the good one, so a bar past high turns the warning colour. %>
+                      <meter class="h-2 flex-1" min="0" max="<%= top %>" high="<%= PageView::SLOW_MS %>" optimum="0" value="<%= row[:avg_ms] %>"
+                             aria-label="Average load time, <%= row[:country] %> <%= row[:device] %>"><%= row[:avg_ms].round %> ms</meter>
+                      <code class="w-14 text-end"><%= row[:avg_ms].round(1) %></code>
+                      <span class="w-8 text-xs text-muted-foreground"><%= "slow" if row[:avg_ms] > PageView::SLOW_MS %></span>
+                    </div>
+                  </td>
+                  <td class="text-end"><code><%= row[:max_ms].round(1) %></code></td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+        <p class="text-sm text-muted-foreground">An average past <%= PageView::SLOW_MS %> ms counts as slow: its bar turns the warning colour.</p>
+      </section>
+    <% end %>
   </div>
 </div>
 <%= render "shared/query_line", sql: @breakdown_sql, rows: @breakdown.size %>

@@ -28,6 +28,8 @@ class PageViewsControllerTest < ActionDispatch::IntegrationTest
     get page_views_path, params: { country: "SG" }
     assert_response :success
     assert_select "#country-filter a[aria-current=page]", count: 1, text: "SG"
+    assert_select "#country-filter a[href='?country=MY']", text: "MY"
+    assert_select "#country-filter a[href='?']", text: "All"
     assert_select "#{row(page_view_page_path(id: paths["SG"].delete_prefix("/")))}[href$='country=SG']", 1
     assert_select row(page_view_page_path(id: paths["MY"].delete_prefix("/"))), 0
     assert_select "#list-pane .query-line code", text: PageView.path_stats_sql(country: "SG")
@@ -44,7 +46,7 @@ class PageViewsControllerTest < ActionDispatch::IntegrationTest
 
   test "a path opens in the pane with its load time per country and device" do
     run    = SecureRandom.hex(4)
-    marker = "/pane-#{run}/intro"
+    marker = "/pane-#{run}/intro.html" # a dot stays in the path
     [ [ "MY", "desktop", 10.0 ], [ "SG", "mobile", 900.0 ] ].each_with_index do |(country, device, ms), i|
       PageView.create!(id: "t_pv_#{run}_#{i}", path: marker, country: country, device: device, latency_ms: ms, bytes: 100)
     end
@@ -55,12 +57,20 @@ class PageViewsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#{row(page_view_page_path(id: marker.delete_prefix("/")))}[aria-current=page]", 1
     assert_select "#detail [data-open]"
     assert_select "#breakdown tbody tr", 2
-    assert_select "#breakdown meter[value='900.0']", 1
+    # optimum 0 keeps the warning colour on the slow end, whatever the max.
+    assert_select "#breakdown meter[optimum='0'][high='#{PageView::SLOW_MS}'][value='900.0'][aria-label]", 1
+    assert_select "#breakdown tbody tr", text: /slow/, count: 1
     assert_select "#detail .query-line code", text: PageView.path_breakdown_sql(path: marker)
 
     get page_view_page_path(id: marker.delete_prefix("/"), country: "MY")
     assert_select "#breakdown tbody tr", 1
-    assert_select "#country-filter a[aria-current=page][href^='#{page_view_page_path(id: marker.delete_prefix("/"))}']", text: "MY"
+    assert_select "#country-filter a[aria-current=page]", text: "MY"
+
+    # No views from US: an empty pane, not the missing one.
+    get page_view_page_path(id: marker.delete_prefix("/"), country: "US")
+    assert_response :success
+    assert_split detail: /No views from US on this path/
+    refute_select "#breakdown"
   ensure
     delete_rows(marker)
   end
@@ -118,16 +128,28 @@ class PageViewsControllerTest < ActionDispatch::IntegrationTest
     delete_rows(marker)
   end
 
-  test "POST /page_views with a bad latency or path writes nothing" do
-    marker = "bad-#{SecureRandom.hex(4)}"
-    { { path: "/#{marker}", latency_ms: "fast" } => /Latency/, { path: marker, latency_ms: "5" } => /Path must start with \// }.each do |fields, message|
-      post page_views_path, params: { page_view: fields.merge(country: "MY", device: "mobile", bytes: "2048") }
+  test "POST /page_views with a bad value writes nothing and keeps the filter" do
+    marker = "/bad-#{SecureRandom.hex(4)}"
+    { { latency_ms: "fast" } => /Latency/, { path: marker.delete_prefix("/") } => /Path must start with \//,
+      { bytes: "99999999999" } => /Bytes must be less than/, { latency_ms: "1e400" } => /Latency/ }.each do |fields, message|
+      post page_views_path(country: "SG"), params: { page_view: { path: marker, country: "MY", device: "mobile",
+                                                                  latency_ms: "5", bytes: "2048" }.merge(fields) }
       assert_response :unprocessable_entity
       assert_split detail: message
-      assert_empty PageView.where(path: fields[:path]).to_a
+      assert_select "#country-filter a[aria-current=page]", text: "SG"
     end
+    assert_empty PageView.where(path: [ marker, marker.delete_prefix("/") ]).to_a
   ensure
-    delete_rows(marker, "/#{marker}")
+    delete_rows(marker, marker.delete_prefix("/"))
+  end
+
+  test "a path that cannot round-trip through its pane URL is invalid" do
+    [ "/docs/", "//", "/a//b", "/a/../b", "/./a", "/a b", "/a?b", "/a#b", "/#{"a" * 200}" ].each do |path|
+      refute PageView.new(path: path, country: "MY", device: "mobile", latency_ms: 1, bytes: 1).valid?, path
+    end
+    [ "/", "/docs", "/docs/intro.html", "/.well-known", "/a..b", "/%C3%A9" ].each do |path|
+      assert PageView.new(path: path, country: "MY", device: "mobile", latency_ms: 1, bytes: 1).valid?, path
+    end
   end
 
   private
