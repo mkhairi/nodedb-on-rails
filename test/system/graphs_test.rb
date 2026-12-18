@@ -136,23 +136,39 @@ class GraphsTest < ApplicationSystemTestCase
     assert_no_browser_errors
   end
 
-  test "both 3D views draw a floor with stems, fogged in the page colour" do
-    { "/social_nodes/graph" => "social-graph", "/embeddings" => "vector-space" }.each do |path, name|
-      visit path
-      fog, stems, nodes = stage(name)
-      # The vector space draws no stems for the origin and the three axis marks.
-      assert_equal 2 * (name == "vector-space" ? nodes - 4 : nodes), stems, path
-      assert_equal page_ground, fog, path
-      execute_script("nodedbTheme.toggle()")
-      assert_equal page_ground, stage(name).first, "#{path} after a theme change"
-      execute_script("nodedbTheme.toggle()")
-    end
+  test "both 3D views draw a floor with stems and a hull per node, fogged in the page colour" do
+    visit "/social_nodes/graph"
+    assert_stage "social-graph"
+    # A Turbo visit keeps both three.js copies loaded, so their counters run on.
+    find("#sidebar a[href='/embeddings']").click
+    assert_current_path "/embeddings"
+    assert_stage "vector-space"
     assert_no_browser_errors
   end
 
   private
 
-  # [fog colour, stem vertices drawn, node count] once the floor and the stems draw.
+  def assert_stage(name)
+    fog, stems, nodes, hulls, shared, hull_colors, hull_parts = stage(name)
+    # The vector space draws no stems for the origin and the three axis marks.
+    assert_equal 2 * (name == "vector-space" ? nodes - 4 : nodes), stems, name
+    assert_equal nodes, hulls, name
+    assert_equal 2, hull_parts, "#{name}: one hull geometry and one hull material"
+    assert_equal [ page_ground ], hull_colors, name
+    # The library's three.js and three-parts each number geometries and
+    # materials from 0, and the renderer caches by those numbers.
+    assert_empty shared, "#{name}: ids drawn by both three.js copies"
+    assert_equal page_ground, fog, name
+    execute_script("nodedbTheme.toggle()")
+    after = stage(name)
+    assert_equal page_ground, after.first, "#{name} after a theme change"
+    assert_equal [ page_ground ], after[5], "#{name} hull after a theme change"
+    execute_script("nodedbTheme.toggle()")
+  end
+
+  # [fog colour, stem vertices drawn, node count, hull count, ids both three.js
+  # copies draw, hull colours, hull geometries and materials] once the floor
+  # and the stems draw.
   def stage(name)
     script = <<~JS
       (() => {
@@ -161,7 +177,23 @@ class GraphsTest < ApplicationSystemTestCase
         const stems = graph?.scene().getObjectByName("stems")
         const shown = ["stems", "floor-rings", "floor-horizon"].every((name) => graph?.scene().getObjectByName(name)?.visible)
         if (!graph?.scene().fog || !shown || !stems.geometry.drawRange.count) return null
-        return ["#" + graph.scene().fog.color.getHexString(), stems.geometry.drawRange.count, graph.graphData().nodes.length]
+        const ours = new Set(["stems", "floor-rings", "floor-horizon", "hull"])
+        const ids = { true: new Set(), false: new Set() }
+        let hulls = 0
+        const hullColors = new Set(), hullParts = new Set()
+        graph.scene().traverse((object) => {
+          if (object.name === "hull") {
+            hulls++
+            hullColors.add("#" + object.material.color.getHexString())
+            hullParts.add("geometry " + object.geometry.id).add("material " + object.material.id)
+          }
+          if (!object.geometry) return
+          const mine = ours.has(object.name)
+          ids[mine].add("geometry " + object.geometry.id)
+          for (const material of [object.material].flat()) ids[mine].add("material " + material.id)
+        })
+        const shared = [...ids.true].filter((id) => ids.false.has(id))
+        return ["#" + graph.scene().fog.color.getHexString(), stems.geometry.drawRange.count, graph.graphData().nodes.length, hulls, shared, [...hullColors], hullParts.size]
       })()
     JS
     page.document.synchronize(30, errors: [ Capybara::ExpectationNotMet ]) do
