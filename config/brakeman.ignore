@@ -3,29 +3,6 @@
     {
       "warning_type": "SQL Injection",
       "warning_code": 0,
-      "fingerprint": "178298b7ab73faae91615861d38a80cbe2e23d923bced253635aada186628a5c",
-      "check_name": "SQL",
-      "message": "Possible SQL injection",
-      "file": "app/controllers/metrics_controller.rb",
-      "line": 64,
-      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
-      "code": "ActiveRecord::Base.connection.execute(\"SELECT #{Metric.time_bucket(\"1 minute\", :as => :bucket)}, host, AVG(value) AS avg_value FROM metrics GROUP BY bucket, host\")",
-      "render_path": null,
-      "location": {
-        "type": "method",
-        "class": "MetricsController",
-        "method": "bucketed_averages"
-      },
-      "user_input": "Metric.time_bucket(\"1 minute\", :as => :bucket)",
-      "confidence": "High",
-      "cwe_id": [
-        89
-      ],
-      "note": "The SQL is constant: Metric.time_bucket gets a literal interval and alias. No request value reaches it."
-    },
-    {
-      "warning_type": "SQL Injection",
-      "warning_code": 0,
       "fingerprint": "1b6b701d7952c2f1b1fea8f36d3ce8a6ebf8290483c0f2efbf323a9af2a42cef",
       "check_name": "SQL",
       "message": "Possible SQL injection",

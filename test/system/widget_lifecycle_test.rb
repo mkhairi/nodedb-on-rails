@@ -23,7 +23,7 @@ class WidgetLifecycleTest < ApplicationSystemTestCase
   # response renders, and connects again.
   test "a widget page shown first as a preview draws again from the response" do
     browser = page.driver.browser
-    { "/metrics" => [ ".apexcharts-canvas", 3 ], "/elevation_grids" => [ ".apexcharts-canvas", 1 ],
+    { "/metrics/gauges" => [ ".apexcharts-canvas", 3 ], "/elevation_grids" => [ ".apexcharts-canvas", 1 ],
       "/locations" => [ ".leaflet-map-pane", 1 ], "/social_nodes/graph" => [ "#graph3d canvas", 1 ],
       "/embeddings" => [ "#vector3d canvas", 1 ], "/order_feed" => [ "#feed-status", 1, "Last update" ] }.each do |path, (selector, count, text)|
       visit path

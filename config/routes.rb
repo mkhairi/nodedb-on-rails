@@ -69,10 +69,12 @@ Rails.application.routes.draw do
     get :download, on: :member
   end
 
-  # Timeseries engine demo (Metric model -> metrics collection).
-  resources :metrics, only: %i[index create] do
+  # Timeseries engine demo (Metric model -> metrics collection). A fleet
+  # host's name is the id.
+  resources :metrics, only: %i[index show new create] do
     collection do
-      get :live # realtime JSON feed: samples sys.* gauges + returns series
+      get :live   # realtime JSON feed: samples sys.* gauges + returns series
+      get :gauges # the live charts that poll it
     end
   end
 

@@ -1,0 +1,21 @@
+<%# Buckets, newest first. locals: rows, hosts (true to show the host column). %>
+<div class="table-container">
+  <table class="table">
+    <thead><tr><th>Bucket (UTC)</th><% if hosts %><th>Host</th><% end %><th class="text-end">Min</th><th class="text-end">Avg</th><th class="text-end">Max</th><th class="text-end">Points</th></tr></thead>
+    <tbody>
+      <% rows.each do |row| %>
+        <tr>
+          <td><code><%= Metric.time_from(row["bucket"]).strftime("%Y-%m-%d %H:%M") %></code></td>
+          <% if hosts %><td><%= row["host"] %></td><% end %>
+          <td class="text-end"><code><%= row["min_v"].to_f.round(3) %></code></td>
+          <td class="text-end"><code><%= row["avg_v"].to_f.round(3) %></code></td>
+          <td class="text-end"><code><%= row["max_v"].to_f.round(3) %></code></td>
+          <td class="text-end text-muted-foreground"><%= row["n"] %></td>
+        </tr>
+      <% end %>
+      <% if rows.empty? %>
+        <tr><td colspan="<%= hosts ? 6 : 5 %>" class="text-muted-foreground">No samples in the window. Run <code>bin/rails runner db/seeds.rb</code>.</td></tr>
+      <% end %>
+    </tbody>
+  </table>
+</div>

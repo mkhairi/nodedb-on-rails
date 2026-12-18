@@ -23,6 +23,58 @@ class MetricsControllerTest < ActionDispatch::IntegrationTest
     refute_select ".alert h2", text: /ERROR|error/
   end
 
+  test "the list shows one row per fleet host beside the use case" do
+    get metrics_path
+    assert_split detail: /Use case/
+    Metric::FLEET.each { |host| assert_select row(metric_path(host)), 1 }
+    assert_select "#list-pane svg[role=img]", Metric::FLEET.size
+    assert_select "#list-pane .query-line code", text: /GROUP BY host/
+  end
+
+  test "a host opens in the pane with its chart and newest points" do
+    get metric_path("web-01")
+    assert_response :success
+    assert_split detail: /web-01/
+    assert_select "#{row(metric_path("web-01"))}[aria-current=page]", 1
+    assert_select "#detail [data-open]"
+    assert_select "#detail svg[role=img]", 1
+    assert_select "#recent tbody tr", minimum: 1
+    assert_select "#detail .query-line code", text: /host IN \('web-01'\)/
+  end
+
+  test "a host outside the fleet shows the missing pane" do
+    get metric_path("web-09")
+    assert_response :not_found
+    assert_split detail: /No host has this id/
+  end
+
+  test "the gauges pane holds the live charts" do
+    get gauges_metrics_path
+    assert_split detail: /Live system gauges/
+    assert_select "#detail [data-controller=live-chart]", 1
+  end
+
+  test "the new point form targets the whole page" do
+    get new_metric_path
+    assert_split detail: /Record a point/
+    assert_select "#detail form[data-turbo-frame=_top] select[name=host] option", Metric::FLEET.size
+  end
+
+  test "a recorded point opens its host pane" do
+    post metrics_path, params: { host: "db-01", value: "0.42" }
+    assert_redirected_to metric_path("db-01")
+    follow_redirect!
+    assert_select "#recent tbody tr:first-child", text: /0\.42/
+  end
+
+  test "a point outside the fleet or the 0 to 1 range is refused" do
+    [ { host: "web-09", value: "0.5" }, { host: "web-01", value: "1.5" }, { host: "web-01", value: "x" } ].each do |params|
+      post metrics_path, params: params
+      assert_redirected_to new_metric_path
+      assert_match(/Host must be|Value must be/, flash[:alert])
+    end
+  end
+
   test "rollup returns min, avg and max per bucket and host" do
     conn = ActiveRecord::Base.connection
     # Two samples for one fleet host in the current hour.

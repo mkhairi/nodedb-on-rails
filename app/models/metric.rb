@@ -23,15 +23,15 @@ class Metric < ApplicationRecord
   FLEET   = %w[web-01 web-02 db-01].freeze
   BUCKETS = [ "1 hour", "6 hours", "1 day" ].freeze
 
-  def self.fleet_filter(since)
-    hosts = FLEET.map { |host| connection.quote(host) }.join(", ")
+  def self.fleet_filter(since, hosts: FLEET)
+    hosts = hosts.map { |host| connection.quote(host) }.join(", ")
     "host IN (#{hosts}) AND #{NodeDB::SQL::Timeseries.since_clause(since)}"
   end
 
-  # Downsampled view: one row per bucket and host.
-  def self.rollup_sql(bucket:, since:)
+  # Downsampled view: one row per bucket and host, newest bucket first.
+  def self.rollup_sql(bucket:, since:, hosts: FLEET)
     "SELECT #{time_bucket(bucket)}, host, MIN(value) AS min_v, MAX(value) AS max_v, " \
-    "AVG(value) AS avg_v, COUNT(*) AS n FROM metrics WHERE #{fleet_filter(since)} " \
+    "AVG(value) AS avg_v, COUNT(*) AS n FROM metrics WHERE #{fleet_filter(since, hosts: hosts)} " \
     "GROUP BY bucket, host ORDER BY bucket DESC, host"
   end
 

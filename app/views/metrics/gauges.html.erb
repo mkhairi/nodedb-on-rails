@@ -1,0 +1,17 @@
+<%= render layout: "shared/detail_header", locals: { back: metrics_path, esc: true } do %>
+  <span class="text-sm font-medium">Live system gauges</span>
+  <span class="badge ml-1 font-mono" data-variant="outline">realtime</span>
+<% end %>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <div class="space-y-4 px-6 py-6" data-controller="live-chart" data-action="themechange@document->live-chart#retheme"
+       data-live-chart-url-value="<%= live_metrics_path %>" data-live-chart-library-value="<%= asset_path "apexcharts.min.js" %>">
+    <p class="text-sm text-muted-foreground" id="live-status" data-live-chart-target="status">
+      Polls <code>/metrics/live</code> every 3 s. Each tick inserts the <code>sys.*</code> gauges and reads the last 10 minutes back.
+    </p>
+    <div class="grid gap-4 @4xl:grid-cols-3">
+      <div><div id="chart-cpu" data-live-chart-target="cpu"></div></div>
+      <div><div id="chart-mem" data-live-chart-target="mem"></div></div>
+      <div><div id="chart-disk" data-live-chart-target="disk"></div></div>
+    </div>
+  </div>
+</div>

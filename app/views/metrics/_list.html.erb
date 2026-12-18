@@ -1,0 +1,15 @@
+<header class="flex h-12 shrink-0 items-center gap-1 border-b px-3 text-sm">
+  <span class="mr-auto truncate text-muted-foreground"><%= pluralize(Metric::FLEET.size, "host") %>, last 48 hours</span>
+  <%= render "shared/pane_link", label: "Live gauges", path: gauges_metrics_path, icon: "ti-activity" %>
+</header>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <% Metric::FLEET.each do |host| %>
+    <% stats = @summary.find { |row| row["host"] == host } %>
+    <%= render "shared/row", href: metric_path(host), current: host == @host,
+          icon: tag.i(class: "ti ti-server shrink-0 text-muted-foreground group-aria-[current=page]:text-foreground", "aria-hidden": true),
+          title: host,
+          meta: stats ? "avg #{stats["avg_v"].to_f.round(3)} · #{pluralize(stats["n"].to_i, "point")}" : "No points in the window",
+          aside: load_chart(@trend.fetch(host, []), label: "#{host}, hourly average load", from: @since, to: Time.current, class: "h-4 w-16") %>
+  <% end %>
+</div>
+<%= render "shared/query_line", sql: @summary_sql, rows: @summary.size %>
