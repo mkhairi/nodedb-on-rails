@@ -53,7 +53,9 @@ export default class extends Controller {
       nodes.push(pin({ id: "__query", name: "query", val: 8, hue: "bone" }, this.query))
       this.nodes = nodes // a slider moves the query from here on
       this.stage.tag(nodes, (node) => node.title || node.name || "(untitled)")
-      this.stage.setFloor({ x: 0, y: 0, z: 0, radius: S }) // the floor is ml = 0, so a stem shows the ml weight
+      // The floor is ml = 0, so a stem shows the ml weight. The horizon holds
+      // the query at systems = product = 1.
+      this.stage.setFloor({ x: 0, y: 0, z: 0, radius: 1.25 * S })
       this.axes = ["__x", "__y", "__z"].map((id) => ({ source: "__origin", target: id }))
       await this.search()
       if (signal.aborted) return

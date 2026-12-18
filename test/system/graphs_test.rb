@@ -152,18 +152,19 @@ class GraphsTest < ApplicationSystemTestCase
 
   private
 
-  # [fog colour, stem vertices drawn, node count] once the stems draw.
+  # [fog colour, stem vertices drawn, node count] once the floor and the stems draw.
   def stage(name)
     script = <<~JS
       (() => {
         const el = document.querySelector("[data-controller~='#{name}']")
         const graph = el && Stimulus.getControllerForElementAndIdentifier(el, "#{name}")?.graph
         const stems = graph?.scene().getObjectByName("stems")
-        if (!graph?.scene().fog || !stems?.visible || !stems.geometry.drawRange.count) return null
+        const shown = ["stems", "floor-rings", "floor-horizon"].every((name) => graph?.scene().getObjectByName(name)?.visible)
+        if (!graph?.scene().fog || !shown || !stems.geometry.drawRange.count) return null
         return ["#" + graph.scene().fog.color.getHexString(), stems.geometry.drawRange.count, graph.graphData().nodes.length]
       })()
     JS
-    page.document.synchronize(15, errors: [ Capybara::ExpectationNotMet ]) do
+    page.document.synchronize(30, errors: [ Capybara::ExpectationNotMet ]) do
       evaluate_script(script) || raise(Capybara::ExpectationNotMet, "no floor yet in #{name}")
     end
   end

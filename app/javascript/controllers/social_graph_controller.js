@@ -150,7 +150,7 @@ export default class extends Controller {
     const box = this.graph.getGraphBbox()
     if (!box) return null
     const floor = { x: (box.x[0] + box.x[1]) / 2, y: box.y[0] - Math.max(0.15 * (box.y[1] - box.y[0]), 10), z: (box.z[0] + box.z[1]) / 2,
-      radius: Math.max(box.x[1] - box.x[0], box.z[1] - box.z[0]) / 2, top: box.y[1] }
+      radius: Math.hypot(box.x[1] - box.x[0], box.z[1] - box.z[0]) / 2, top: box.y[1] }
     this.stage.setFloor(floor)
     return floor
   }
@@ -163,7 +163,7 @@ export default class extends Controller {
     const half = Math.min(Math.atan(tan), Math.atan(tan * camera.aspect))
     const d = Math.hypot(1.15 * radius, (top - y) / 2) / Math.sin(half)
     const centre = { x, y: (top + y) / 2, z }
-    this.graph.cameraPosition({ x, y: centre.y + 0.45 * d, z: z + 0.89 * d }, centre, 400)
+    this.graph.cameraPosition({ x, y: centre.y + 0.45 * d, z: z + 0.9 * d }, centre, 400)
   }
 
   async json(url) {

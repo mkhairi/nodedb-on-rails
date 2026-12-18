@@ -64,8 +64,9 @@ function circle(x, y, z, r, n = 96) {
 //
 // The floor shows once setFloor() places it: three rings and a rust horizon,
 // and a stem down from each node that `stem` accepts. The fog starts at 0.9x
-// the camera distance to the graph centre and ends at 2.4x, so a zoom never
-// fades the whole graph. The labels are page text and take no fog.
+// the camera distance to the graph centre. It ends at 2.4x, or past the far
+// side of the graph when that is farther. The labels are page text and take
+// no fog.
 export class GraphStage {
   constructor(el, graph, three, { size, first, stem = () => true }) {
     Object.assign(this, { el, graph, size, first, stem })
@@ -138,18 +139,19 @@ export class GraphStage {
 
   drawFloor() {
     const box = this.graph.getGraphBbox()
-    if (!box) return
+    if (!box) { this.stems.geometry.setDrawRange(0, 0); return } // no nodes left
     const camera = this.graph.camera().position
     const d = Math.hypot(camera.x - (box.x[0] + box.x[1]) / 2, camera.y - (box.y[0] + box.y[1]) / 2, camera.z - (box.z[0] + box.z[1]) / 2)
     if (!Number.isFinite(d)) return // no node placed yet
     this.fog.near = 0.9 * d
-    this.fog.far = 2.4 * d
+    const reach = Math.hypot(box.x[1] - box.x[0], box.y[1] - box.y[0], box.z[1] - box.z[0]) / 2
+    this.fog.far = Math.max(2.4 * d, d + 2 * reach)
     if (this.floor === undefined) return
     const nodes = this.graph.graphData().nodes.filter((node) => node.x !== undefined && this.stem(node))
     const geometry = this.stems.geometry
     let at = geometry.getAttribute("position")
     if (!at || at.count < 2 * nodes.length) geometry.setAttribute("position", at = this.attribute(new Float32Array(6 * nodes.length)))
-    nodes.forEach((node, i) => at.array.set([node.x, node.y, node.z, node.x, this.floor, node.z], 6 * i))
+    nodes.forEach((node, i) => { at.setXYZ(2 * i, node.x, node.y, node.z); at.setXYZ(2 * i + 1, node.x, this.floor, node.z) })
     at.needsUpdate = true
     geometry.setDrawRange(0, 2 * nodes.length)
   }
@@ -157,7 +159,6 @@ export class GraphStage {
   remove() {
     cancelAnimationFrame(this.frame)
     this.layer.remove()
-    this.graph.scene().fog = null
     for (const lines of [this.stems, this.rings, this.horizon]) {
       lines.removeFromParent()
       lines.geometry.dispose()
