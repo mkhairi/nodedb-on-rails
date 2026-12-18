@@ -135,4 +135,42 @@ class GraphsTest < ApplicationSystemTestCase
     assert_operator searches, :>=, 1
     assert_no_browser_errors
   end
+
+  test "both 3D views draw a floor with stems, fogged in the page colour" do
+    { "/social_nodes/graph" => "social-graph", "/embeddings" => "vector-space" }.each do |path, name|
+      visit path
+      fog, stems, nodes = stage(name)
+      # The vector space draws no stems for the origin and the three axis marks.
+      assert_equal 2 * (name == "vector-space" ? nodes - 4 : nodes), stems, path
+      assert_equal page_ground, fog, path
+      execute_script("nodedbTheme.toggle()")
+      assert_equal page_ground, stage(name).first, "#{path} after a theme change"
+      execute_script("nodedbTheme.toggle()")
+    end
+    assert_no_browser_errors
+  end
+
+  private
+
+  # [fog colour, stem vertices drawn, node count] once the floor and the stems draw.
+  def stage(name)
+    script = <<~JS
+      (() => {
+        const el = document.querySelector("[data-controller~='#{name}']")
+        const graph = el && Stimulus.getControllerForElementAndIdentifier(el, "#{name}")?.graph
+        const stems = graph?.scene().getObjectByName("stems")
+        const shown = ["stems", "floor-rings", "floor-horizon"].every((name) => graph?.scene().getObjectByName(name)?.visible)
+        if (!graph?.scene().fog || !shown || !stems.geometry.drawRange.count) return null
+        return ["#" + graph.scene().fog.color.getHexString(), stems.geometry.drawRange.count, graph.graphData().nodes.length]
+      })()
+    JS
+    page.document.synchronize(30, errors: [ Capybara::ExpectationNotMet ]) do
+      evaluate_script(script) || raise(Capybara::ExpectationNotMet, "no floor yet in #{name}")
+    end
+  end
+
+  # The page background as #rrggbb: white in light mode, Basecoat's near-black in dark.
+  def page_ground
+    evaluate_script("document.documentElement.classList.contains('dark')") ? "#0a0a0a" : "#ffffff"
+  end
 end

@@ -13,6 +13,7 @@ class AppAssetsTest < ActionDispatch::IntegrationTest
     assert_select "head link[rel=stylesheet][href^='/assets/tailwind-']", 1
     assert_select "head script[type=importmap]", 1
     assert_includes JSON.parse(css_select("head script[type=importmap]").first.text)["imports"].keys, "basecoat"
+    assert_select "head link[rel=modulepreload][href*='three-parts']", 0 # graph pages import it on demand
     assert_no_match CDN, response.body
     hrefs = css_select("head link[rel=stylesheet]").map { _1["href"] }
     assert_operator hrefs.index { _1.start_with?("/assets/basecoat.cdn.min-") }, :<,

@@ -1,6 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
-import { loadScript } from "helpers/load_script"
-import { palette, styleGraph, GraphLabels } from "helpers/graph_style"
+import { palette, styleGraph, loadGraph, GraphStage } from "helpers/graph_style"
 
 const label = (node) => node.name || node.id
 const band = (p, norm) => norm >= 0.5 ? p.glacier : norm >= 0.2 ? p.saffron : p.rust
@@ -19,8 +18,9 @@ export default class extends Controller {
     this.seed = null
     this.signature = ""
     this.resetTarget.hidden = true // a cached page can show it
+    let three
     try {
-      await loadScript(this.libraryValue)
+      three = await loadGraph(this.libraryValue)
     } catch {
       if (!signal.aborted) this.statusTarget.textContent = "The 3D library did not load."
       return
@@ -30,19 +30,24 @@ export default class extends Controller {
     const el = this.canvasTarget
     let fitted = false
     try {
-      this.graph = styleGraph(new ForceGraph3D(el))
+      this.graph = styleGraph(new ForceGraph3D(el, { controlType: "orbit" }))
         .width(el.clientWidth).height(el.clientHeight)
         .nodeLabel((node) => `${esc(label(node))} · ${(node.score || 0).toFixed(4)}`)
         .nodeRelSize(2)
         .linkDirectionalArrowLength(4).linkDirectionalArrowRelPos(1)
         .onNodeClick((node) => this.personalize(node))
         .cooldownTicks(120)
-        .onEngineStop(() => { if (!fitted) { fitted = true; this.graph.zoomToFit(400, 40) } })
+        .onEngineStop(() => {
+          const floor = this.placeFloor()
+          if (fitted || !floor) return
+          fitted = true
+          this.home(floor)
+        })
     } catch (error) {
       this.statusTarget.textContent = `The 3D view needs WebGL: ${error.message}`
       return
     }
-    this.labels = new GraphLabels(el, this.graph, { size: (node) => node.size, first: (node) => node.id === this.seed })
+    this.stage = new GraphStage(el, this.graph, three, { size: (node) => node.size, first: (node) => node.id === this.seed })
     // People with no follows drift off screen under unbounded repulsion.
     this.graph.d3Force("charge").distanceMax(90)
     this.load()
@@ -53,11 +58,11 @@ export default class extends Controller {
 
   disconnect() {
     this.aborter.abort()
-    this.labels?.remove()
+    this.stage?.remove()
     clearInterval(this.timer)
     this.resizer?.disconnect()
     this.graph?._destructor()
-    this.graph = this.resizer = this.labels = null
+    this.graph = this.resizer = this.stage = null
   }
 
   reset() {
@@ -126,7 +131,7 @@ export default class extends Controller {
     })
     this.graph.nodeVal((node) => node.size)
     this.colors()
-    this.labels.tag(nodes, label)
+    this.stage.tag(nodes, label)
   }
 
   // A new accessor makes the library re-read the colours: after a rank
@@ -136,6 +141,29 @@ export default class extends Controller {
     const p = palette()
     this.graph.nodeColor((node) => node.id === this.seed ? p.bone : band(p, node.norm))
       .linkColor(() => p.edge).linkDirectionalArrowColor(() => p.muted)
+    this.stage?.colors()
+  }
+
+  // The floor goes below the lowest node once the layout settles, and again
+  // after a reload adds a node.
+  placeFloor() {
+    const box = this.graph.getGraphBbox()
+    if (!box) return null
+    const floor = { x: (box.x[0] + box.x[1]) / 2, y: box.y[0] - Math.max(0.15 * (box.y[1] - box.y[0]), 10), z: (box.z[0] + box.z[1]) / 2,
+      radius: Math.hypot(box.x[1] - box.x[0], box.z[1] - box.z[0]) / 2, top: box.y[1] }
+    this.stage.setFloor(floor)
+    return floor
+  }
+
+  // The first view: from above, far enough to hold the nodes and the floor
+  // out to its horizon. zoomToFit frames the nodes only.
+  home({ x, y, z, radius, top }) {
+    const camera = this.graph.camera()
+    const tan = Math.tan(camera.fov * Math.PI / 360) // half the vertical field of view
+    const half = Math.min(Math.atan(tan), Math.atan(tan * camera.aspect))
+    const d = Math.hypot(1.15 * radius, (top - y) / 2) / Math.sin(half)
+    const centre = { x, y: (top + y) / 2, z }
+    this.graph.cameraPosition({ x, y: centre.y + 0.45 * d, z: z + 0.9 * d }, centre, 400)
   }
 
   async json(url) {

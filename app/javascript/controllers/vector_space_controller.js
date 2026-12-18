@@ -1,6 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
-import { loadScript } from "helpers/load_script"
-import { palette, styleGraph, GraphLabels } from "helpers/graph_style"
+import { palette, styleGraph, loadGraph, GraphStage } from "helpers/graph_style"
 
 const S = 100 // scene units per embedding unit
 const HUES = { systems: "glacier", ml: "saffron", product: "rust" } // palette keys
@@ -19,8 +18,9 @@ export default class extends Controller {
     this.nodes = []
     this.axes = []
     this.seq = 0
+    let three
     try {
-      await loadScript(this.libraryValue)
+      three = await loadGraph(this.libraryValue)
     } catch {
       if (!signal.aborted) this.statusTarget.textContent = "The 3D library did not load."
       return
@@ -29,7 +29,7 @@ export default class extends Controller {
 
     const el = this.canvasTarget
     try {
-      this.graph = styleGraph(new ForceGraph3D(el))
+      this.graph = styleGraph(new ForceGraph3D(el, { controlType: "orbit" }))
         .width(el.clientWidth).height(el.clientHeight)
         .nodeLabel((node) => node.title ? `${esc(node.title)} (${esc(node.topic || "untagged")})` : esc(node.name))
         .nodeVal((node) => node.val)
@@ -39,7 +39,7 @@ export default class extends Controller {
       return
     }
     this.colors()
-    this.labels = new GraphLabels(el, this.graph, { size: (node) => node.val, first: (node) => node.id === "__query" })
+    this.stage = new GraphStage(el, this.graph, three, { size: (node) => node.val, first: (node) => node.id === "__query", stem: (node) => !node.mark })
     this.resizer = new ResizeObserver(() => this.graph.width(el.clientWidth).height(el.clientHeight))
     this.resizer.observe(el)
 
@@ -49,10 +49,13 @@ export default class extends Controller {
         .map((point) => pin({ ...point, val: 3, hue: HUES[point.topic] || "muted" }, point.vec))
       const marks = [["__origin", "origin", [0, 0, 0]], ["__x", "systems axis", [1.1, 0, 0]],
         ["__y", "ml axis", [0, 1.1, 0]], ["__z", "product axis", [0, 0, 1.1]]]
-      marks.forEach(([id, name, at]) => nodes.push(pin({ id, name, val: 0.5, hue: "edge" }, at)))
+      marks.forEach(([id, name, at]) => nodes.push(pin({ id, name, val: 0.5, hue: "edge", mark: true }, at)))
       nodes.push(pin({ id: "__query", name: "query", val: 8, hue: "bone" }, this.query))
       this.nodes = nodes // a slider moves the query from here on
-      this.labels.tag(nodes, (node) => node.title || node.name || "(untitled)")
+      this.stage.tag(nodes, (node) => node.title || node.name || "(untitled)")
+      // The floor is ml = 0, so a stem shows the ml weight. The horizon holds
+      // the query at systems = product = 1.
+      this.stage.setFloor({ x: 0, y: 0, z: 0, radius: 1.25 * S })
       this.axes = ["__x", "__y", "__z"].map((id) => ({ source: "__origin", target: id }))
       await this.search()
       if (signal.aborted) return
@@ -64,11 +67,11 @@ export default class extends Controller {
 
   disconnect() {
     this.aborter.abort()
-    this.labels?.remove()
+    this.stage?.remove()
     clearTimeout(this.debounce)
     this.resizer?.disconnect()
     this.graph?._destructor()
-    this.graph = this.resizer = this.labels = null
+    this.graph = this.resizer = this.stage = null
   }
 
   // A new accessor makes the library re-read the colours after a theme change.
@@ -77,6 +80,7 @@ export default class extends Controller {
     const p = palette()
     this.graph.nodeColor((node) => p[node.hue])
       .linkColor((link) => link.hit ? p.bone : p.edge)
+    this.stage?.colors()
   }
 
   move() {
