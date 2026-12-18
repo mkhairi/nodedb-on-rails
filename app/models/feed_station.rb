@@ -52,7 +52,6 @@ class FeedStation
 
   # Acknowledges the event and every earlier one. Events of one collection
   # share one partition, so the last event of a batch covers the batch.
-  # COMMIT OFFSETS without a position skips unread events, so never use it here.
   def commit_sql(event)
     "COMMIT OFFSET PARTITION #{Integer(event['partition'])} AT #{event['offset']} ON #{stream} CONSUMER GROUP #{name}"
   end

@@ -2,7 +2,7 @@ class ServerInfoController < ApplicationController
   INTERNAL_COLLECTIONS = %w[schema_migrations ar_internal_metadata].freeze
   CollectionRow = Data.define(:name, :engine, :owner, :created_at, :column_count, :columns, :row_count)
 
-  # The adapter targets NodeDB 0.7.1 at upstream main 7e636b3ff or newer.
+  # The adapter targets NodeDB 0.7.1 at upstream main 8fd197474 or newer.
   # SHOW server_version names no commit, so this floor cannot tell two
   # 0.7.1 builds apart. Nothing enforces it at connect, so the page
   # reports it.
