@@ -1,8 +1,9 @@
 import { Controller } from "@hotwired/stimulus"
 import { loadScript } from "helpers/load_script"
+import { palette, styleGraph, GraphLabels } from "helpers/graph_style"
 
 const S = 100 // scene units per embedding unit
-const COLORS = { systems: "#60a5fa", ml: "#a78bfa", product: "#34d399" }
+const HUES = { systems: "glacier", ml: "saffron", product: "rust" } // palette keys
 const pin = (node, [x, y, z]) => Object.assign(node, { x: x * S, y: y * S, z: z * S, fx: x * S, fy: y * S, fz: z * S })
 const esc = (text) => String(text ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c])
 
@@ -28,32 +29,30 @@ export default class extends Controller {
 
     const el = this.canvasTarget
     try {
-      this.graph = new ForceGraph3D(el)
+      this.graph = styleGraph(new ForceGraph3D(el))
         .width(el.clientWidth).height(el.clientHeight)
-        .backgroundColor("#0f172a")
         .nodeLabel((node) => node.title ? `${esc(node.title)} (${esc(node.topic || "untagged")})` : esc(node.name))
-        .nodeColor((node) => node.color)
         .nodeVal((node) => node.val)
-        .linkColor((link) => link.hit ? "#f59e0b" : "rgba(148,163,184,0.6)")
         .linkWidth((link) => link.hit ? 1.5 : 0.4)
-        .linkDirectionalParticles((link) => link.hit ? 2 : 0)
-        .linkDirectionalParticleSpeed(0.01)
     } catch (error) {
       this.statusTarget.textContent = `The 3D view needs WebGL: ${error.message}`
       return
     }
+    this.colors()
+    this.labels = new GraphLabels(el, this.graph, { size: (node) => node.val, first: (node) => node.id === "__query" })
     this.resizer = new ResizeObserver(() => this.graph.width(el.clientWidth).height(el.clientHeight))
     this.resizer.observe(el)
 
     try {
       const { points } = await this.json(this.pointsUrlValue)
       const nodes = points.filter((point) => point.vec.length === 3)
-        .map((point) => pin({ ...point, val: 3, color: COLORS[point.topic] || "#94a3b8" }, point.vec))
+        .map((point) => pin({ ...point, val: 3, hue: HUES[point.topic] || "muted" }, point.vec))
       const marks = [["__origin", "origin", [0, 0, 0]], ["__x", "systems axis", [1.1, 0, 0]],
         ["__y", "ml axis", [0, 1.1, 0]], ["__z", "product axis", [0, 0, 1.1]]]
-      marks.forEach(([id, name, at]) => nodes.push(pin({ id, name, val: 0.5, color: "#475569" }, at)))
-      nodes.push(pin({ id: "__query", name: "query", val: 8, color: "#f8fafc" }, this.query))
+      marks.forEach(([id, name, at]) => nodes.push(pin({ id, name, val: 0.5, hue: "edge" }, at)))
+      nodes.push(pin({ id: "__query", name: "query", val: 8, hue: "bone" }, this.query))
       this.nodes = nodes // a slider moves the query from here on
+      this.labels.tag(nodes, (node) => node.title || node.name || "(untitled)")
       this.axes = ["__x", "__y", "__z"].map((id) => ({ source: "__origin", target: id }))
       await this.search()
       if (signal.aborted) return
@@ -65,10 +64,19 @@ export default class extends Controller {
 
   disconnect() {
     this.aborter.abort()
+    this.labels?.remove()
     clearTimeout(this.debounce)
     this.resizer?.disconnect()
     this.graph?._destructor()
-    this.graph = this.resizer = null
+    this.graph = this.resizer = this.labels = null
+  }
+
+  // A new accessor makes the library re-read the colours after a theme change.
+  colors() {
+    if (!this.graph) return // a theme change while the library loads
+    const p = palette()
+    this.graph.nodeColor((node) => p[node.hue])
+      .linkColor((link) => link.hit ? p.bone : p.edge)
   }
 
   move() {

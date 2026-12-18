@@ -4,11 +4,13 @@ class GraphsTest < ApplicationSystemTestCase
   test "the social graph draws once, also after Back" do
     visit "/social_nodes/graph"
     assert_selector "#graph3d canvas", count: 1, wait: 10
+    assert_selector "#graph3d [data-graph-label='alice']", text: "Alice Tan", count: 1, visible: :all, wait: 10
     find("#sidebar a[href='/docs']").click
     assert_current_path "/docs"
     go_back
     assert_current_path "/social_nodes/graph"
     assert_selector "#graph3d canvas", count: 1, wait: 10
+    assert_selector "#graph3d [data-graph-label='alice']", text: "Alice Tan", count: 1, visible: :all, wait: 10
     assert_no_browser_errors
   end
 
@@ -83,8 +85,9 @@ class GraphsTest < ApplicationSystemTestCase
   test "Back after a pane swap shows one social graph" do
     visit "/social_nodes/graph"
     assert_selector "#graph3d canvas", count: 1, wait: 10
-    # The cached copy keeps this mark. A canvas drawn after Back lacks it.
-    execute_script("document.querySelector('#graph3d canvas').dataset.cached = ''")
+    assert_selector "#graph3d [data-graph-label='alice']", text: "Alice Tan", count: 1, visible: :all, wait: 10
+    # The cached copy keeps this mark. A canvas or label drawn after Back lacks it.
+    execute_script("document.querySelectorAll('#graph3d canvas, #graph3d [data-graph-label]').forEach((el) => { el.dataset.cached = '' })")
     execute_script("window.loads = 0; document.addEventListener('turbo:load', () => window.loads++)")
     find("#list-pane a[href^='/social_nodes/']:not([href*=graph]):not([href*='?'])", match: :first).click
     assert_no_selector "#graph3d"
@@ -95,6 +98,8 @@ class GraphsTest < ApplicationSystemTestCase
     assert_current_path "/social_nodes/graph"
     assert_selector "#graph3d canvas:not([data-cached])", count: 1, wait: 10
     assert_no_selector "#graph3d canvas[data-cached]"
+    assert_selector "#graph3d [data-graph-label='alice']:not([data-cached])", text: "Alice Tan", count: 1, visible: :all, wait: 10
+    assert_no_selector "#graph3d [data-graph-label][data-cached]", visible: :all
     assert_no_browser_errors
   end
 
@@ -102,8 +107,9 @@ class GraphsTest < ApplicationSystemTestCase
     visit "/embeddings"
     assert_selector "#vector3d canvas", count: 1, wait: 10
     assert_selector "#vector3d-hits li", minimum: 1
-    # The cached copy keeps these marks. A canvas and hits drawn after Back lack them.
-    execute_script("document.querySelector('#vector3d canvas').dataset.cached = ''; document.querySelector('#vector3d-hits li').dataset.cached = ''")
+    assert_selector "#vector3d [data-graph-label='__query']", text: "query", count: 1, visible: :all
+    # The cached copy keeps these marks. A canvas, labels and hits drawn after Back lack them.
+    execute_script("document.querySelectorAll('#vector3d canvas, #vector3d [data-graph-label], #vector3d-hits li').forEach((el) => { el.dataset.cached = '' })")
     find("#sidebar a[href='/docs']").click
     assert_current_path "/docs"
     go_back
@@ -111,6 +117,8 @@ class GraphsTest < ApplicationSystemTestCase
     assert_selector "#vector3d canvas:not([data-cached])", count: 1, wait: 10
     assert_no_selector "#vector3d canvas[data-cached]"
     assert_no_selector "#vector3d-hits li[data-cached]"
+    assert_selector "#vector3d [data-graph-label='__query']:not([data-cached])", text: "query", count: 1, visible: :all, wait: 10
+    assert_no_selector "#vector3d [data-graph-label][data-cached]", visible: :all
     assert_selector "#vector3d-hits li", minimum: 1
     assert_no_browser_errors
   end
