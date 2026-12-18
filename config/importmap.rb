@@ -8,5 +8,5 @@ pin "@hotwired/stimulus", to: "stimulus.min.js"
 pin "@hotwired/stimulus-loading", to: "stimulus-loading.js"
 pin_all_from "app/javascript/controllers", under: "controllers"
 pin_all_from "app/javascript/helpers", under: "helpers"
-# three.js r187 parts for the 3D graph floor. The file header names the build command.
+# three.js r187 parts for the 3D graph floor and hulls. The file header names the build command.
 pin "three-parts", preload: false

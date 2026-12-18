@@ -1,7 +1,7 @@
 // The AQL graph look for a ForceGraph3D in either theme: flat colours, no
 // alpha, the page background behind the canvas, names as page text beside
-// each node, and a floor with a stem down from each node, fogged toward the
-// page background.
+// each node, a hull around each node, and a floor with a stem down from each
+// node, fogged toward the page background.
 import { loadScript } from "helpers/load_script"
 
 // AQL's palette. `bone` is the strongest foreground: light on dark, dark on
@@ -53,8 +53,8 @@ function circle(x, y, z, r, n = 96) {
   return out
 }
 
-// Labels, floor and fog, updated each frame: the camera tween, an orbit drag
-// and the force layout all move nodes.
+// Labels, hulls, floor and fog, updated each frame: the camera tween, an orbit
+// drag and the force layout all move nodes.
 //
 // One label per node, right of it on screen. `size` gives a node's nodeVal.
 // The `first` node and then larger nodes place first. A label that overlaps a
@@ -62,11 +62,19 @@ function circle(x, y, z, r, n = 96) {
 // node labels in the strongest colour inside a dashed bracket. The layer sits
 // under the canvas, so the hover tooltip stays on top.
 //
+// A hull is an inverted shell in the page colour, HULL x the body, so
+// overlapping bodies stay apart. Labels sit outside it, as it hides what is
+// behind it. All hulls share one geometry and one
+// material: the library's three.js and three-parts number their geometries
+// and materials apart, and the renderer caches by those numbers.
+//
 // The floor shows once setFloor() places it: three rings and a rust horizon,
 // and a stem down from each node that `stem` accepts. The fog starts at 0.9x
 // the camera distance to the graph centre. It ends at 2.4x, or past the far
 // side of the graph when that is farther. The labels are page text and take
 // no fog.
+const HULL = 1.18
+
 export class GraphStage {
   constructor(el, graph, three, { size, first, stem = () => true }) {
     Object.assign(this, { el, graph, size, first, stem })
@@ -82,6 +90,10 @@ export class GraphStage {
     this.horizon = lines("floor-horizon")
     this.attribute = (values) => new three.BufferAttribute(values, 3)
     this.fog = new three.Fog()
+    this.hullGeometry = new three.IcosahedronGeometry(1, 2)
+    this.hullMaterial = new three.MeshBasicMaterial({ side: three.BackSide })
+    graph.nodeThreeObjectExtend(true)
+      .nodeThreeObject((node) => (node.hull = Object.assign(new three.Mesh(this.hullGeometry, this.hullMaterial), { name: "hull" })))
     graph.scene().add(this.stems, this.rings, this.horizon)
     graph.scene().fog = this.fog
     this.colors()
@@ -98,7 +110,9 @@ export class GraphStage {
 
   colors() {
     const p = palette()
-    this.fog.color.set(ground(this.el))
+    const page = ground(this.el)
+    this.fog.color.set(page)
+    this.hullMaterial.color.set(page)
     this.stems.material.color.set(p.line)
     this.rings.material.color.set(p.line)
     this.horizon.material.color.set(p.rust)
@@ -119,12 +133,12 @@ export class GraphStage {
     this.frame = requestAnimationFrame(() => this.track())
     this.drawFloor()
     const m = this.graph.camera().matrixWorld.elements // [0..2] right axis, [8..10] back axis, [12..14] position
-    const rel = this.graph.nodeRelSize()
+    for (const node of this.graph.graphData().nodes) node.hull?.scale.setScalar(HULL * this.radius(node))
     const placed = []
     const nodes = this.graph.graphData().nodes.filter((node) => node.tag && node.x !== undefined)
       .sort((a, b) => this.first(b) - this.first(a) || this.size(b) - this.size(a))
     for (const node of nodes) {
-      const r = Math.cbrt(this.size(node)) * rel // the library's sphere radius
+      const r = HULL * this.radius(node)
       const { x, y } = this.graph.graph2ScreenCoords(node.x, node.y, node.z)
       const edge = this.graph.graph2ScreenCoords(node.x + m[0] * r, node.y + m[1] * r, node.z + m[2] * r)
       const left = x + Math.hypot(edge.x - x, edge.y - y) + 6
@@ -135,6 +149,11 @@ export class GraphStage {
       if (!hidden) placed.push(box)
       node.tag.style.transform = `translate(${left}px, ${y}px) translateY(-50%)`
     }
+  }
+
+  // The library's sphere radius.
+  radius(node) {
+    return Math.cbrt(this.size(node) || 1) * this.graph.nodeRelSize()
   }
 
   drawFloor() {
@@ -164,5 +183,7 @@ export class GraphStage {
       lines.geometry.dispose()
       lines.material.dispose()
     }
+    this.hullGeometry.dispose()
+    this.hullMaterial.dispose()
   }
 }
