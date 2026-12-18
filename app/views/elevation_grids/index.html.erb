@@ -1,65 +1,29 @@
-<% window_params = { lon_min: @window[:lon].begin, lon_max: @window[:lon].end, lat_min: @window[:lat].begin, lat_max: @window[:lat].end } %>
+<% window_params = { lon_min: @window[:lon].begin, lon_max: @window[:lon].end, lat_min: @window[:lat].begin, lat_max: @window[:lat].end, pane: params[:pane].presence_in(%w[about]) }.compact %>
 <% band_name = @band == "lat" ? "latitude" : "longitude" %>
-<% content_for :toolbar do %>
-  <%= render layout: "shared/toolbar", locals: { icon: "ti-grid-dots", title: "Array", engine: "array" } do %><% end %>
-<% end %>
-<p class="max-w-[75ch] text-sm text-muted-foreground"><%= pluralize(@total, "cell") %> · NodeDB array engine (<code>elevation</code>)</p>
-
-<% if @error %>
-  <div class="alert mt-4" role="alert">
-    <i class="ti ti-alert-circle"></i>
-    <h2><%= @error %></h2>
-  </div>
-<% end %>
-
-<% if @slice_sql %>
-  <%= render "shared/use_case",
-        title: "terrain survey grid",
-        scenario: "A survey team records the height of a terrain grid, one cell per lon and lat. The team walks transects, so most of the grid stays blank. An array stores only the cells written and reads a window of them in one call. The page reads a window, averages the height per lat or lon, and counts the cells.",
-        features: ["array engine", "ARRAY_SLICE", "ARRAY_AGG", "Hilbert cell order", "upsert by coordinates"],
-        queries: [
-          ["Cells in the window", @slice_sql],
-          ["Mean height per #{band_name}. Count and max run the same call with another reducer.", @band_sql],
-          ["Cells stored", @count_sql]
-        ] %>
-
-  <div class="card mt-4" id="window">
-    <header><h2>Window</h2></header>
-    <section>
-      <%= form_with url: elevation_grids_path, method: :get, local: true, class: "grid gap-2 sm:grid-cols-2 lg:grid-cols-5" do |f| %>
-        <%= hidden_field_tag :band, @band %>
+<%= render layout: "shared/about", locals: {
+      title: "Survey a sparse terrain grid",
+      scenario: "A survey team records the height of a terrain grid, one cell per lon and lat. The team walks transects, so most of the grid stays blank. An array stores only the cells written and reads a window of them in one call. Open a lat row for its height profile and its cells.",
+      features: ["array engine", "ARRAY_SLICE", "ARRAY_AGG", "Hilbert cell order", "upsert by coordinates"]
+    } do %>
+  <section class="space-y-3" id="window">
+    <h3 class="text-sm font-medium">Cells in the window</h3>
+    <%= form_with url: elevation_grids_path, method: :get, class: "grid items-end gap-2 @md:grid-cols-5" do |f| %>
+      <%= hidden_field_tag :band, @band %>
+      <%= f.hidden_field :pane, value: "about" if params[:pane] == "about" %>
+      <% [ [ :lon_min, "Lon from", @window[:lon].begin ], [ :lon_max, "Lon to", @window[:lon].end ],
+           [ :lat_min, "Lat from", @window[:lat].begin ], [ :lat_max, "Lat to", @window[:lat].end ] ].each do |name, text, value| %>
         <div role="group" class="field">
-          <%= f.label :lon_min, "Lon from" %>
-          <%= f.number_field :lon_min, value: @window[:lon].begin, min: 0, max: ElevationGrid::SIZE - 1, step: 1, class: "input min-h-11" %>
-        </div>
-        <div role="group" class="field">
-          <%= f.label :lon_max, "Lon to" %>
-          <%= f.number_field :lon_max, value: @window[:lon].end, min: 0, max: ElevationGrid::SIZE - 1, step: 1, class: "input min-h-11" %>
-        </div>
-        <div role="group" class="field">
-          <%= f.label :lat_min, "Lat from" %>
-          <%= f.number_field :lat_min, value: @window[:lat].begin, min: 0, max: ElevationGrid::SIZE - 1, step: 1, class: "input min-h-11" %>
-        </div>
-        <div role="group" class="field">
-          <%= f.label :lat_max, "Lat to" %>
-          <%= f.number_field :lat_max, value: @window[:lat].end, min: 0, max: ElevationGrid::SIZE - 1, step: 1, class: "input min-h-11" %>
-        </div>
-        <div class="flex items-end">
-          <%= f.submit "Show window", name: nil, class: "btn w-full min-h-11" %>
+          <%= f.label name, text %>
+          <%= f.number_field name, value: value, min: 0, max: ElevationGrid::DOMAIN.end, step: 1, class: "input min-h-11" %>
         </div>
       <% end %>
-      <p class="text-muted-foreground text-sm mt-2 mb-0">
-        <%= pluralize(@cells.size, "cell") %> in this window, <%= number_with_delimiter(@total) %> stored of <%= ElevationGrid::SIZE**2 %>.
-      </p>
-    </section>
-  </div>
-
-  <div class="card mt-4" id="heatmap">
-    <header>
-      <h2>Heatmap</h2>
-      <div class="card-action text-muted-foreground text-sm">lat <%= @window[:lat].end %> on top, height in metres</div>
-    </header>
-    <section>
+      <%= f.button "Show window", type: :submit, name: nil, class: "btn min-h-11", data: { variant: "outline" } %>
+    <% end %>
+    <pre><code><%= @slice_sql %></code></pre>
+    <p class="text-sm text-muted-foreground">
+      <%= pluralize(@cells.size, "cell") %> in this window, lat <%= @window[:lat].end %> on top, height in metres. A blank cell is not surveyed.
+    </p>
+    <div id="heatmap">
       <% if @cells.empty? %>
         <p class="text-muted-foreground">No cells in this window. Run <code>bin/rails runner db/seeds.rb</code>.</p>
       <% end %>
@@ -67,87 +31,38 @@
            data-heatmap-series-value="<%= @series.to_json %>"
            data-heatmap-ranges-value="<%= ElevationGrid.height_ranges.to_json %>"
            data-heatmap-library-value="<%= asset_path "apexcharts.min.js" %>"></div>
-      <p class="text-muted-foreground text-sm mt-2 mb-0">A blank cell is not surveyed.</p>
-    </section>
-  </div>
+    </div>
+  </section>
+  <section class="space-y-3" id="bands">
+    <div class="flex flex-wrap items-center gap-2">
+      <h3 class="mr-auto text-sm font-medium">Mean height per <%= band_name %></h3>
+      <%= link_to "By latitude", elevation_grids_path(window_params.merge(band: "lat")), class: "btn", data: { variant: (@band == "lat" ? "secondary" : "ghost"), size: "sm" } %>
+      <%= link_to "By longitude", elevation_grids_path(window_params.merge(band: "lon")), class: "btn", data: { variant: (@band == "lon" ? "secondary" : "ghost"), size: "sm" } %>
+    </div>
+    <pre><code><%= @band_sql %></code></pre>
+    <div class="table-container">
+      <table class="table">
+        <thead><tr><th><%= band_name.capitalize %></th><th class="text-end">Cells</th><th class="text-end">Mean height (m)</th><th class="text-end">Max height (m)</th></tr></thead>
+        <tbody>
+          <% @bands.each do |row| %>
+            <tr>
+              <td><code><%= row[:band] %></code></td>
+              <td class="text-end"><%= number_with_delimiter(row[:count]) %></td>
+              <td class="text-end"><code><%= row[:mean].round(1) %></code></td>
+              <td class="text-end"><code><%= row[:max].round(1) %></code></td>
+            </tr>
+          <% end %>
+          <% if @bands.empty? %>
+            <tr><td colspan="4" class="text-muted-foreground">No cells in this window.</td></tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+    <p class="text-sm text-muted-foreground">Count and max run the same call with another reducer, merged by <%= @band %>.</p>
+  </section>
+  <section class="space-y-3" id="count">
+    <h3 class="text-sm font-medium">Cells stored</h3>
+    <pre><code><%= @count_sql %></code></pre>
+    <p><%= number_with_delimiter(@total) %> of <%= ElevationGrid::SIZE**2 %> cells hold a height.</p>
+  </section>
 <% end %>
-
-<div class="grid gap-4 mt-4 lg:grid-cols-2">
-  <div class="card h-full" id="bands">
-    <header>
-      <h2>Per <%= band_name %></h2>
-      <div class="card-action flex gap-1">
-        <%= link_to "By latitude", elevation_grids_path(window_params.merge(band: "lat")), class: "btn", data: { variant: (@band == "lat" ? "secondary" : "outline"), size: "sm" } %>
-        <%= link_to "By longitude", elevation_grids_path(window_params.merge(band: "lon")), class: "btn", data: { variant: (@band == "lon" ? "secondary" : "outline"), size: "sm" } %>
-      </div>
-    </header>
-    <section>
-      <div class="table-container table-scroll">
-        <table class="table">
-          <thead><tr><th><%= band_name.capitalize %></th><th class="text-end">Cells</th><th class="text-end">Mean height (m)</th><th class="text-end">Max height (m)</th></tr></thead>
-          <tbody>
-            <% @bands.each do |row| %>
-              <tr>
-                <td><code><%= row[:band] %></code></td>
-                <td class="text-end"><%= number_with_delimiter(row[:count]) %></td>
-                <td class="text-end"><code><%= row[:mean].round(1) %></code></td>
-                <td class="text-end"><code><%= row[:max].round(1) %></code></td>
-              </tr>
-            <% end %>
-            <% if @bands.empty? %>
-              <tr><td colspan="4" class="text-muted-foreground">No cells in this window.</td></tr>
-            <% end %>
-          </tbody>
-        </table>
-      </div>
-      <p class="text-muted-foreground text-sm mt-2 mb-0">
-        Three <code>ARRAY_AGG</code> calls (count, mean, max) over this window, merged by <%= @band %>.
-      </p>
-    </section>
-  </div>
-
-  <div class="card h-full" id="survey">
-    <header><h2>Survey a cell</h2></header>
-    <section>
-      <%= form_with url: elevation_grids_path, method: :post, local: true, class: "grid gap-2 sm:grid-cols-2" do |f| %>
-        <div role="group" class="field">
-          <%= f.label :lon, "Lon" %>
-          <%= f.number_field :lon, value: 12, min: 0, max: ElevationGrid::SIZE - 1, step: 1, class: "input min-h-11" %>
-        </div>
-        <div role="group" class="field">
-          <%= f.label :lat, "Lat" %>
-          <%= f.number_field :lat, value: 7, min: 0, max: ElevationGrid::SIZE - 1, step: 1, class: "input min-h-11" %>
-        </div>
-        <div role="group" class="field">
-          <%= f.label :height, "Height (m)" %>
-          <%= f.number_field :height, value: 42.5, min: ElevationGrid::HEIGHT_RANGE.begin.to_i, max: ElevationGrid::HEIGHT_RANGE.end.to_i, step: "any", class: "input min-h-11" %>
-        </div>
-        <div role="group" class="field">
-          <%= f.label :label, "Label" %>
-          <%= f.select :label, ElevationGrid::LABELS, {}, { class: "select min-h-11" } %>
-        </div>
-        <div class="sm:col-span-2">
-          <%= f.submit "Survey", class: "btn w-full min-h-11" %>
-        </div>
-      <% end %>
-      <p class="text-muted-foreground text-sm mt-2 mb-0">
-        A cell at existing coordinates is overwritten. Each write ends with <code>ARRAY_FLUSH</code>.
-      </p>
-
-      <h3 class="mt-4 mb-2 text-sm font-medium">Remove a cell</h3>
-      <%= form_with url: cell_elevation_grids_path, method: :delete, local: true, class: "grid gap-2 sm:grid-cols-3" do |f| %>
-        <div role="group" class="field">
-          <%= f.label :lon, "Lon", for: "remove_lon" %>
-          <%= f.number_field :lon, id: "remove_lon", value: 12, min: 0, max: ElevationGrid::SIZE - 1, step: 1, class: "input min-h-11" %>
-        </div>
-        <div role="group" class="field">
-          <%= f.label :lat, "Lat", for: "remove_lat" %>
-          <%= f.number_field :lat, id: "remove_lat", value: 7, min: 0, max: ElevationGrid::SIZE - 1, step: 1, class: "input min-h-11" %>
-        </div>
-        <div class="flex items-end">
-          <%= f.submit "Remove", class: "btn w-full min-h-11", data: { variant: "outline" } %>
-        </div>
-      <% end %>
-    </section>
-  </div>
-</div>

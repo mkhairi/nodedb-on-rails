@@ -1,0 +1,14 @@
+<header class="flex h-12 shrink-0 items-center gap-1 border-b px-3 text-sm">
+  <span class="mr-auto truncate text-muted-foreground"><%= pluralize(ElevationGrid::SIZE, "lat row") %>, lat <%= ElevationGrid::DOMAIN.end %> on top</span>
+</header>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <% ElevationGrid::DOMAIN.reverse_each do |lat| %>
+    <% stats = @rows[lat] %>
+    <%= render "shared/row", href: elevation_grid_path(lat), current: lat == @lat,
+          icon: tag.i(class: "ti ti-arrows-horizontal shrink-0 text-muted-foreground group-aria-[current=page]:text-foreground", "aria-hidden": true),
+          title: "lat #{lat}",
+          meta: (stats ? "#{pluralize(stats[:count], "cell")} · mean #{stats[:mean].round(1)} m" : "No cells"),
+          aside: cell_strip(@strips.fetch(lat, []), top: @top, class: "h-3 w-24 rounded-xs bg-muted") %>
+  <% end %>
+</div>
+<%= render "shared/query_line", sql: @list_sql, rows: @rows.size %>

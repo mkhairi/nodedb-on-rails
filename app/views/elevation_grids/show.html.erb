@@ -1,0 +1,63 @@
+<% stats = @rows[@lat] %>
+<%= render layout: "shared/detail_header", locals: { back: elevation_grids_path, esc: true } do %>
+  <%= link_to new_elevation_grid_path(lat: @lat), class: "btn pointer-coarse:h-11", data: { variant: "outline", size: "sm" } do %>
+    <i class="ti ti-plus"></i>Survey a cell
+  <% end %>
+<% end %>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <div class="mx-auto w-full max-w-3xl space-y-8 px-6 py-8">
+    <%= render "shared/flash" %>
+    <div class="space-y-2">
+      <h2 class="text-2xl font-semibold tracking-tight">lat <%= @lat %></h2>
+      <p class="font-mono text-sm text-muted-foreground">
+        <% if stats %>
+          <%= stats[:count] %> of <%= ElevationGrid::SIZE %> cells · mean <%= stats[:mean].round(1) %> m · max <%= stats[:max].round(1) %> m
+        <% else %>
+          No cells on this row yet.
+        <% end %>
+      </p>
+    </div>
+    <% if @cells.any? %>
+      <% heights = @cells.map { |cell| cell[2] } %>
+      <% low, high = [ heights.min, 0.0 ].min, [ heights.max, 1.0 ].max %>
+      <section class="space-y-3" id="profile">
+        <h3 class="text-sm font-medium">Height along lon</h3>
+        <div class="grid grid-cols-[auto_1fr] gap-x-2 font-mono text-xs text-muted-foreground">
+          <div class="flex flex-col justify-between text-end"><span><%= high.round %> m</span><span><%= low.round %> m</span></div>
+          <div class="border-b border-l text-foreground"><%= height_profile(@cells, low: low, high: high, label: "lat #{@lat}, height along lon", class: "h-40 w-full") %></div>
+          <span></span>
+          <div class="flex justify-between pt-1"><span>lon 0</span><span>lon <%= ElevationGrid::DOMAIN.end %></span></div>
+        </div>
+        <p class="text-sm text-muted-foreground">One bar per surveyed lon. A gap is a lon nobody surveyed.</p>
+      </section>
+      <section class="space-y-3" id="cells">
+        <h3 class="text-sm font-medium">Cells</h3>
+        <div class="table-container">
+          <table class="table">
+            <thead><tr><th>Lon</th><th class="text-end">Height (m)</th><th>Label</th><th><span class="sr-only">Actions</span></th></tr></thead>
+            <tbody>
+              <% @cells.each do |lon, lat, height, label| %>
+                <tr>
+                  <td><code><%= lon %></code></td>
+                  <td class="text-end"><code><%= height.round(3) %></code></td>
+                  <td><%= label %></td>
+                  <td>
+                    <div class="flex justify-end gap-1">
+                      <%= link_to "Resurvey", new_elevation_grid_path(lon: lon, lat: lat, height: height, label: label), class: "btn pointer-coarse:h-11",
+                            "aria-label": "Resurvey lon #{lon}", data: { variant: "ghost", size: "sm" } %>
+                      <%= button_to "Remove", cell_elevation_grids_path, method: :delete, params: { lon: lon, lat: lat },
+                            class: "btn pointer-coarse:h-11", "aria-label": "Remove lon #{lon}", data: { variant: "ghost", size: "sm" },
+                            form: { data: { turbo_frame: "_top" } } %>
+                    </div>
+                  </td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+        <p class="text-sm text-muted-foreground">A survey at existing coordinates overwrites the cell. Each write ends with <code>ARRAY_FLUSH</code>.</p>
+      </section>
+    <% end %>
+  </div>
+</div>
+<%= render "shared/query_line", sql: @row_sql, rows: @cells.size %>

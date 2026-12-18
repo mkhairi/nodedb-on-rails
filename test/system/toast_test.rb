@@ -26,15 +26,15 @@ class ToastTest < ApplicationSystemTestCase
   end
 
   test "an alert shows as an error toast" do
-    visit "/elevation_grids"
+    visit "/elevation_grids/new"
     execute_script(<<~JS)
-      const form = document.querySelector("form[action$='/elevation_grids/cell']")
+      const form = document.getElementById("survey-form")
       form.noValidate = true
       form.elements.lon.value = "999"
     JS
-    click_on "Remove"
+    click_on "Save"
     # An error toast stays until closed.
-    assert_selector "#{TOAST}[data-category=error][data-duration='-1'] [role=alert]", text: /Lon and lat must be whole numbers/
+    assert_selector "#{TOAST}[data-category=error][data-duration='-1'] [role=alert]", text: /Lon must be a whole number/
     find(CLOSE).click
     assert_no_selector TOAST
     assert_no_browser_errors
