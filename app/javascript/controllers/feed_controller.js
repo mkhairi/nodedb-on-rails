@@ -1,8 +1,9 @@
 import { Controller } from "@hotwired/stimulus"
 import { Turbo } from "@hotwired/turbo-rails"
 
-// Refreshes the order feed every 2 s. A morph keeps the buttons in place, so
-// a refresh does not take the focus or a half-done click away.
+// Refreshes the order feed every 2 s. The server answers with morph updates
+// for the rows and the stations. A morph keeps the buttons in place, so a
+// refresh does not take the focus or a half-done click away.
 export default class extends Controller {
   static values = { url: String }
   static targets = ["status", "paused"]
@@ -20,6 +21,11 @@ export default class extends Controller {
     this.aborter.abort()
   }
 
+  // The reader opens the query line. The server never renders it open.
+  keepOpen(event) {
+    if (event.detail.attributeName === "open") event.preventDefault()
+  }
+
   async tick() {
     const { signal } = this.aborter
     try {
@@ -30,9 +36,16 @@ export default class extends Controller {
         const stop = () => request.abort(signal.reason)
         const timeout = setTimeout(() => request.abort(new DOMException("signal timed out", "TimeoutError")), 10000)
         signal.addEventListener("abort", stop)
+        // The page path tells the server which order is open, so its row
+        // keeps the mark.
+        const url = new URL(this.urlValue, location.href)
+        url.searchParams.set("path", location.pathname)
+        // The use case pane posts pane=about, so the station forms keep it.
+        const pane = new URLSearchParams(location.search).get("pane")
+        if (pane) url.searchParams.set("pane", pane)
         let response, body
         try {
-          response = await fetch(this.urlValue, { signal: request.signal })
+          response = await fetch(url, { signal: request.signal })
           body = await response.text()
         } finally {
           clearTimeout(timeout)
@@ -40,7 +53,7 @@ export default class extends Controller {
         }
         signal.throwIfAborted()
         if (!response.ok) throw new Error(body)
-        Turbo.renderStreamMessage(`<turbo-stream action="update" method="morph" target="feed"><template>${body}</template></turbo-stream>`)
+        Turbo.renderStreamMessage(body.trim())
         this.errors = 0
         this.statusTarget.textContent = `Updates every 2 s. Last update ${new Date().toLocaleTimeString()}.`
       }

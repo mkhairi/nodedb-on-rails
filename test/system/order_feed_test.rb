@@ -1,10 +1,17 @@
 require "application_system_test_case"
 
 class OrderFeedTest < ApplicationSystemTestCase
-  test "the feed refreshes" do
-    visit "/order_feed"
+  include FeedTables
+
+  # A morph sets the attributes the server sends, so the poll must carry
+  # pane=about and must leave an open query line open.
+  test "the feed refreshes and keeps the use case pane and an open query line" do
+    visit "/order_feed?pane=about"
+    find("#list-pane .query-line summary").click
     assert_selector "#feed-status", text: /Last update/, wait: 5
     assert_operator count_requests("/order_feed/live") { sleep 2.5 }, :>=, 1
+    assert_selector "#list-pane details.query-line[open]"
+    assert_selector "#stations input[name=pane][value=about]", count: 9, visible: :all
     assert_no_browser_errors
   end
 
@@ -18,6 +25,22 @@ class OrderFeedTest < ApplicationSystemTestCase
     assert_equal "undefined", evaluate_script("typeof AbortSignal.any"), "the visit loaded a new document"
     assert_operator count_requests("/order_feed/live") { sleep 2.5 }, :>=, 1
     assert_no_text "Updates paused"
+    assert_no_browser_errors
+  end
+
+  # The list renders once per full load. The poll morphs its rows, so a new
+  # order shows up and the open order keeps its mark.
+  test "the poll adds a new order and keeps the open row marked" do
+    id = FeedOrder.place!(1).first
+    visit "/order_feed"
+    find("#list-pane a[href^='/order_feed/orders/#{id}']").click
+    assert_selector "#detail h2", text: id
+    assert_current_path "/order_feed/orders/#{id}"
+
+    other = FeedOrder.place!(1).first
+    assert_selector "#list-pane a[href^='/order_feed/orders/#{other}']", wait: 5
+    assert_selector "#list-pane a[aria-current=page][href^='/order_feed/orders/#{id}']"
+    assert_selector "#detail h2", text: id
     assert_no_browser_errors
   end
 

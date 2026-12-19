@@ -107,6 +107,7 @@ Rails.application.routes.draw do
       post  :station # params: station, step (process, crash, replay)
     end
   end
+  get "order_feed/orders/:id", to: "order_feeds#order", as: :order_feed_order, constraints: { id: %r{[^/]+} }
 
   # Vector engine demo (Embedding model -> embeddings collection + vector index).
   resources :embeddings, only: %i[index show new create] do
