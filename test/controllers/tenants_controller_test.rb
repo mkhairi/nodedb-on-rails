@@ -34,6 +34,28 @@ class TenantsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#list-pane a[href=?] meter", tenant_path(NAME), 1
   end
 
+  # The native transport returns SHOW TENANTS counts as text, and "9" sorts
+  # above "10" as text.
+  test "request counts that arrive as text scale as numbers" do
+    ids = [ NAME, "test_tenant_two" ]
+    ids.each { |name| post tenants_path, params: { name: name } }
+    counters = { ids[0] => { "total_requests" => "9" }, ids[1] => { "total_requests" => "10" } }
+    TenantsController.class_eval do
+      alias_method :real_safe_counters, :safe_counters
+      define_method(:safe_counters) { counters }
+    end
+    get tenants_path
+    assert_equal %w[10], css_select("#list-pane meter").map { |bar| bar["max"] }.uniq
+  ensure
+    TenantsController.class_eval do
+      next unless private_method_defined?(:real_safe_counters, false)
+
+      alias_method :safe_counters, :real_safe_counters
+      private :safe_counters
+      remove_method :real_safe_counters
+    end
+  end
+
   test "provision (or reuse) and isolated playground" do
     post tenants_path, params: { name: NAME }
     assert_response :redirect

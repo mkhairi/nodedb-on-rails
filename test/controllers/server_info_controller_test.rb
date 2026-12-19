@@ -17,7 +17,7 @@ class ServerInfoControllerTest < ActionDispatch::IntegrationTest
     assert_operator bars.size, :>, 1
     assert_equal [ bars.map { |bar| bar["value"].to_i }.max.to_s ], bars.map { |bar| bar["max"] }.uniq
     css_select("#collections tbody tr").each do |row|
-      count, bar = row.at_css("td.text-end code").text, row.at_css("meter")
+      count, bar = row.css("td")[4].at_css("code").text, row.at_css("meter") # the Rows column
       count == "?" ? assert_nil(bar) : assert_equal(count, bar["value"])
     end
   end
