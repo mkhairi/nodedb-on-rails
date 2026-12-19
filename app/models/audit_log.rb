@@ -26,6 +26,10 @@ class AuditLog < ApplicationRecord
     "SELECT * FROM #{table_name} AS OF SYSTEM TIME #{Integer(ms)}"
   end
 
+  def self.versions_sql
+    "SELECT * FROM #{table_name} AS OF SYSTEM TIME NULL"
+  end
+
   def self.history_sql(id)
     "SELECT * FROM #{table_name} AS OF SYSTEM TIME NULL WHERE #{primary_key} = #{connection.quote(id)}"
   end

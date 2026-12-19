@@ -23,6 +23,38 @@ class AuditLogsControllerTest < ActionDispatch::IntegrationTest
     [ log, *AuditLog.trail(log.id).map { |v| v["_ts_system"].to_i } ]
   end
 
+  test "the use case pane draws every commit of the listed entries" do
+    log, first, second = corrected_entry
+    get audit_logs_path
+    lane = "#timeline [data-lane='#{log.id}']"
+    assert_select "#timeline svg [data-lane]", AuditLog.count
+    assert_select "#{lane} [data-version]", 2
+    assert_select "#{lane} [data-correction]", 1
+    assert_select "#{lane} [data-version][data-visible]", 1
+    assert_select "#{lane} a[href=?][data-turbo-frame=_top] [data-version]", audit_log_path(log, as_of: first), 1
+    [ first, second ].each { |ts| assert_select "#timeline a[href=?][data-turbo-frame=_top]", audit_logs_path(as_of: ts), 1 }
+    assert_select "#timeline [data-as-of]", 0
+    assert_select "#timeline pre code", text: "SELECT * FROM audit_logs AS OF SYSTEM TIME NULL"
+  end
+
+  test "as of a commit, the timeline marks it and the versions visible then" do
+    log, first, second = corrected_entry
+    get audit_logs_path(as_of: first)
+    lane = "#timeline [data-lane='#{log.id}']"
+    assert_select "#timeline [data-as-of]", 1
+    assert_select "#{lane} a[href=?] [data-visible]", audit_log_path(log, as_of: first), 1
+    assert_select "#{lane} a[href=?] [data-visible]", audit_log_path(log, as_of: second), 0
+  end
+
+  test "a deleted entry ends its lane at the delete" do
+    log, first, = corrected_entry
+    log.destroy
+    get audit_logs_path(as_of: first)
+    assert_select "#timeline [data-lane='#{log.id}'] [data-deleted]", 1
+    get audit_logs_path
+    assert_select "#timeline [data-lane='#{log.id}']", 0
+  end
+
   test "the list is the log now and marks a corrected entry" do
     plain = entry
     log,  = corrected_entry

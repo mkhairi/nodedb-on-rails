@@ -8,10 +8,13 @@ class AuditLogsController < ApplicationController
   # Every page shows the list beside the detail pane.
   before_action :load_list
 
-  # The example is the oldest entry of the list that has a correction.
+  # The example is the oldest entry of the list that has a correction. The
+  # timeline draws the listed entries with their deletes.
   def index
     corrected = @logs.reverse.find { |log| @versions[log.id].to_a.size > 1 }
     @example  = @versions[corrected.id].min_by { |v| v["_ts_system"].to_i } if corrected
+    history   = AuditLog.versions(include_tombstones: true).group_by { |v| v["id"] }
+    @lanes    = @logs.reverse.map { |log| [ log, history[log.id].to_a ] }
   end
 
   # A deleted entry keeps its versions, so the trail decides what exists.
