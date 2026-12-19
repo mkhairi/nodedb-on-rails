@@ -44,6 +44,21 @@ class OrderFeedTest < ApplicationSystemTestCase
     assert_no_browser_errors
   end
 
+  # The chart samples the station cards every 2 s. A station button loads the
+  # page again, and the chart is permanent, so it keeps its samples.
+  test "the queue chart rises on a rush and keeps its samples across a station button" do
+    visit "/order_feed"
+    find("button[title='Rush hour: 50 orders']").click
+    kitchen = "#queue-chart polyline[data-station=kitchen]"
+    assert_selector "#{kitchen}[points$=',0']", visible: :all, wait: 6
+
+    find("button[aria-label='Process 10, kitchen']").click
+    assert_selector "#station-kitchen [data-waiting]", text: "40"
+    assert_selector "#{kitchen}[points$=',20'][points*=',0 ']", visible: :all, wait: 6
+    assert_selector "#queue-chart polyline[data-station=courier][points$=',0']", visible: :all
+    assert_no_browser_errors
+  end
+
   test "leaving the page stops the refresh" do
     visit "/order_feed"
     assert_selector "#feed-status", text: /Last update/, wait: 5

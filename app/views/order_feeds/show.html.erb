@@ -24,6 +24,20 @@
   <% if @error %>
     <div class="alert" role="alert"><i class="ti ti-alert-circle"></i><h2><%= @error %></h2></div>
   <% else %>
+    <% colors = FeedStation::NAMES.zip(%w[#206bc4 #259a3a #e8590c]) %>
+    <section class="space-y-2" id="queue-chart" data-turbo-permanent data-controller="queue-chart" data-queue-chart-max-value="<%= FeedStation::QUEUE_MAX %>">
+      <h3 class="text-sm font-medium">Waiting events per station <span class="font-normal text-muted-foreground">sampled every 2 s and on each page load while this pane is open, 0 to <%= FeedStation::QUEUE_MAX %>+</span></h3>
+      <div class="grid gap-4 @3xl:grid-cols-3" aria-hidden="true">
+        <% colors.each do |name, color| %>
+          <figure class="space-y-1">
+            <figcaption class="text-xs text-muted-foreground"><%= name.capitalize %></figcaption>
+            <svg viewBox="0 -4 590 108" preserveAspectRatio="none" class="h-16 w-full rounded-md border">
+              <polyline data-queue-chart-target="line" data-station="<%= name %>" points="" fill="none" stroke="<%= color %>" stroke-width="2" vector-effect="non-scaling-stroke" />
+            </svg>
+          </figure>
+        <% end %>
+      </div>
+    </section>
     <div class="grid gap-4 @3xl:grid-cols-3" id="stations"><%= render "stations" %></div>
   <% end %>
 <% end %>
