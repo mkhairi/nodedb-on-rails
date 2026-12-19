@@ -1,5 +1,5 @@
 <%= tag.div class: "contents", data: { controller: "social-graph", action: "themechange@document->social-graph#colors", social_graph_graph_url_value: graph_social_nodes_path(format: :json),
-      social_graph_recommend_url_value: recommend_social_nodes_path(format: :json), social_graph_library_value: asset_path("3d-force-graph.min.js") } do %>
+      social_graph_recommend_url_value: recommend_social_nodes_path(format: :json), social_graph_library_value: asset_path("3d-force-graph.min.js"), social_graph_path_value: @path.to_a } do %>
 <%= render layout: "shared/detail_header", locals: { back: social_nodes_path, esc: true } do %>
   <h2 class="text-sm font-medium">3D graph</h2>
   <button type="button" id="graph3d-reset" data-social-graph-target="reset" data-action="social-graph#reset" class="btn pointer-coarse:h-11" data-variant="outline" data-size="sm" hidden><i class="ti ti-refresh"></i>Global PageRank</button>
@@ -16,6 +16,13 @@
   <p id="graph3d-status" data-social-graph-target="status" role="status" class="px-6 py-3 text-sm text-muted-foreground">
     Node size and colour show the global PageRank. Click a person to rerun PageRank personalized to them.
   </p>
+  <% if @pair %>
+    <p id="graph3d-path" class="px-6 pb-3 text-sm">
+      <% if @path.present? %>Lit path: <%= @path.map { |id| @names[id] || id }.join(" → ") %>, <%= pluralize(@path.size - 1, "hop") %>.
+      <% else %>No path of follows from <%= @names[@pair[0]] || @pair[0] %> to <%= @names[@pair[1]] || @pair[1] %> within 6 hops.<% end %>
+      <%= link_to "Show every person", graph_social_nodes_path, class: "underline underline-offset-4" %>
+    </p>
+  <% end %>
   <div id="graph3d" data-social-graph-target="canvas" class="relative h-[60dvh] min-h-80 w-full overflow-hidden bg-background"></div>
   <div class="mx-auto w-full max-w-3xl space-y-8 px-6 py-8">
     <% if @stats %>

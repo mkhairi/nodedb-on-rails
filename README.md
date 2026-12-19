@@ -30,7 +30,7 @@ over both the pgwire and native transports.
 | `/articles` | document_strict CRUD. Use case: a knowledge base with an editorial workflow (status counts, workflow filter, `ALTER COLLECTION ADD COLUMN`, `DESCRIBE`) |
 | `/posts` | full-text search (`NodeDB::FullTextSearch`). Use case: forum search with `bm25_score()` ranking, fuzzy matching and topic facets |
 | `/locations` (+ map) | Use case: route a user to the nearest edge site. Nearest-N and radius search with `ST_Distance` over `ST_Point(lon, lat)` |
-| `/social_nodes` | graph — edges, traversal, PageRank (`NodeDB::Graph`). Use case: a team follow graph with `GRAPH PATH` and a `MATCH` pattern for mutual follows |
+| `/social_nodes` | graph — edges, traversal, PageRank (`NodeDB::Graph`). Use case: a team follow graph with `GRAPH PATH` and a `MATCH` pattern for mutual follows. The 3D graph lights the path between two people |
 | `/metrics` | timeseries + `time_bucket` aggregates (`NodeDB::Timeseries`) + realtime ApexCharts system gauges (CPU load, process RSS, disk) fed by live INSERT + range-read ticks. Use case: host monitoring rollups with min / avg / max per bucket |
 | `/page_views` | columnar engine. Use case: a web analytics rollup with `GROUP BY`, `COUNT` / `SUM` / `AVG`, `MIN` / `MAX` and a filtered scan. Each path opens its load time per country and device. The use case pane draws a load time histogram with p50 and p95, and views per country as bars that narrow the list |
 | `/elevation_grids` | array engine (`create_array`, `ARRAY_SLICE`, `ARRAY_AGG`), reads and writes in raw SQL because the adapter has no helper for them. Use case: a terrain survey grid with window reads, per-lat and per-lon aggregates and upsert by coordinates. Each lat row opens its height profile and its cells |
@@ -348,8 +348,8 @@ were run on `1cc7e23d5` (2026-12-18), the last on 2026-07-05:
 
 - `scripts/feature_smoke.rb` — **73/73** over pgwire, **73/73** over native
   (every engine end-to-end, including the tenants isolation proof)
-- `rake test:both_transports` — **267 runs, 0 failures, 0 skips** on both legs
-- `rails test:system` — **46 runs, 0 failures, 0 skips** over pgwire, headless
+- `rake test:both_transports` — **268 runs, 0 failures, 0 skips** on both legs
+- `rails test:system` — **47 runs, 0 failures, 0 skips** over pgwire, headless
   Chrome 158
 - Adapter RSpec suite — **253 examples, 0 failures**
 - CRUD walkthrough — all 7 REST verbs pass against a live NodeDB build

@@ -21,6 +21,7 @@
     <h3 class="text-sm font-medium">Shortest path of follows<% unless @path %> <span class="font-normal text-muted-foreground">example ids</span><% end %></h3>
     <pre><code><%= @path_sql %></code></pre>
     <% if @path %><div id="path"><%= render "people", ids: @path, empty: "No path within 6 hops.", arrows: true %></div><% end %>
+    <% if @path.present? %><%= link_to graph_social_nodes_path(a: @person_a, b: @person_b), id: "light-path", class: "btn pointer-coarse:h-11", data: { variant: "outline", size: "sm" } do %><i class="ti ti-cube-3d-sphere" aria-hidden="true"></i>Light it in the 3D graph<% end %><% end %>
   </section>
   <section class="space-y-2">
     <h3 class="text-sm font-medium">Followed by both<% unless @mutual %> <span class="font-normal text-muted-foreground">example ids</span><% end %></h3>
