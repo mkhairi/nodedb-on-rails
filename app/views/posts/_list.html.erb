@@ -17,10 +17,11 @@
   <% end %>
 </header>
 <div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <% top = @posts.map { |post| post.score.to_f }.max if @filter[:q] && !@fuzzy %>
   <% @posts.each do |post| %>
     <%= render "shared/row", href: post_path(post, @filter), current: post.id == @post&.id,
           icon: tag.i(class: "ti ti-message shrink-0 text-muted-foreground group-aria-[current=page]:text-foreground", "aria-hidden": true),
-          title: post.title.presence || "(no title)", excerpt: post.body, meta: post.topic, aside: (post_score(post) if @filter[:q]) %>
+          title: post.title.presence || "(no title)", excerpt: post.body, meta: post.topic, aside: (safe_join([ score_meter(post.score.to_f, top), post_score(post) ].compact, " ") if @filter[:q]) %>
   <% end %>
   <% if @posts.empty? %>
     <div class="space-y-3 px-3 py-6 text-sm">

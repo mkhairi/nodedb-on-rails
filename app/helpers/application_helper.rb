@@ -20,4 +20,11 @@ module ApplicationHelper
   def transport_label
     ActiveRecord::Base.connection_db_config.configuration_hash[:transport].to_s == "native" ? "native" : "pgwire"
   end
+
+  # A bar of a search score, relative to the best score of the list. The
+  # number stands beside it, so screen readers skip the bar. Returns nil when
+  # the best score is not positive.
+  def score_meter(score, top)
+    tag.meter(min: 0, max: top, value: score, class: "h-1.5 w-16", "aria-hidden": true) if top.to_f.positive?
+  end
 end

@@ -56,6 +56,10 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
       assert_equal [ strong, weak ].map { |post| post_path(post, filter) }.sort,
                    css_select("#list-pane a[href^='/posts/']").map { |a| a["href"] }.grep(/#{strong.id}|#{weak.id}|#{other.id}/).sort
       assert_select row(post_path(strong)), text: /bm25 \d+\.\d{3}/
+      # A bar per hit, relative to the best score of the list.
+      strong_bar, weak_bar = [ strong, weak ].map { |post| css_select("#{row(post_path(post, filter))} meter[aria-hidden=true][min='0']").first }
+      assert_equal strong_bar["max"], strong_bar["value"]
+      assert_operator weak_bar["value"].to_f, :<, weak_bar["max"].to_f
       assert_select "#list-pane .query-line code", text: Post.ranked_search_sql(marker, topic: "t_#{marker}")
       assert_select "#list-pane .query-line summary", text: /2 rows/
     end
@@ -85,6 +89,7 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
       assert_response :success
       assert_select row(post_path(one)), text: /fuzzy/
       assert_select "#list-pane", text: /bm25 \d/, count: 0
+      assert_select "#list-pane meter", 0
 
       get posts_path, params: { q: "#{marker}xyzv" }
       assert_select row(post_path(one)), 0

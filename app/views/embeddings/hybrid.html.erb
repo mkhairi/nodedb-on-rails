@@ -40,7 +40,7 @@
                 <td class="text-muted-foreground"><%= i + 1 %></td>
                 <td class="whitespace-normal"><%= link_to row["title"].presence || "(untitled)", embedding_path(row["id"]), class: "underline underline-offset-4" %></td>
                 <td class="@max-md:hidden"><% if row["topic"].present? %><span class="badge" data-variant="outline"><%= row["topic"] %></span><% end %></td>
-                <td class="text-end font-mono text-xs tabular-nums"><%= number_with_precision(row["score"], precision: 5) %></td>
+                <td class="text-end font-mono text-xs tabular-nums"><%= score_meter(row["score"], @fused.map { |r| r["score"] }.max) %> <%= number_with_precision(row["score"], precision: 5) %></td>
                 <td><div class="flex flex-wrap gap-1"><% ranks.each do |signal, rank| %><span class="badge" data-variant="secondary"><%= signal %> #<%= rank + 1 %></span><% end %></div></td>
               </tr>
             <% end %>
@@ -61,7 +61,7 @@
                 <tr>
                   <td class="text-muted-foreground"><%= i + 1 %></td>
                   <td class="whitespace-normal"><%= hit["title"].presence || "(untitled)" %></td>
-                  <td class="text-end font-mono text-xs tabular-nums"><%= number_with_precision(hit[column], precision: 5) %></td>
+                  <td class="text-end font-mono text-xs tabular-nums"><%= score_meter(hit[column], hits.map { |h| h[column] }.max) if column == "score" %> <%= number_with_precision(hit[column], precision: 5) %></td>
                 </tr>
               <% end %>
               <% if hits.empty? %><tr><td colspan="3" class="text-muted-foreground"><%= empty %></td></tr><% end %>
