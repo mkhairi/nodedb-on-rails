@@ -37,6 +37,8 @@ class OrderFeedsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#list-pane #orders #{link(order_feed_order_path(id))}", text: /placed/
     assert_select "#list-pane [data-controller=feed][data-feed-url-value='#{live_order_feed_path}'] #feed-status"
     FeedStation::NAMES.each { |name| assert_select "#stations #station-#{name} [data-waiting]", text: "1" }
+    assert_select "#queue-chart[data-turbo-permanent][data-controller=queue-chart] polyline[data-queue-chart-target=line]", 3
+    FeedStation::NAMES.each { |name| assert_select "#queue-chart polyline[data-station=#{name}]", 1 }
     assert_select "#stations form[data-turbo-frame=_top]", count: 9
     assert_select "#sidebar a[aria-current=page]", count: 1, text: /Order feed/
     [ [ "Place an order", order_feed_path ], [ "Rush hour: 50 orders", rush_order_feed_path ] ].each do |name, path|
