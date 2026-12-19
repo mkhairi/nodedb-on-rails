@@ -166,12 +166,44 @@ class KvSessionsControllerTest < ActionDispatch::IntegrationTest
   test "the counter and budget buttons of the use case pane keep it open" do
     get kv_sessions_path(pane: "about")
     assert_select "#counter form[data-turbo-frame=_top] input[name=pane][value=about]", 1
-    assert_select "#rate-limit form[data-turbo-frame=_top] input[name=pane][value=about]", 2
+    assert_select "#rate-limit form[data-turbo-frame=_top] input[name=pane][value=about]", 3
 
     post hit_kv_sessions_path, params: { pane: "about" }
     assert_redirected_to kv_sessions_path(pane: "about")
     post rate_reset_kv_sessions_path, params: { user: "u42", pane: "about" }
     assert_redirected_to kv_sessions_path(user: "u42", pane: "about")
+  end
+
+  test "the budget shows one slot per call and counts down to the reset" do
+    user = "rate_test_#{SecureRandom.hex(4)}"
+    get kv_sessions_path(user: user)
+    assert_select "#rate-limit [data-slot]", KvSession::RATE_LIMIT
+    assert_select "#rate-limit [data-slot=left]", KvSession::RATE_LIMIT
+    assert_select "#rate-limit [data-controller=countdown]", 0
+
+    2.times { KvSession.rate_check!(user) }
+    get kv_sessions_path(user: user)
+    assert_select "#rate-limit [data-slot=left]", KvSession::RATE_LIMIT - 2
+    assert_select "#rate-limit [data-slot=spent]", 2
+    assert_select "#rate-limit [data-controller=countdown] progress[max='#{KvSession::RATE_WINDOW}'][data-countdown-target=bar]", 1
+  ensure
+    KvSession.rate_reset!(user)
+  end
+
+  test "a burst of calls lets the budget through and shows the refused ones" do
+    user  = "rate_test_#{SecureRandom.hex(4)}"
+    calls = "1" * KvSession::RATE_LIMIT + "0" * (KvSessionsController::BURST - KvSession::RATE_LIMIT)
+    post rate_burst_kv_sessions_path, params: { user: user, pane: "about" }
+    assert_redirected_to kv_sessions_path(user: user, burst: calls, pane: "about")
+    assert_equal "#{KvSession::RATE_LIMIT} of #{KvSessionsController::BURST} calls allowed.", flash[:notice]
+    follow_redirect!
+    assert_select "#burst [data-call=allowed]", KvSession::RATE_LIMIT
+    assert_select "#burst [data-call=refused]", KvSessionsController::BURST - KvSession::RATE_LIMIT
+
+    get kv_sessions_path(burst: "12<b>")
+    assert_select "#burst", 0
+  ensure
+    KvSession.rate_reset!(user)
   end
 
   test "POST /kv_sessions/rate_check allows the budget, then blocks" do

@@ -65,6 +65,7 @@ Rails.application.routes.draw do
     collection do
       post :hit        # KV_INCR page-view counter
       post :rate_check # RATE_CHECK against a per-user budget
+      post :rate_burst # RATE_CHECK ten times in a row
       post :rate_reset
     end
   end

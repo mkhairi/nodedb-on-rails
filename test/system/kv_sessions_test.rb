@@ -41,4 +41,17 @@ class KvSessionsTest < ApplicationSystemTestCase
     assert_selector "#detail h2", text: @keys.last
     assert_no_browser_errors
   end
+
+  # The countdown runs in the page: the server sent the seconds once.
+  test "the rate window counts down without a reload" do
+    user = "rate_test_#{SecureRandom.hex(4)}"
+    KvSession.rate_check!(user)
+    visit "/kv_sessions?user=#{user}"
+    start = find("[data-countdown-target=seconds]").text.to_i
+    assert_selector "[data-countdown-target=seconds]", text: /\A#{start - 2}\z/, wait: 4
+    assert_operator find("[data-countdown-target=bar]", visible: :all)["value"].to_f, :<=, start - 2
+    assert_no_browser_errors
+  ensure
+    KvSession.rate_reset!(user)
+  end
 end

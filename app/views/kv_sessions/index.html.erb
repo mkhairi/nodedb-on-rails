@@ -24,11 +24,22 @@
     <h3 class="text-sm font-medium">API budget of <code><%= @rate_user %></code></h3>
     <pre><code><%= KvSession.rate_remaining_sql(@rate_user) %></code></pre>
     <div class="flex flex-wrap items-center justify-between gap-4">
-      <div>
+      <div class="w-full space-y-2">
         <div class="text-3xl font-semibold tabular-nums"><%= @rate["remaining"] %> <span class="text-base font-normal text-muted-foreground">of <%= @rate["max_count"] %> calls left</span></div>
+        <div class="flex gap-1" aria-hidden="true">
+          <% @rate["max_count"].to_i.times do |i| %>
+            <% left = i < @rate["remaining"].to_i %>
+            <span class="size-4 rounded-sm <%= left ? "bg-foreground" : "border border-foreground/40" %>" data-slot="<%= left ? "left" : "spent" %>"></span>
+          <% end %>
+        </div>
         <div class="text-sm text-muted-foreground">
           <% if @rate["resets_in_ms"].to_i.positive? %>
-            The window resets in <%= (@rate["resets_in_ms"].to_i / 1000.0).ceil %> s.
+            <% seconds = (@rate["resets_in_ms"].to_i / 1000.0).ceil %>
+            <div class="space-y-1" data-controller="countdown" data-countdown-seconds-value="<%= seconds %>">
+              <p data-countdown-target="running">The window resets in <span data-countdown-target="seconds"><%= seconds %></span> s.</p>
+              <p data-countdown-target="done" hidden>The window has reset. The next call starts a new one.</p>
+              <progress class="h-1.5 w-full" max="<%= KvSession::RATE_WINDOW %>" value="<%= seconds %>" data-countdown-target="bar" aria-label="Seconds left in the window"></progress>
+            </div>
           <% else %>
             No call in the current window.
           <% end %>
@@ -39,7 +50,20 @@
     <p class="text-sm text-muted-foreground">Each call spends one from the budget. A call past the limit is refused until the window resets.</p>
     <div class="flex justify-end gap-2">
       <%= button_to "Call the API", rate_check_kv_sessions_path, params: { user: @rate_user, **about }, form: { data: { turbo_frame: "_top" } }, class: "btn", data: { variant: "outline" } %>
+      <%= button_to "Burst #{KvSessionsController::BURST} calls", rate_burst_kv_sessions_path, params: { user: @rate_user, **about }, form: { data: { turbo_frame: "_top" } }, class: "btn", data: { variant: "outline" } %>
       <%= button_to "Reset", rate_reset_kv_sessions_path, params: { user: @rate_user, **about }, form: { data: { turbo_frame: "_top" } }, class: "btn", data: { variant: "ghost" } %>
     </div>
+    <% if (burst = params[:burst].to_s[/\A[01]{1,20}\z/]) %>
+      <div class="space-y-1" id="burst">
+        <p class="text-sm">Last burst: <%= burst.count("1") %> of <%= burst.size %> calls allowed</p>
+        <ol class="flex flex-wrap gap-1">
+          <% burst.each_char.with_index(1) do |call, i| %>
+            <% allowed = call == "1" %>
+            <li class="flex size-7 items-center justify-center rounded-sm font-mono text-xs <%= allowed ? "bg-foreground text-background" : "bg-destructive/20 text-destructive" %>"
+                data-call="<%= allowed ? "allowed" : "refused" %>" aria-label="Call <%= i %>, <%= allowed ? "allowed" : "refused" %>"><%= i %></li>
+          <% end %>
+        </ol>
+      </div>
+    <% end %>
   </section>
 <% end %>
