@@ -140,21 +140,25 @@ class GraphsTest < ApplicationSystemTestCase
     path = SocialNode.shortest_path("alice", "lena")
     assert_operator path.size, :>, 1, "the seeds hold a path from alice to lena"
     visit "/social_nodes/graph?a=alice&b=lena"
+    assert_selector "#graph3d canvas", count: 1, wait: 10
     lit = nil
-    20.times do
+    40.times do
       lit = evaluate_script(<<~JS)
         (() => {
           const el = document.querySelector("[data-controller~='social-graph']")
           const ctl = el && Stimulus.getControllerForElementAndIdentifier(el, "social-graph")
-          const data = ctl?.graph?.graphData()
+          const graph = ctl?.graph
+          const data = graph?.graphData()
           if (!data?.links.length) return null
-          return [data.links.filter((link) => ctl.lit(link)).length, data.nodes.filter((node) => ctl.lit(node)).length]
+          // A particle wider than the lit link shows outside it.
+          const drawn = data.links.filter((link) => ctl.lit(link) && graph.linkWidth()(link) > 0 && graph.linkDirectionalParticles()(link) === 3)
+          return [drawn.length, data.nodes.filter((node) => ctl.lit(node)).length, graph.linkDirectionalParticleWidth() > graph.linkWidth()(drawn[0])]
         })()
       JS
       break if lit
       sleep 0.25
     end
-    assert_equal [ path.size - 1, path.size ], lit
+    assert_equal [ path.size - 1, path.size, true ], lit
     assert_no_browser_errors
   end
 

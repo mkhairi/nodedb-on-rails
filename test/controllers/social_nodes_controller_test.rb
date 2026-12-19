@@ -55,14 +55,18 @@ class SocialNodesControllerTest < ActionDispatch::IntegrationTest
       assert_select "#graph3d-path a[href=?]", graph_social_nodes_path
 
       # Follows have a direction: nobody follows back from cat to ann.
+      get social_nodes_path, params: { a: ids["cat"], b: ids["ann"] }
+      assert_select "a#light-path", 0
       get graph_social_nodes_path(a: ids["cat"], b: ids["ann"])
       assert_equal [], JSON.parse(css_select("[data-controller=social-graph]").first["data-social-graph-path-value"])
       assert_select "#graph3d-path", text: /No path of follows from cat \h+ to ann \h+ within 6 hops/
     end
 
-    get graph_social_nodes_path
-    assert_equal [], JSON.parse(css_select("[data-controller=social-graph]").first["data-social-graph-path-value"])
-    assert_select "#graph3d-path", 0
+    [ {}, { a: "alice", b: "alice" } ].each do |people|
+      get graph_social_nodes_path(people)
+      assert_equal [], JSON.parse(css_select("[data-controller=social-graph]").first["data-social-graph-path-value"])
+      assert_select "#graph3d-path", 0
+    end
   end
 
   test "mutual follows stay inside social_nodes when another collection shares node ids" do

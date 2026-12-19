@@ -71,6 +71,7 @@ class SocialNodesController < ApplicationController
     return render(json: { error: e.message }, status: :service_unavailable) if request.format.json?
 
     @error = e.message
+    @pair = nil # a failed GRAPH PATH is no answer about the path
     @nodes ||= []
     @ranks = {}
     @stats = nil

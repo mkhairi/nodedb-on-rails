@@ -42,7 +42,7 @@ export default class extends Controller {
         .nodeRelSize(2)
         .linkDirectionalArrowLength(4).linkDirectionalArrowRelPos(1)
         .linkWidth((link) => this.lit(link) ? 1.5 : 0)
-        .linkDirectionalParticles((link) => this.lit(link) ? 3 : 0)
+        .linkDirectionalParticles((link) => this.lit(link) ? 3 : 0).linkDirectionalParticleWidth(3)
         .onNodeClick((node) => this.personalize(node))
         .cooldownTicks(120)
         .onEngineStop(() => {
@@ -153,8 +153,9 @@ export default class extends Controller {
     if (!this.graph) return // a theme change while the library loads
     const p = palette()
     this.graph.nodeColor((node) => node.id === this.seed || this.lit(node) ? p.bone : band(p, node.norm))
-      .linkColor((link) => this.lit(link) ? p.bone : p.edge).linkDirectionalArrowColor(() => p.muted)
-      .linkDirectionalParticleColor(() => p.bone)
+      .linkColor((link) => this.lit(link) ? p.bone : p.edge)
+      .linkDirectionalArrowColor((link) => this.lit(link) ? p.bone : p.muted)
+      .linkDirectionalParticleColor(() => p.saffron)
     this.stage?.colors()
   }
 
