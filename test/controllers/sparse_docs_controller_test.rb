@@ -57,8 +57,8 @@ class SparseDocsControllerTest < ActionDispatch::IntegrationTest
     assert_equal %w[18.00 13.00], rows.first(2).map { |row| row[2] }
     bars = css_select("#search tbody td meter[aria-hidden=true]")
     assert_equal css_select("#search tbody tr").size, bars.size
-    assert_equal [ bars.first["max"] ] * 2, bars.first(2).map { |bar| bar["max"] }
-    assert_equal bars.first["max"], bars.first["value"]
+    assert_equal %w[18.0 18.0], bars.first(2).map { |bar| bar["max"] }
+    assert_equal %w[18.0 13.0], bars.first(2).map { |bar| bar["value"] }
 
     hits = SparseDoc.search(weights).select { |hit| @ids.include?(hit[:id]) }
     assert_equal [ strong.id, weak.id ], hits.map { |hit| hit[:id] }
