@@ -9,6 +9,19 @@ class ServerInfoControllerTest < ActionDispatch::IntegrationTest
     assert_match(/NodeDB server/, response.body)
   end
 
+  # The bar beside each row count is relative to the largest collection. A
+  # collection that cannot be counted gets no bar.
+  test "GET /server_info draws a bar of rows per collection, scaled to the largest" do
+    get server_info_path
+    bars = css_select("#collections td meter[aria-hidden=true]")
+    assert_operator bars.size, :>, 1
+    assert_equal [ bars.map { |bar| bar["value"].to_i }.max.to_s ], bars.map { |bar| bar["max"] }.uniq
+    css_select("#collections tbody tr").each do |row|
+      count, bar = row.at_css("td.text-end code").text, row.at_css("meter")
+      count == "?" ? assert_nil(bar) : assert_equal(count, bar["value"])
+    end
+  end
+
   test "GET /server_info renders all ops SHOW cards" do
     get server_info_path
     assert_response :success

@@ -6,11 +6,14 @@
   <% end %>
 </header>
 <div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <%# The bar scale is the busiest listed tenant: the default tenant serves every other page. %>
+  <% busiest = @tenants.filter_map { |tenant| @server_rows.dig(tenant.id, "total_requests") }.max %>
   <% @tenants.each do |tenant| %>
     <% requests = @server_rows.dig(tenant.id, "total_requests") %>
+    <% bar = tag.meter(min: 0, max: busiest, value: requests, class: "h-1.5 w-12", "aria-hidden": true) if requests && busiest.to_i.positive? %>
     <%= render "shared/row", href: tenant_path(tenant), current: tenant.id == @tenant&.id,
           icon: tag.i(class: "ti ti-building shrink-0 text-muted-foreground group-aria-[current=page]:text-foreground", "aria-hidden": true),
-          title: tenant.id, meta: tenant.username, aside: (pluralize(requests, "request") if requests) %>
+          title: tenant.id, meta: tenant.username, aside: (safe_join([ bar, pluralize(requests, "request") ].compact, " ") if requests) %>
   <% end %>
   <% if @tenants.empty? %><p class="px-3 py-6 text-sm">No tenants yet. Type a name above and provision the first one.</p><% end %>
 </div>
