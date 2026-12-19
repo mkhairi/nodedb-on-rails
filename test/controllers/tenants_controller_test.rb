@@ -22,6 +22,40 @@ class TenantsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#list-pane form[data-turbo-frame=_top] input[name=name]"
   end
 
+  # The default tenant serves every other page, so the scale is the busiest
+  # listed tenant.
+  test "the list draws a bar of requests per tenant, scaled to the busiest listed tenant" do
+    post tenants_path, params: { name: NAME }
+    get tenant_path(NAME)
+    get tenants_path
+    bars = css_select("#list-pane meter[aria-hidden=true]")
+    assert_operator bars.size, :>=, 1
+    assert_equal [ bars.map { |bar| bar["value"].to_i }.max.to_s ], bars.map { |bar| bar["max"] }.uniq
+    assert_select "#list-pane a[href=?] meter", tenant_path(NAME), 1
+  end
+
+  # The native transport returns SHOW TENANTS counts as text, and "9" sorts
+  # above "10" as text.
+  test "request counts that arrive as text scale as numbers" do
+    ids = [ NAME, "test_tenant_two" ]
+    ids.each { |name| post tenants_path, params: { name: name } }
+    counters = { ids[0] => { "total_requests" => "9" }, ids[1] => { "total_requests" => "10" } }
+    TenantsController.class_eval do
+      alias_method :real_safe_counters, :safe_counters
+      define_method(:safe_counters) { counters }
+    end
+    get tenants_path
+    assert_equal %w[10], css_select("#list-pane meter").map { |bar| bar["max"] }.uniq
+  ensure
+    TenantsController.class_eval do
+      next unless private_method_defined?(:real_safe_counters, false)
+
+      alias_method :safe_counters, :real_safe_counters
+      private :safe_counters
+      remove_method :real_safe_counters
+    end
+  end
+
   test "provision (or reuse) and isolated playground" do
     post tenants_path, params: { name: NAME }
     assert_response :redirect

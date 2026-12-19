@@ -42,8 +42,8 @@ over both the pgwire and native transports.
 | `/kv_sessions` | KV engine (`NodeDB::KV`). Use case: sessions with a TTL, a `KV_INCR` counter and `RATE_CHECK` rate limits. Each key opens its value, an overwrite form and Delete. The API budget shows one slot per call and a countdown to the reset. A burst of 10 calls draws allowed and refused squares |
 | `/audit_logs` | bitemporal collection — plain AR writes + `NodeDB::Bitemporal` time-travel reads: the versions of one entry, and the whole list as of one commit. Use case: a deploy trail that keeps its corrections, read `AS OF SYSTEM TIME`. A commit timeline shows every version of the listed entries, and a column opens the log as of that commit |
 | `/stored_files` | file store — metadata in document_strict, body in kv, storage summed per content type. An upload never runs in the app: a text preview is escaped, a picture shows in an `<img>`, and a download is always an attachment |
-| `/tenants` | multi-tenancy — tenant provisioning + per-connection isolation playground |
-| `/server_info` | connection, adapter, migrations, collections, ops `SHOW` commands |
+| `/tenants` | multi-tenancy — tenant provisioning + per-connection isolation playground. Each listed tenant has a bar of its requests |
+| `/server_info` | connection, adapter, migrations, collections with a bar of rows each, ops `SHOW` commands |
 
 Each engine page opens with a use-case panel. It states the scenario, the
 NodeDB features the page uses, and the SQL or ActiveRecord call behind each
@@ -348,7 +348,7 @@ were run on `1cc7e23d5` (2026-12-18), the last on 2026-07-05:
 
 - `scripts/feature_smoke.rb` — **73/73** over pgwire, **73/73** over native
   (every engine end-to-end, including the tenants isolation proof)
-- `rake test:both_transports` — **268 runs, 0 failures, 0 skips** on both legs
+- `rake test:both_transports` — **271 runs, 0 failures, 0 skips** on both legs
 - `rails test:system` — **47 runs, 0 failures, 0 skips** over pgwire, headless
   Chrome 158
 - Adapter RSpec suite — **253 examples, 0 failures**

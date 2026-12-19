@@ -266,7 +266,7 @@
   </section>
 </div>
 
-<div class="card mt-4">
+<div class="card mt-4" id="collections">
   <header>
     <h2><i class="ti ti-stack-2 mr-1"></i> Collections <span class="badge text-blue-600 ml-2" data-variant="outline"><%= @collections.size %></span></h2>
   </header>
@@ -285,6 +285,7 @@
           </tr>
         </thead>
         <tbody>
+          <% top = @collections.filter_map(&:row_count).max %>
           <% @collections.each do |c| %>
             <tr>
               <td><code><%= c.name %></code></td>
@@ -293,7 +294,7 @@
               </td>
               <td class="text-muted-foreground text-sm"><%= c.owner %></td>
               <td class="text-muted-foreground text-sm"><%= c.created_at.iso8601 %></td>
-              <td class="text-end"><code><%= c.row_count || "?" %></code></td>
+              <td class="text-end"><%= tag.meter(min: 0, max: top, value: c.row_count, class: "mr-2 h-1.5 w-16 align-middle", "aria-hidden": true) if c.row_count && top.to_i.positive? %><code><%= c.row_count || "?" %></code></td>
               <td class="text-end"><code><%= c.column_count %></code></td>
               <td class="text-sm">
                 <% c.columns.each do |col| %>
