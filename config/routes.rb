@@ -55,9 +55,13 @@ Rails.application.routes.draw do
     end
   end
 
-  resources :kv_sessions, only: %i[index create destroy], param: :key do
+  # KV engine demo. The key is the id: a dot stays in it, and a slash
+  # travels as %2F, so any key has a URL. No format suffix.
+  resources :kv_sessions, only: %i[index show new create destroy], param: :key, constraints: { key: /.+/ }, format: false do
+    member do
+      post :incr       # KV_INCR by +1 or -1 on a whole-number value
+    end
     collection do
-      get :inspect_key
       post :hit        # KV_INCR page-view counter
       post :rate_check # RATE_CHECK against a per-user budget
       post :rate_reset

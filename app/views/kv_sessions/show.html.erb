@@ -1,0 +1,48 @@
+<% json = (JSON.parse(@value) rescue nil) %>
+<%= render layout: "shared/detail_header", locals: { back: kv_sessions_path(@filter), esc: true } do %>
+  <%= button_to kv_session_path(key: @key), method: :delete, form: { data: { turbo_frame: "_top", turbo_confirm: "Delete #{@key}?" } },
+        class: "btn text-destructive pointer-coarse:h-11", data: { variant: "ghost", size: "sm" } do %><i class="ti ti-trash"></i>Delete<% end %>
+<% end %>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <div class="mx-auto w-full max-w-3xl space-y-8 px-6 py-8">
+    <%= render "shared/flash" %>
+    <div class="space-y-2">
+      <h2 class="font-mono text-2xl font-semibold tracking-tight wrap-anywhere"><%= @key %></h2>
+      <p class="font-mono text-sm text-muted-foreground"><%= number_to_human_size(@value.bytesize) %><%= " · JSON" if json.is_a?(Hash) || json.is_a?(Array) %></p>
+    </div>
+    <section class="space-y-3" id="value">
+      <h3 class="text-sm font-medium">Value</h3>
+      <pre class="wrap-anywhere whitespace-pre-wrap"><%= json.is_a?(Hash) || json.is_a?(Array) ? JSON.pretty_generate(json) : @value %></pre>
+    </section>
+    <% if @value.match?(/\A-?\d+\z/) %>
+      <section class="space-y-3" id="counter-step">
+        <h3 class="text-sm font-medium">Step the number</h3>
+        <pre><code><%= KvSession.incr_sql(@key) %></code></pre>
+        <div class="flex gap-2">
+          <% [ [ "-1", "ti-minus" ], [ "1", "ti-plus" ] ].each do |by, icon| %>
+            <%= button_to incr_kv_session_path(key: @key), params: { by: by }, form: { data: { turbo_frame: "_top" } },
+                  class: "btn", "aria-label": "Step #{@key} by #{by}", data: { variant: "outline" } do %><i class="ti <%= icon %>"></i><%= by %><% end %>
+          <% end %>
+        </div>
+        <p class="text-sm text-muted-foreground">KV_INCR adds on the server in one statement, so two clicks at once never lose a step.</p>
+      </section>
+    <% end %>
+    <section class="space-y-3" id="overwrite">
+      <h3 class="text-sm font-medium">Overwrite</h3>
+      <%= form_with url: kv_sessions_path, class: "grid items-end gap-2 @md:grid-cols-[1fr_6rem_auto]", data: { turbo_frame: "_top" } do |f| %>
+        <%= f.hidden_field :key, value: @key %>
+        <div role="group" class="field">
+          <%= f.label :value %>
+          <%= f.text_field :value, value: @value, class: "input font-mono" %>
+        </div>
+        <div role="group" class="field">
+          <%= f.label :ttl, "TTL (s)" %>
+          <%= f.number_field :ttl, min: 1, placeholder: "none", class: "input" %>
+        </div>
+        <%= f.button "Save", type: :submit, class: "btn", data: { variant: "outline" } %>
+      <% end %>
+      <p class="text-sm text-muted-foreground">A write without a TTL clears the TTL the key had. NodeDB has no read for the time left.</p>
+    </section>
+  </div>
+</div>
+<%= render "shared/query_line", sql: @get_sql, rows: 1 %>

@@ -13,6 +13,11 @@ class KvSession < ApplicationRecord
   # `execute`. `select_value` answers a repeat from the query cache
   # without reaching NodeDB.
 
+  # The read kv_get runs, shown on the key pane.
+  def self.kv_get_sql(key)
+    "SELECT key, value FROM #{quoted_table_name} WHERE key = #{connection.quote(key)} LIMIT 1"
+  end
+
   def self.incr_sql(key, by = 1)
     "SELECT KV_INCR('#{table_name}', #{connection.quote(key)}, #{by.to_i})"
   end

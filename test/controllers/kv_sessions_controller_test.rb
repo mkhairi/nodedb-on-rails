@@ -1,26 +1,96 @@
 require "test_helper"
 
+# KV engine page. Each test that writes uses keys under its own prefix and
+# removes them.
 class KvSessionsControllerTest < ActionDispatch::IntegrationTest
-  setup { skip_if_daemon_down! }
-
-  test "GET /kv_sessions returns 200" do
-    get kv_sessions_path
-    assert_response :success
+  setup do
+    skip_if_daemon_down!
+    @prefix = "kvt#{SecureRandom.hex(3)}"
+    @keys   = []
   end
 
-  test "GET /kv_sessions renders the use-case panel, counter and budget" do
+  teardown { @keys.each { |key| KvSession.kv_delete(key) } }
+
+  test "GET /kv_sessions shows the keys beside the use case, counter and budget" do
+    write "#{@prefix}:a", "1"
     get kv_sessions_path
-    assert_response :success
+    assert_split detail: /Use case/
     assert_select "#use-case pre code", minimum: 4
     assert_includes response.body, CGI.escapeHTML(KvSession.incr_sql(KvSession::COUNTER_KEY))
     assert_select "#counter"
     assert_select "#rate-limit", text: /calls left/
+    assert_select row(kv_session_path(key: "#{@prefix}:a")), 1
+    assert_select "#sidebar a[aria-current=page]", count: 1, text: /KV Store/
   end
 
-  test "POST /kv_sessions with a ttl stores a key that expires" do
-    key = "ttl_test_#{SecureRandom.hex(4)}"
+  test "the prefix filter narrows the list with query-only links that rows keep" do
+    write "#{@prefix}:a", "1"
+    write "other#{@prefix}", "2"
+    get kv_sessions_path(prefix: @prefix)
+    assert_select "#prefix-filter a[aria-current=page]", text: /#{@prefix}/
+    assert_select "#prefix-filter a[href='?']", text: /All/
+    assert_select "#prefix-filter a[href='?prefix=#{@prefix}']"
+    assert_select "#{row(kv_session_path(key: "#{@prefix}:a"))}[href$='prefix=#{@prefix}']", 1
+    assert_select row(kv_session_path(key: "other#{@prefix}")), 0
+  end
+
+  test "a key opens in the pane with its value, the forms and Delete" do
+    key = "#{@prefix}:cfg/v1.json"
+    write key, '{"a":1,"b":[2,3]}'
+    get kv_session_path(key: key)
+    assert_split detail: /#{Regexp.escape(key)}/
+    assert_select "#{row(kv_session_path(key: key))}[aria-current=page]", 1
+    assert_select "#detail [data-open]"
+    assert_select "#value pre", text: /"b": \[\n/
+    assert_select "#detail .query-line code", text: "SELECT key, value FROM \"kv_sessions\" WHERE key = '#{key}' LIMIT 1"
+    assert_select "#overwrite form[data-turbo-frame=_top] input[name=key][value='#{key}']"
+    assert_select "form[action='#{kv_session_path(key: key)}'][data-turbo-frame=_top] input[name=_method][value=delete]"
+    refute_select "#counter-step"
+  end
+
+  test "a whole-number key steps up and down with KV_INCR" do
+    key = "#{@prefix}:n"
+    write key, "5"
+    get kv_session_path(key: key)
+    assert_select "#counter-step form[data-turbo-frame=_top]", 2
+
+    post incr_kv_session_path(key: key), params: { by: "-1" }
+    assert_redirected_to kv_session_path(key: key)
+    assert_equal "4", KvSession.kv_get(key)
+    post incr_kv_session_path(key: key), params: { by: "7" }
+    assert_equal "5", KvSession.kv_get(key) # any step but -1 counts as +1
+  end
+
+  test "a key that is not set shows the missing pane" do
+    get kv_session_path(key: "#{@prefix}:none")
+    assert_response :not_found
+    assert_split detail: /No key has this id/
+  end
+
+  test "a key with a slash, dot or space round-trips through its URL" do
+    key = "#{@prefix}:a/b c.d"
+    write key, "x"
+    assert_equal "/kv_sessions/#{@prefix}:a%2Fb%20c.d", kv_session_path(key: key)
+    get kv_session_path(key: key)
+    assert_select "#detail h2", text: key
+    post incr_kv_session_path(key: "#{@prefix}:a/n")
+    assert_redirected_to kv_session_path(key: "#{@prefix}:a/n")
+    @keys << "#{@prefix}:a/n"
+    assert_equal "1", KvSession.kv_get("#{@prefix}:a/n")
+  end
+
+  test "the new key form opens in the pane and targets the whole page" do
+    write "#{@prefix}:a", "1"
+    get new_kv_session_path(prefix: @prefix)
+    assert_split detail: /Set a key/
+    assert_select "#detail form[data-turbo-frame=_top] input[name=key][value='#{@prefix}:']"
+  end
+
+  test "POST /kv_sessions with a ttl stores a key that expires and opens it" do
+    key = "#{@prefix}:ttl"
+    @keys << key
     post kv_sessions_path, params: { key: key, value: "short lived", ttl: 1 }
-    assert_redirected_to kv_sessions_path
+    assert_redirected_to kv_session_path(key: key)
     assert_match(/expires in 1 seconds/, flash[:notice])
 
     # Poll with the query cache off: expiry is not a write, so a cached
@@ -30,15 +100,26 @@ class KvSessionsControllerTest < ActionDispatch::IntegrationTest
       sleep 0.25 while KvSession.kv_exists?(key) && Time.now < deadline
       assert_nil KvSession.kv_get(key)
     end
-  ensure
-    KvSession.kv_delete(key)
   end
 
-  test "POST /kv_sessions rejects a non-positive ttl" do
-    post kv_sessions_path, params: { key: "ttl_bad", value: "v", ttl: 0 }
+  test "POST /kv_sessions refuses a blank key or a non-positive ttl and keeps the values" do
+    { { key: "", value: "v", ttl: "" } => /Key required/, { key: "#{@prefix}:bad", value: "v", ttl: "0" } => /positive/ }.each do |fields, message|
+      post kv_sessions_path, params: fields
+      assert_redirected_to new_kv_session_path(fields)
+      follow_redirect!
+      assert_match message, flash[:alert]
+      assert_select "#detail textarea[name=value]", text: "v"
+    end
+    assert_nil KvSession.kv_get("#{@prefix}:bad")
+  end
+
+  test "DELETE /kv_sessions/:key removes the key and returns to the list" do
+    key = "#{@prefix}:gone"
+    write key, "x"
+    delete kv_session_path(key: key)
     assert_redirected_to kv_sessions_path
-    assert_match(/positive/, flash[:alert])
-    assert_nil KvSession.kv_get("ttl_bad")
+    assert_response :see_other
+    assert_nil KvSession.kv_get(key)
   end
 
   test "POST /kv_sessions/hit increments the counter by one each time" do
@@ -46,6 +127,15 @@ class KvSessionsControllerTest < ActionDispatch::IntegrationTest
     2.times { post hit_kv_sessions_path }
     assert_redirected_to kv_sessions_path
     assert_equal before + 2, KvSession.kv_get(KvSession::COUNTER_KEY).to_i
+  end
+
+  test "the counter and budget buttons of the use case pane keep it open" do
+    get kv_sessions_path(pane: "about")
+    assert_select "#counter form[data-turbo-frame=_top] input[name=pane][value=about]", 1
+    assert_select "#rate-limit form[data-turbo-frame=_top] input[name=pane][value=about]", 2
+
+    post hit_kv_sessions_path, params: { pane: "about" }
+    assert_redirected_to kv_sessions_path(pane: "about")
   end
 
   test "POST /kv_sessions/rate_check allows the budget, then blocks" do
@@ -66,5 +156,12 @@ class KvSessionsControllerTest < ActionDispatch::IntegrationTest
     assert_equal KvSession::RATE_LIMIT, KvSession.rate_remaining(user)["remaining"]
   ensure
     KvSession.rate_reset!(user)
+  end
+
+  private
+
+  def write(key, value)
+    @keys << key
+    KvSession.kv_set(key, value)
   end
 end
