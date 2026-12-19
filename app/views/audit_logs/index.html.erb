@@ -17,12 +17,14 @@
   <% else %>
     <p>No entry of this list has more than one version. Run <code>bin/rails runner db/seeds.rb</code> on a fresh data directory.</p>
   <% end %>
+  <% if (timeline = commit_timeline(@lanes, as_of: @as_of)) %>
   <section class="space-y-3" id="timeline">
-    <h3 class="text-sm font-medium">Every commit of the listed entries <span class="font-normal text-muted-foreground">oldest left</span></h3>
+    <h3 class="text-sm font-medium">Every commit of the listed entries <span class="font-normal text-muted-foreground">oldest left and top</span></h3>
     <pre><code><%= AuditLog.versions_sql %></code></pre>
-    <%= commit_timeline(@lanes, as_of: @as_of) %>
+    <%= timeline %>
     <p class="text-sm text-muted-foreground">One column per commit, evenly spaced. A dot is a correction, a red line a delete. Click a column for the list as of that commit, or a bar for that version.</p>
   </section>
+  <% end %>
   <p class="text-sm text-muted-foreground">
     The collection holds <%= pluralize(@versions.sum { |_, versions| versions.size }, "committed version") %> of <%= pluralize(@versions.size, "entry") %>, deleted ones included.
     This page only adds entries. The corrections come from the seed data.

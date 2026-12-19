@@ -13,8 +13,7 @@ class AuditLogsController < ApplicationController
   def index
     corrected = @logs.reverse.find { |log| @versions[log.id].to_a.size > 1 }
     @example  = @versions[corrected.id].min_by { |v| v["_ts_system"].to_i } if corrected
-    history   = AuditLog.versions(include_tombstones: true).group_by { |v| v["id"] }
-    @lanes    = @logs.reverse.map { |log| [ log, history[log.id].to_a ] }
+    @lanes    = @logs.reverse.map { |log| [ log, @history[log.id].to_a ] }
   end
 
   # A deleted entry keeps its versions, so the trail decides what exists.
@@ -52,7 +51,9 @@ class AuditLogsController < ApplicationController
     @filter   = { as_of: @as_of }.compact
     @list_sql = @as_of ? "#{AuditLog.as_of_sql(@as_of)} ORDER BY recorded_at DESC" : AuditLog.order(recorded_at: :desc).to_sql
     @logs     = AuditLog.find_by_sql(@list_sql)
-    @versions = AuditLog.versions.group_by { |v| v["id"] }
+    history   = AuditLog.versions(include_tombstones: true)
+    @history  = history.group_by { |v| v["id"] }
+    @versions = NodeDB::Bitemporal.version_rows(history, include_tombstones: false).group_by { |v| v["id"] }
   end
 
   def log_params

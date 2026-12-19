@@ -26,12 +26,15 @@ class AuditLogsControllerTest < ActionDispatch::IntegrationTest
   test "the use case pane draws every commit of the listed entries" do
     log, first, second = corrected_entry
     get audit_logs_path
-    lane = "#timeline [data-lane='#{log.id}']"
+    lane = "#timeline svg [data-lane='#{log.id}']"
     assert_select "#timeline svg [data-lane]", AuditLog.count
     assert_select "#{lane} [data-version]", 2
     assert_select "#{lane} [data-correction]", 1
     assert_select "#{lane} [data-version][data-visible]", 1
-    assert_select "#{lane} a[href=?][data-turbo-frame=_top] [data-version]", audit_log_path(log, as_of: first), 1
+    assert_select "#{lane} [data-version][data-ts='#{second}'][data-visible]", 1
+    # Turbo cannot follow a link inside an SVG, so the links lie over it.
+    assert_select "#timeline svg a", 0
+    assert_select "#timeline a[href=?][data-turbo-frame=_top][data-lane='#{log.id}']", audit_log_path(log, as_of: first), 1
     [ first, second ].each { |ts| assert_select "#timeline a[href=?][data-turbo-frame=_top]", audit_logs_path(as_of: ts), 1 }
     assert_select "#timeline [data-as-of]", 0
     assert_select "#timeline pre code", text: "SELECT * FROM audit_logs AS OF SYSTEM TIME NULL"
@@ -39,20 +42,32 @@ class AuditLogsControllerTest < ActionDispatch::IntegrationTest
 
   test "as of a commit, the timeline marks it and the versions visible then" do
     log, first, second = corrected_entry
-    get audit_logs_path(as_of: first)
-    lane = "#timeline [data-lane='#{log.id}']"
-    assert_select "#timeline [data-as-of]", 1
-    assert_select "#{lane} a[href=?] [data-visible]", audit_log_path(log, as_of: first), 1
-    assert_select "#{lane} a[href=?] [data-visible]", audit_log_path(log, as_of: second), 0
+    lane = "#timeline svg [data-lane='#{log.id}']"
+    # Between two commits, the band marks the earlier one.
+    get audit_logs_path(as_of: first + 1)
+    assert_select "#timeline [data-as-of='#{first}']", 1
+    assert_select "#{lane} [data-ts='#{first}'][data-visible]", 1
+    assert_select "#{lane} [data-ts='#{second}'][data-visible]", 0
+    assert_select "#timeline a[data-lane='#{log.id}'][aria-label$='(listed)']", 1
   end
 
-  test "a deleted entry ends its lane at the delete" do
+  test "a deleted entry ends its lane at the delete, and a re-created one has no correction" do
     log, first, = corrected_entry
     log.destroy
     get audit_logs_path(as_of: first)
-    assert_select "#timeline [data-lane='#{log.id}'] [data-deleted]", 1
+    assert_select "#timeline svg [data-lane='#{log.id}'] [data-deleted]", 1
     get audit_logs_path
     assert_select "#timeline [data-lane='#{log.id}']", 0
+
+    AuditLog.create!(id: log.id, actor: @actor, action: "scale", target: "web-02", context: "again", recorded_at: Time.current.iso8601)
+    get audit_logs_path
+    assert_select "#timeline svg [data-lane='#{log.id}'] [data-version]", 3
+    assert_select "#timeline svg [data-lane='#{log.id}'] [data-correction]", 1
+  end
+
+  test "as of a time before the first commit, the timeline section is absent" do
+    get audit_logs_path(as_of: 1)
+    assert_select "#timeline", 0
   end
 
   test "the list is the log now and marks a corrected entry" do
