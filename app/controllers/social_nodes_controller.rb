@@ -57,6 +57,10 @@ class SocialNodesController < ApplicationController
     @ranks = rank_map(SocialNode.pagerank)
     respond_to do |format|
       format.html do
+        # With two people, the view lights the shortest path between them.
+        a, b = params[:a].to_s.presence, params[:b].to_s.presence
+        @pair = [ a, b ] if a && b && a != b
+        @path = SocialNode.shortest_path(*@pair) if @pair
         # Persistent O(1) edge-store counters via SHOW GRAPH STATS.
         @stats = SocialNode.graph_stats.first
         @stats_labels = parse_label_breakdown(@stats)

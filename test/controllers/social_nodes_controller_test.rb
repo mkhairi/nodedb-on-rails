@@ -42,6 +42,29 @@ class SocialNodesControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the 3D graph lights the shortest path between two people" do
+    with_people("ann", "ben", "cat", follows: [ %w[ann ben], %w[ben cat] ]) do |ids|
+      get social_nodes_path, params: { a: ids["ann"], b: ids["cat"] }
+      assert_select "a#light-path[href=?]", graph_social_nodes_path(a: ids["ann"], b: ids["cat"])
+
+      get graph_social_nodes_path(a: ids["ann"], b: ids["cat"])
+      assert_response :success
+      graph = css_select("[data-controller=social-graph]").first
+      assert_equal ids.values_at("ann", "ben", "cat"), JSON.parse(graph["data-social-graph-path-value"])
+      assert_select "#graph3d-path", text: /ann \h+ → ben \h+ → cat \h+, 2 hops/
+      assert_select "#graph3d-path a[href=?]", graph_social_nodes_path
+
+      # Follows have a direction: nobody follows back from cat to ann.
+      get graph_social_nodes_path(a: ids["cat"], b: ids["ann"])
+      assert_equal [], JSON.parse(css_select("[data-controller=social-graph]").first["data-social-graph-path-value"])
+      assert_select "#graph3d-path", text: /No path of follows from cat \h+ to ann \h+ within 6 hops/
+    end
+
+    get graph_social_nodes_path
+    assert_equal [], JSON.parse(css_select("[data-controller=social-graph]").first["data-social-graph-path-value"])
+    assert_select "#graph3d-path", 0
+  end
+
   test "mutual follows stay inside social_nodes when another collection shares node ids" do
     conn  = ActiveRecord::Base.connection
     tag   = SecureRandom.hex(3)

@@ -2,17 +2,23 @@ import { Controller } from "@hotwired/stimulus"
 import { palette, styleGraph, loadGraph, GraphStage } from "helpers/graph_style"
 
 const label = (node) => node.name || node.id
+// A link end is an id until the layout starts, then the node itself.
+const end = (node) => node?.id ?? node
 const band = (p, norm) => norm >= 0.5 ? p.glacier : norm >= 0.2 ? p.saffron : p.rust
 // nodeLabel renders HTML, and names come from the node form.
 const esc = (text) => String(text ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c])
 
 // The social graph in 3D. Node size and colour follow `score`: the global
-// PageRank, or the rank personalized to the clicked person (`seed`).
+// PageRank, or the rank personalized to the clicked person (`seed`). A
+// `path` of ids lights its people and the follow of each hop.
 export default class extends Controller {
   static targets = ["canvas", "status", "reset"]
-  static values = { graphUrl: String, recommendUrl: String, library: String }
+  static values = { graphUrl: String, recommendUrl: String, library: String, path: Array }
 
   async connect() {
+    const path = this.pathValue
+    this.onPath = new Set(path)
+    this.hops = new Set(path.slice(1).map((id, i) => `${path[i]}>${id}`))
     this.aborter = new AbortController()
     const { signal } = this.aborter
     this.seed = null
@@ -35,6 +41,8 @@ export default class extends Controller {
         .nodeLabel((node) => `${esc(label(node))} · ${(node.score || 0).toFixed(4)}`)
         .nodeRelSize(2)
         .linkDirectionalArrowLength(4).linkDirectionalArrowRelPos(1)
+        .linkWidth((link) => this.lit(link) ? 1.5 : 0)
+        .linkDirectionalParticles((link) => this.lit(link) ? 3 : 0)
         .onNodeClick((node) => this.personalize(node))
         .cooldownTicks(120)
         .onEngineStop(() => {
@@ -134,13 +142,19 @@ export default class extends Controller {
     this.stage.tag(nodes, label)
   }
 
+  // A person on the path, or a follow from one person of the path to the next.
+  lit(item) {
+    return "source" in item ? this.hops.has(`${end(item.source)}>${end(item.target)}`) : this.onPath.has(item.id)
+  }
+
   // A new accessor makes the library re-read the colours: after a rank
   // change and after a theme change.
   colors() {
     if (!this.graph) return // a theme change while the library loads
     const p = palette()
-    this.graph.nodeColor((node) => node.id === this.seed ? p.bone : band(p, node.norm))
-      .linkColor(() => p.edge).linkDirectionalArrowColor(() => p.muted)
+    this.graph.nodeColor((node) => node.id === this.seed || this.lit(node) ? p.bone : band(p, node.norm))
+      .linkColor((link) => this.lit(link) ? p.bone : p.edge).linkDirectionalArrowColor(() => p.muted)
+      .linkDirectionalParticleColor(() => p.bone)
     this.stage?.colors()
   }
 

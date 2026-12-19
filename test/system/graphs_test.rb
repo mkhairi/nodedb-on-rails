@@ -136,6 +136,28 @@ class GraphsTest < ApplicationSystemTestCase
     assert_no_browser_errors
   end
 
+  test "the social graph lights one link per hop of the shortest path" do
+    path = SocialNode.shortest_path("alice", "lena")
+    assert_operator path.size, :>, 1, "the seeds hold a path from alice to lena"
+    visit "/social_nodes/graph?a=alice&b=lena"
+    lit = nil
+    20.times do
+      lit = evaluate_script(<<~JS)
+        (() => {
+          const el = document.querySelector("[data-controller~='social-graph']")
+          const ctl = el && Stimulus.getControllerForElementAndIdentifier(el, "social-graph")
+          const data = ctl?.graph?.graphData()
+          if (!data?.links.length) return null
+          return [data.links.filter((link) => ctl.lit(link)).length, data.nodes.filter((node) => ctl.lit(node)).length]
+        })()
+      JS
+      break if lit
+      sleep 0.25
+    end
+    assert_equal [ path.size - 1, path.size ], lit
+    assert_no_browser_errors
+  end
+
   test "both 3D views draw a floor with stems and a hull per node, fogged in the page colour" do
     visit "/social_nodes/graph"
     assert_stage "social-graph"
