@@ -135,6 +135,23 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "GET / names the server features a demo card shows" do
+    get root_path
+    {
+      articles_path    => [ "schema evolution" ],
+      order_feed_path  => [ "change stream" ],
+      kv_sessions_path => [ "ttl", "rate limit" ],
+      audit_logs_path  => [ "bitemporal" ],
+      tenants_path     => [ "multi-tenancy" ],
+      metrics_path     => []
+    }.each do |path, features|
+      card = css_select("main a.card[href='#{path}']").first
+      assert_equal features, card.css("[data-feature]").map(&:text), path
+      # A feature badge is no engine badge.
+      assert_empty card.css("[data-engine]").map(&:text) & features, path
+    end
+  end
+
   test "GET /docs renders every section anchor" do
     get docs_path
     assert_response :success
