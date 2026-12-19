@@ -39,7 +39,7 @@ over both the pgwire and native transports.
 | `/sparse_docs` | sparse vector search: a `SPARSEVECTOR` column ranked by `sparse_score` dot product, plain AR writes. Use case: support-article search with weighted keywords from a fixed vocabulary |
 | `/crdt_notes` | CRDT collection (`WITH (crdt='true')`), plain AR writes keyed by id, `crdt_state` snapshot size per note. Use case: field notes a survey crew edits, one field per write |
 | `/order_feed` | change stream with three consumer groups (`CREATE CHANGE STREAM`, `SELECT * FROM STREAM`, `COMMIT OFFSET`), raw SQL because the gems have no helper for it. Use case: one order reaches a kitchen, a courier and a billing desk, and a crash redelivers events without a second receipt. A small chart per station samples its waiting events every 2 s and on each page load. Each order opens its path through the three stations |
-| `/kv_sessions` | KV engine (`NodeDB::KV`). Use case: sessions with a TTL, a `KV_INCR` counter and `RATE_CHECK` rate limits. Each key opens its value, an overwrite form and Delete. The API budget shows one slot per call, a countdown to the reset, and a burst of 10 calls as allowed and refused squares |
+| `/kv_sessions` | KV engine (`NodeDB::KV`). Use case: sessions with a TTL, a `KV_INCR` counter and `RATE_CHECK` rate limits. Each key opens its value, an overwrite form and Delete. The API budget shows one slot per call and a countdown to the reset. A burst of 10 calls draws allowed and refused squares |
 | `/audit_logs` | bitemporal collection — plain AR writes + `NodeDB::Bitemporal` time-travel reads: the versions of one entry, and the whole list as of one commit. Use case: a deploy trail that keeps its corrections, read `AS OF SYSTEM TIME`. A commit timeline shows every version of the listed entries, and a column opens the log as of that commit |
 | `/stored_files` | file store — metadata in document_strict, body in kv, storage summed per content type. An upload never runs in the app: a text preview is escaped, a picture shows in an `<img>`, and a download is always an attachment |
 | `/tenants` | multi-tenancy — tenant provisioning + per-connection isolation playground |
@@ -349,7 +349,7 @@ were run on `1cc7e23d5` (2026-12-18), the last on 2026-07-05:
 - `scripts/feature_smoke.rb` — **73/73** over pgwire, **73/73** over native
   (every engine end-to-end, including the tenants isolation proof)
 - `rake test:both_transports` — **267 runs, 0 failures, 0 skips** on both legs
-- `rails test:system` — **45 runs, 0 failures, 0 skips** over pgwire, headless
+- `rails test:system` — **46 runs, 0 failures, 0 skips** over pgwire, headless
   Chrome 158
 - Adapter RSpec suite — **253 examples, 0 failures**
 - CRUD walkthrough — all 7 REST verbs pass against a live NodeDB build

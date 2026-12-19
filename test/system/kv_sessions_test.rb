@@ -54,4 +54,18 @@ class KvSessionsTest < ApplicationSystemTestCase
   ensure
     KvSession.rate_reset!(user)
   end
+
+  # The deadline sits on the element. Moving it near shows the zero state.
+  test "the countdown shows the reset line at zero" do
+    user = "rate_test_#{SecureRandom.hex(4)}"
+    KvSession.rate_check!(user)
+    visit "/kv_sessions?user=#{user}"
+    assert_selector "[data-countdown-target=running]"
+    execute_script("document.querySelector('[data-controller=countdown]').dataset.deadline = Date.now() + 1000")
+    assert_text "The window has reset", wait: 4
+    assert_no_selector "[data-countdown-target=running]"
+    assert_no_browser_errors
+  ensure
+    KvSession.rate_reset!(user)
+  end
 end

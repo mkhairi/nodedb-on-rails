@@ -37,8 +37,8 @@
             <% seconds = (@rate["resets_in_ms"].to_i / 1000.0).ceil %>
             <div class="space-y-1" data-controller="countdown" data-countdown-seconds-value="<%= seconds %>">
               <p data-countdown-target="running">The window resets in <span data-countdown-target="seconds"><%= seconds %></span> s.</p>
-              <p data-countdown-target="done" hidden>The window has reset. The next call starts a new one.</p>
-              <progress class="h-1.5 w-full" max="<%= KvSession::RATE_WINDOW %>" value="<%= seconds %>" data-countdown-target="bar" aria-label="Seconds left in the window"></progress>
+              <p data-countdown-target="done" hidden>The window has reset. Reload the page for the new budget.</p>
+              <progress class="h-1.5 w-full" max="<%= KvSession::RATE_WINDOW %>" value="<%= seconds %>" data-countdown-target="bar" aria-hidden="true"></progress>
             </div>
           <% else %>
             No call in the current window.
@@ -53,14 +53,14 @@
       <%= button_to "Burst #{KvSessionsController::BURST} calls", rate_burst_kv_sessions_path, params: { user: @rate_user, **about }, form: { data: { turbo_frame: "_top" } }, class: "btn", data: { variant: "outline" } %>
       <%= button_to "Reset", rate_reset_kv_sessions_path, params: { user: @rate_user, **about }, form: { data: { turbo_frame: "_top" } }, class: "btn", data: { variant: "ghost" } %>
     </div>
-    <% if (burst = params[:burst].to_s[/\A[01]{1,20}\z/]) %>
+    <% if (burst = params[:burst].to_s[/\A[01]{#{KvSessionsController::BURST}}\z/]) %>
       <div class="space-y-1" id="burst">
         <p class="text-sm">Last burst: <%= burst.count("1") %> of <%= burst.size %> calls allowed</p>
-        <ol class="flex flex-wrap gap-1">
+        <ol class="flex flex-wrap gap-1" role="list">
           <% burst.each_char.with_index(1) do |call, i| %>
             <% allowed = call == "1" %>
-            <li class="flex size-7 items-center justify-center rounded-sm font-mono text-xs <%= allowed ? "bg-foreground text-background" : "bg-destructive/20 text-destructive" %>"
-                data-call="<%= allowed ? "allowed" : "refused" %>" aria-label="Call <%= i %>, <%= allowed ? "allowed" : "refused" %>"><%= i %></li>
+            <li class="flex size-7 items-center justify-center rounded-sm font-mono text-xs <%= allowed ? "bg-foreground text-background" : "border border-destructive text-destructive" %>"
+                data-call="<%= allowed ? "allowed" : "refused" %>"><%= i %><span class="sr-only">, <%= allowed ? "allowed" : "refused" %></span></li>
           <% end %>
         </ol>
       </div>

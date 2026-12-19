@@ -74,7 +74,7 @@ class KvSessionsController < ApplicationController
   # Calls in a row for the burst button.
   BURST = 10
 
-  # BURST calls at once: the budget lets the first ones through and refuses
+  # BURST calls in a row: the budget lets the first ones through and refuses
   # the rest. The page draws the outcome from the burst param, 1 per allowed
   # call and 0 per refused one.
   def rate_burst
