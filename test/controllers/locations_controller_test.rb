@@ -28,9 +28,9 @@ class LocationsControllerTest < ActionDispatch::IntegrationTest
       assert_includes points, { "id" => site.id, "name" => site.name, "lat" => 0.0, "lon" => -150.0 }
       assert_select "#map[data-map-focus-value]", 0
       # The stylesheet is in <head>. The map controller gets the script path and loads it.
-      assert_select "head link[rel=stylesheet][href*=leaflet]", 1
-      assert_select "head script[src*=leaflet]", 0
-      assert_select "#map[data-map-library-value*=leaflet]", 1
+      assert_select "head link[rel=stylesheet][href*=maplibre-gl]", 1
+      assert_select "head script[src*=maplibre]", 0
+      assert_select "#map[data-map-library-value*='maplibre-gl-'][data-map-worker-value*='maplibre-gl-worker-']", 1
       assert_select "#detail script", 0
     end
   end

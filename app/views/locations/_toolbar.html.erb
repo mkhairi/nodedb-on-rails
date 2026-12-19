@@ -3,8 +3,8 @@
     <i class="ti ti-plus"></i><span class="max-sm:sr-only">Pin location</span>
   <% end %>
 <% end %>
-<%# The map controller loads Leaflet's script once per page load. Its
+<%# The map controller imports the MapLibre module once per page load. Its
     stylesheet goes in <head>, so a map draws styled on its first paint. %>
 <% content_for :head do %>
-  <%= stylesheet_link_tag "leaflet" %>
+  <%= stylesheet_link_tag "maplibre-gl" %>
 <% end %>

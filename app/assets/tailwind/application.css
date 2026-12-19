@@ -188,11 +188,14 @@ html.dark .text-lime-600   { color: color-mix(in oklab, var(--color-lime-600) 55
 html.dark .text-yellow-600 { color: color-mix(in oklab, var(--color-yellow-600) 55%, white); }
 html.dark .text-pink-600   { color: color-mix(in oklab, var(--color-pink-600) 55%, white); }
 
-/* The map, after mapcn: grey tiles per theme (the map controller swaps
-   them), dots for sites, and cards for popups, labels and controls. The
-   #map prefix wins over leaflet.css, whatever order the two load in. */
-#map.leaflet-container { background: var(--muted); font: inherit; }
-/* Leaflet moves a marker with transform, so the dot is the inner span. */
+/* The map, after mapcn: an OpenFreeMap style per theme (the map controller
+   swaps it), dots for sites, and cards for popups, controls and the
+   attribution. The #map prefix wins over maplibre-gl.css in either order. */
+#map.maplibregl-map { background: var(--muted); font: inherit; }
+#map .map-dot { width: 16px; height: 16px; cursor: pointer; }
+#map .map-dot.maplibregl-marker-draggable { cursor: grab; }
+#map .map-dot-focus { width: 20px; height: 20px; }
+/* MapLibre moves a marker with transform, so the dot is the inner span. */
 #map .map-dot > span {
   display: block; width: 100%; height: 100%; border-radius: 9999px;
   border: 2px solid var(--background); background: var(--primary);
@@ -202,41 +205,36 @@ html.dark .text-pink-600   { color: color-mix(in oklab, var(--color-pink-600) 55
 #map .map-dot:hover > span { transform: scale(1.1); }
 #map .map-dot:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 9999px; }
 #map .map-dot-focus > span { background: var(--color-rose-500); }
-#map .map-origin { fill: var(--color-rose-500); fill-opacity: 1; stroke: #fff; stroke-width: 2; }
-#map .map-zone { stroke: var(--foreground); fill: var(--foreground); }
-#map .map-line { stroke: var(--muted-foreground); }
-#map .leaflet-popup-content-wrapper {
+#map .map-dot-dim > span { opacity: .5; }
+#map .map-origin {
+  width: 16px; height: 16px; border-radius: 9999px;
+  border: 2px solid #fff; background: var(--color-rose-500);
+}
+#map .maplibregl-popup-tip { display: none; }
+#map .maplibregl-popup-content {
   background: var(--popover); color: var(--popover-foreground);
   border: 1px solid var(--border); border-radius: calc(var(--radius) - 2px);
   box-shadow: 0 1px 2px 0 rgb(0 0 0 / .05);
+  padding: .5rem 1.75rem .5rem .75rem; font-size: .875rem; line-height: 1.25rem; /* room for the close button */
 }
-#map .leaflet-popup-content { margin: .5rem 1.75rem .5rem .75rem; font-size: .875rem; line-height: 1.25rem; }
-#map .leaflet-popup-content a { color: inherit; font-weight: 500; }
-#map .leaflet-popup-content a:hover { text-decoration: underline; text-underline-offset: 4px; }
-#map .leaflet-popup-tip { background: var(--popover); box-shadow: none; border: 1px solid var(--border); }
-#map a.leaflet-popup-close-button { color: var(--muted-foreground); }
-#map a.leaflet-popup-close-button:is(:hover, :focus) { color: var(--foreground); }
-#map .leaflet-tooltip {
-  background: var(--background); color: var(--foreground);
-  border: 1px solid var(--border); border-radius: calc(var(--radius) - 2px);
-  padding: .375rem .625rem; font-size: .75rem; line-height: 1rem;
-  box-shadow: 0 1px 2px 0 rgb(0 0 0 / .05);
+#map .maplibregl-popup-content a { color: inherit; font-weight: 500; }
+#map .maplibregl-popup-content a:hover { text-decoration: underline; text-underline-offset: 4px; }
+#map .maplibregl-popup-close-button { width: 1.5rem; height: 1.5rem; color: var(--muted-foreground); border-radius: calc(var(--radius) - 4px); }
+#map .maplibregl-popup-close-button:is(:hover, :focus-visible) { color: var(--foreground); background: var(--accent); }
+#map .maplibregl-ctrl-group {
+  background: var(--background); border: 1px solid var(--border);
+  border-radius: calc(var(--radius) - 2px); box-shadow: 0 1px 2px 0 rgb(0 0 0 / .05); overflow: hidden;
 }
-#map .leaflet-tooltip::before { display: none; }
-#map .leaflet-bar {
-  border: 1px solid var(--border); border-radius: calc(var(--radius) - 2px);
-  box-shadow: 0 1px 2px 0 rgb(0 0 0 / .05); overflow: hidden;
-}
-#map .leaflet-bar a {
-  width: 2rem; height: 2rem; line-height: 2rem; font-size: 1rem;
-  background: var(--background); color: var(--foreground); border-bottom-color: var(--border);
-}
-#map .leaflet-bar a:hover { background: var(--accent); color: var(--accent-foreground); }
-#map .leaflet-bar a.leaflet-disabled { color: var(--muted-foreground); background: var(--background); }
-#map .leaflet-control-attribution {
+#map .maplibregl-ctrl-group button { width: 2rem; height: 2rem; }
+#map .maplibregl-ctrl-group button + button { border-top: 1px solid var(--border); }
+#map .maplibregl-ctrl-group button:not(:disabled):hover { background: var(--accent); }
+#map .maplibregl-ctrl-group button:focus-visible { box-shadow: inset 0 0 0 2px var(--ring); } /* the group clips an outer ring */
+/* The zoom icons are dark SVGs, so the dark theme inverts them. */
+html.dark #map .maplibregl-ctrl-icon { filter: invert(1); }
+#map .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib {
   margin: 0 .5rem .5rem 0; padding: .125rem .5rem; font-size: .75rem; line-height: 1rem;
   background: var(--background); color: var(--muted-foreground);
   border: 1px solid var(--border); border-radius: calc(var(--radius) - 2px);
   box-shadow: 0 1px 2px 0 rgb(0 0 0 / .05);
 }
-#map .leaflet-control-attribution a { color: inherit; }
+#map .maplibregl-ctrl-attrib a { color: inherit; }

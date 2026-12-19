@@ -2,16 +2,30 @@ require "application_system_test_case"
 
 # Paths that each widget test file does not cover on its own.
 class WidgetLifecycleTest < ApplicationSystemTestCase
-  TILES = /server\.arcgisonline\.com/
+  TILES = /tiles\.openfreemap\.org/
   CONSTRUCT = "new Proxy(value, { construct: (...args) => (window.built++, Reflect.construct(...args)) })".freeze
-  LEAFLET_MAP = "new Proxy(value, { get: (target, key) => key === 'map' ? (...args) => (window.built++, target.map(...args)) : target[key] })".freeze
+  # MapLibre is a module, with no global to wrap. A map it builds asks its
+  # canvas for a WebGL context, so count those. The fetch ends before the
+  # module runs, so a second import of it marks when the module has run.
+  WEBGL = <<~JS.freeze
+    const getContext = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
+      if (/webgl/.test(kind)) window.built++
+      return getContext.call(this, kind, ...rest)
+    }
+    document.addEventListener("turbo:load", () => {
+      const map = document.querySelector("#map")
+      if (map) import(map.dataset.mapLibraryValue).then(() => setTimeout(() => { window.libraryRan = true }))
+    }, { once: true })
+  JS
+  MAPLIBRE = "performance.getEntriesByType('resource').some((entry) => /\\/assets\\/maplibre-gl-(?!worker)[^/]*\\.js$/.test(entry.name))".freeze
 
   test "a heatmap removed before ApexCharts loads draws nothing" do
     assert_nothing_built "/elevation_grids", remove: "[data-controller=heatmap]", global: "ApexCharts", wrap: CONSTRUCT
   end
 
-  test "a map removed before Leaflet loads draws nothing" do
-    assert_nothing_built "/locations", remove: "#map", global: "L", wrap: LEAFLET_MAP
+  test "a map removed before MapLibre loads draws nothing" do
+    assert_nothing_built "/locations", remove: "#map", trap: WEBGL, fetched: MAPLIBRE, loaded: "window.libraryRan === true"
   end
 
   test "a vector space removed before the 3D library loads draws nothing" do
@@ -24,7 +38,7 @@ class WidgetLifecycleTest < ApplicationSystemTestCase
   test "a widget page shown first as a preview draws again from the response" do
     browser = page.driver.browser
     { "/metrics/gauges" => [ ".apexcharts-canvas", 3 ], "/elevation_grids" => [ ".apexcharts-canvas", 1 ],
-      "/locations" => [ ".leaflet-map-pane", 1 ], "/social_nodes/graph" => [ "#graph3d canvas", 1 ],
+      "/locations" => [ "#map .maplibregl-canvas", 1 ], "/social_nodes/graph" => [ "#graph3d canvas", 1 ],
       "/embeddings" => [ "#vector3d canvas", 1 ], "/order_feed" => [ "#feed-status", 1, "Last update" ] }.each do |path, (selector, count, text)|
       visit path
       assert_selector selector, count: count, wait: 10
@@ -55,9 +69,10 @@ class WidgetLifecycleTest < ApplicationSystemTestCase
   private
 
   # Visits path through Turbo with 1500 ms latency and removes the widget at
-  # turbo:load, while its library is still on the way. The setter on the
-  # library global wraps it, so window.built counts the widgets built.
-  def assert_nothing_built(path, remove:, global:, wrap:)
+  # turbo:load, while its library is still on the way. A global library is
+  # trapped as it loads, so its constructor counts builds. Pass trap,
+  # fetched and loaded for a library without a global.
+  def assert_nothing_built(path, remove:, global: nil, wrap: nil, trap: nil, loaded: "!!window[#{global.to_json}]", fetched: loaded)
     visit "/docs"
     browser = page.driver.browser
     browser.execute_cdp("Network.setCacheDisabled", cacheDisabled: true)
@@ -65,17 +80,17 @@ class WidgetLifecycleTest < ApplicationSystemTestCase
     execute_script(<<~JS)
       let library
       window.built = 0
-      Object.defineProperty(window, #{global.to_json}, { configurable: true, get: () => library, set: (value) => { library = #{wrap} } })
+      #{trap || "Object.defineProperty(window, #{global.to_json}, { configurable: true, get: () => library, set: (value) => { library = #{wrap} } })"}
       document.addEventListener("turbo:load", () => {
         if (location.pathname !== #{path.to_json}) return
-        window.removedEarly = !window[#{global.to_json}]
+        window.removedEarly = !(#{fetched})
         document.querySelector(#{remove.to_json}).remove()
       })
       Turbo.visit(#{path.to_json})
     JS
     page.document.synchronize(10) { raise Capybara::ExpectationNotMet if evaluate_script("window.removedEarly").nil? }
-    assert evaluate_script("window.removedEarly"), "#{global} loaded before the removal"
-    page.document.synchronize(15) { raise Capybara::ExpectationNotMet unless evaluate_script("!!window[#{global.to_json}]") }
+    assert evaluate_script("window.removedEarly"), "#{global || "the library"} loaded before the removal"
+    page.document.synchronize(15) { raise Capybara::ExpectationNotMet unless evaluate_script(loaded) }
     sleep 0.5
     assert_equal 0, evaluate_script("window.built")
     assert_no_browser_errors(ignore: TILES)
