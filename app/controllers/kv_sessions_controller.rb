@@ -71,6 +71,19 @@ class KvSessionsController < ApplicationController
     end
   end
 
+  # Calls in a row for the burst button.
+  BURST = 10
+
+  # BURST calls in a row: the budget lets the first ones through and refuses
+  # the rest. The page draws the outcome from the burst param, 1 per allowed
+  # call and 0 per refused one.
+  def rate_burst
+    user  = params[:user].presence || "u42"
+    calls = Array.new(BURST) { KvSession.rate_check!(user)["allowed"] }
+    redirect_to kv_sessions_path(user: user, burst: calls.map { |ok| ok ? 1 : 0 }.join, **about),
+                notice: "#{calls.count(true)} of #{BURST} calls allowed."
+  end
+
   def rate_reset
     user = params[:user].presence || "u42"
     KvSession.rate_reset!(user)

@@ -41,4 +41,31 @@ class KvSessionsTest < ApplicationSystemTestCase
     assert_selector "#detail h2", text: @keys.last
     assert_no_browser_errors
   end
+
+  # The countdown runs in the page: the server sent the seconds once.
+  test "the rate window counts down without a reload" do
+    user = "rate_test_#{SecureRandom.hex(4)}"
+    KvSession.rate_check!(user)
+    visit "/kv_sessions?user=#{user}"
+    start = find("[data-countdown-target=seconds]").text.to_i
+    assert_selector "[data-countdown-target=seconds]", text: /\A#{start - 2}\z/, wait: 4
+    assert_operator find("[data-countdown-target=bar]", visible: :all)["value"].to_f, :<=, start - 2
+    assert_no_browser_errors
+  ensure
+    KvSession.rate_reset!(user)
+  end
+
+  # The deadline sits on the element. Moving it near shows the zero state.
+  test "the countdown shows the reset line at zero" do
+    user = "rate_test_#{SecureRandom.hex(4)}"
+    KvSession.rate_check!(user)
+    visit "/kv_sessions?user=#{user}"
+    assert_selector "[data-countdown-target=running]"
+    execute_script("document.querySelector('[data-controller=countdown]').dataset.deadline = Date.now() + 1000")
+    assert_text "The window has reset", wait: 4
+    assert_no_selector "[data-countdown-target=running]"
+    assert_no_browser_errors
+  ensure
+    KvSession.rate_reset!(user)
+  end
 end
