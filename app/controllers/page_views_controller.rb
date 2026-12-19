@@ -9,6 +9,8 @@ class PageViewsController < ApplicationController
   def index
     @by_country = PageView.by_country_device
     @slow_views = PageView.slow_count
+    @histogram  = PageView.latency_histogram(country: @country)
+    @p50, @p95  = [ 0.5, 0.95 ].map { |fraction| PageView.percentile(fraction, country: @country) }
   end
 
   # One path. The glob id is the path without its leading slash. A path with

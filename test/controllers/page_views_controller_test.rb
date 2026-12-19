@@ -17,6 +17,54 @@ class PageViewsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#sidebar a[aria-current=page]", count: 1, text: /Columnar/
   end
 
+  test "the use case pane draws the load time histogram with p50 and p95, and views per country" do
+    path = "/hist-#{SecureRandom.hex(4)}"
+    [ 120, 180, 950 ].each_with_index do |ms, i|
+      PageView.create!(id: "t_pv_#{path[6..]}_#{i}", path: path, country: "ID", device: "mobile", latency_ms: ms, bytes: 100)
+    end
+
+    get page_views_path
+    counts = PageView.latency_histogram
+    assert_operator counts[1], :>=, 2
+    assert_select "#latency [data-bucket]", counts.size
+    assert_select "#latency [data-bucket='1'][title=?]", "100 to under 200 ms: #{counts[1]} views"
+    [ PageView.latency_histogram_sql, PageView.percentile_sql(0.5), PageView.percentile_sql(0.95) ].each do |sql|
+      assert_includes response.body, CGI.escapeHTML(sql)
+    end
+    # One query per percentile, so the two marks differ.
+    p50, p95 = [ 0.5, 0.95 ].map { |q| PageView.percentile(q) }
+    assert_operator p50, :<, p95
+    assert_select "#latency [data-percentile=p50]", text: /p50 #{p50.round} ms/
+    assert_select "#latency [data-percentile=p95]", text: /p95 #{p95.round} ms/
+
+    views = PageView.by_country_device.group_by { |row| row[:country] }.transform_values { |rows| rows.sum { |row| row[:views] } }
+    views.each do |country, n|
+      assert_select "#countries a[href=?][data-turbo-frame=_top]", page_views_path(country: country), text: /#{country}.*#{n.to_fs(:delimited)}/m
+    end
+
+    get page_views_path(country: "ID")
+    assert_select "#latency h3", text: /ID/
+    assert_select "#latency [data-bucket]", PageView.latency_histogram(country: "ID").size
+    assert_operator PageView.latency_histogram(country: "ID").sum, :<, counts.sum
+    assert_select "#countries a[aria-current=page]", count: 1, text: /ID/
+    assert_nil PageView.percentile(0.5, country: "ZZ")
+  ensure
+    delete_rows(path)
+  end
+
+  # A view of 999,999 ms passes validation. The last bucket holds it, so the
+  # chart keeps MAX_BUCKETS bars.
+  test "a very slow view lands in the last bucket instead of stretching the chart" do
+    path = "/slow-#{SecureRandom.hex(4)}"
+    PageView.create!(id: "t_pv_#{path[6..]}", path: path, country: "SG", device: "desktop", latency_ms: 999_999, bytes: 1)
+    get page_views_path
+    last = PageView::MAX_BUCKETS - 1
+    assert_select "#latency [data-bucket]", PageView::MAX_BUCKETS
+    assert_select "#latency [data-bucket='#{last}'][title^=?]", "#{last * PageView::BUCKET_MS} ms and up"
+  ensure
+    delete_rows(path)
+  end
+
   test "country filter narrows the list to that country and stays in the row links" do
     run   = SecureRandom.hex(4)
     paths = { "SG" => "/filter-sg-#{run}", "MY" => "/filter-my-#{run}" }

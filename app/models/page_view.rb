@@ -64,6 +64,39 @@ class PageView < ApplicationRecord
     rows.sort_by { |row| [ row[:country].to_s, row[:device].to_s ] }
   end
 
+  # Load time in buckets of BUCKET_MS. A country narrows the scan. The chart
+  # draws at most MAX_BUCKETS bars: the last one holds every slower view, so
+  # one outlier cannot stretch it.
+  BUCKET_MS   = 100
+  MAX_BUCKETS = 30
+
+  def self.latency_histogram_sql(country: nil)
+    "SELECT FLOOR(latency_ms / #{BUCKET_MS}) AS bucket, COUNT(*) AS n " \
+    "FROM page_views#{country_filter(country)} GROUP BY bucket ORDER BY bucket"
+  end
+
+  # Views per bucket, the bucket as the index, empty buckets included.
+  def self.latency_histogram(country: nil)
+    counts = Hash.new(0)
+    connection.select_rows(latency_histogram_sql(country: country)).each do |bucket, n|
+      counts[[ bucket.to_i, MAX_BUCKETS - 1 ].min] += n.to_i
+    end
+    counts.empty? ? [] : (0..counts.keys.max).map { |bucket| counts[bucket] }
+  end
+
+  # One query per percentile. With two approx_percentile calls on one column
+  # in one SELECT, NodeDB returns the last call's value for both.
+  def self.percentile_sql(fraction, country: nil)
+    "SELECT approx_percentile(latency_ms, #{Float(fraction)}) FROM page_views#{country_filter(country)}"
+  end
+
+  # nil when no view matches.
+  def self.percentile(fraction, country: nil)
+    connection.select_value(percentile_sql(fraction, country: country))&.to_f
+  end
+
+  def self.country_filter(country) = country ? " WHERE country = #{connection.quote(country)}" : ""
+
   # Views over SLOW_MS: a filtered scan.
   def self.slow_count
     connection.select_value(SLOW_SQL).to_i
