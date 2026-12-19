@@ -64,8 +64,11 @@ class PageView < ApplicationRecord
     rows.sort_by { |row| [ row[:country].to_s, row[:device].to_s ] }
   end
 
-  # Load time in buckets of BUCKET_MS. A country narrows the scan.
-  BUCKET_MS = 100
+  # Load time in buckets of BUCKET_MS. A country narrows the scan. The chart
+  # draws at most MAX_BUCKETS bars: the last one holds every slower view, so
+  # one outlier cannot stretch it.
+  BUCKET_MS   = 100
+  MAX_BUCKETS = 30
 
   def self.latency_histogram_sql(country: nil)
     "SELECT FLOOR(latency_ms / #{BUCKET_MS}) AS bucket, COUNT(*) AS n " \
@@ -74,8 +77,11 @@ class PageView < ApplicationRecord
 
   # Views per bucket, the bucket as the index, empty buckets included.
   def self.latency_histogram(country: nil)
-    counts = connection.select_rows(latency_histogram_sql(country: country)).to_h { |bucket, n| [ bucket.to_i, n.to_i ] }
-    counts.empty? ? [] : (0..counts.keys.max).map { |bucket| counts.fetch(bucket, 0) }
+    counts = Hash.new(0)
+    connection.select_rows(latency_histogram_sql(country: country)).each do |bucket, n|
+      counts[[ bucket.to_i, MAX_BUCKETS - 1 ].min] += n.to_i
+    end
+    counts.empty? ? [] : (0..counts.keys.max).map { |bucket| counts[bucket] }
   end
 
   # One query per percentile. With two approx_percentile calls on one column

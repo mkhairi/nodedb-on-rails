@@ -27,7 +27,7 @@ class PageViewsControllerTest < ActionDispatch::IntegrationTest
     counts = PageView.latency_histogram
     assert_operator counts[1], :>=, 2
     assert_select "#latency [data-bucket]", counts.size
-    assert_select "#latency [data-bucket='1'][title=?]", "100 to 199 ms: #{counts[1]} views"
+    assert_select "#latency [data-bucket='1'][title=?]", "100 to under 200 ms: #{counts[1]} views"
     [ PageView.latency_histogram_sql, PageView.percentile_sql(0.5), PageView.percentile_sql(0.95) ].each do |sql|
       assert_includes response.body, CGI.escapeHTML(sql)
     end
@@ -39,14 +39,28 @@ class PageViewsControllerTest < ActionDispatch::IntegrationTest
 
     views = PageView.by_country_device.group_by { |row| row[:country] }.transform_values { |rows| rows.sum { |row| row[:views] } }
     views.each do |country, n|
-      assert_select "#countries a[href=?][data-turbo-frame=_top]", page_views_path(country: country), text: /#{country}.*#{n}/m
+      assert_select "#countries a[href=?][data-turbo-frame=_top]", page_views_path(country: country), text: /#{country}.*#{n.to_fs(:delimited)}/m
     end
 
     get page_views_path(country: "ID")
     assert_select "#latency h3", text: /ID/
     assert_select "#latency [data-bucket]", PageView.latency_histogram(country: "ID").size
-    assert_select "#countries a[aria-current=page]", text: /ID/
+    assert_operator PageView.latency_histogram(country: "ID").sum, :<, counts.sum
+    assert_select "#countries a[aria-current=page]", count: 1, text: /ID/
     assert_nil PageView.percentile(0.5, country: "ZZ")
+  ensure
+    delete_rows(path)
+  end
+
+  # A view of 999,999 ms passes validation. The last bucket holds it, so the
+  # chart keeps MAX_BUCKETS bars.
+  test "a very slow view lands in the last bucket instead of stretching the chart" do
+    path = "/slow-#{SecureRandom.hex(4)}"
+    PageView.create!(id: "t_pv_#{path[6..]}", path: path, country: "SG", device: "desktop", latency_ms: 999_999, bytes: 1)
+    get page_views_path
+    last = PageView::MAX_BUCKETS - 1
+    assert_select "#latency [data-bucket]", PageView::MAX_BUCKETS
+    assert_select "#latency [data-bucket='#{last}'][title^=?]", "#{last * PageView::BUCKET_MS} ms and up"
   ensure
     delete_rows(path)
   end
