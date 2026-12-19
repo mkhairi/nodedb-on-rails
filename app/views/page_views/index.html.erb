@@ -3,6 +3,45 @@
       scenario: "A product team logs one row per page view: path, country, device, load time and bytes sent. Nobody reads single rows, so the page asks aggregate questions such as views per country and load time per path. Columnar storage reads only the columns a query names, so each scan skips the rest. Open a path for its load time per country and device.",
       features: ["columnar engine", "GROUP BY", "COUNT / SUM / AVG", "MIN / MAX", "filtered scan"]
     } do %>
+  <section class="space-y-3" id="latency">
+    <h3 class="text-sm font-medium">Load time, <%= @country || "all countries" %> <span class="font-normal text-muted-foreground">views per <%= PageView::BUCKET_MS %> ms, slow ones in red</span></h3>
+    <pre><code><%= [ PageView.latency_histogram_sql(country: @country), PageView.percentile_sql(0.5, country: @country), PageView.percentile_sql(0.95, country: @country) ].join("\n") %></code></pre>
+    <% if @histogram.any? %>
+      <% top, span = @histogram.max, @histogram.size * PageView::BUCKET_MS %>
+      <div class="relative mt-6 flex h-32 items-end gap-px border-b" role="img"
+           aria-label="<%= pluralize(@histogram.sum, "view") %> from 0 to <%= span %> ms<%= ", p50 #{@p50.round} ms, p95 #{@p95.round} ms" if @p50 && @p95 %>">
+        <% @histogram.each_with_index do |n, bucket| %>
+          <% low = bucket * PageView::BUCKET_MS %>
+          <div class="flex-1 rounded-t-sm <%= low >= PageView::SLOW_MS ? "bg-destructive/70" : "bg-foreground/70" %>" style="height: <%= (n * 100.0 / top).round(2) %>%"
+               data-bucket="<%= bucket %>" title="<%= low %> to <%= low + PageView::BUCKET_MS - 1 %> ms: <%= pluralize(n, "view") %>"></div>
+        <% end %>
+        <% { "p50" => @p50, "p95" => @p95 }.compact.each do |name, ms| %>
+          <% left = (ms * 100 / span).round(2) %>
+          <div class="absolute inset-y-0 border-l border-dashed border-foreground" style="left: <%= left %>%" data-percentile="<%= name %>">
+            <span class="absolute -top-5 whitespace-nowrap font-mono text-xs <%= left > 60 ? "right-1" : "left-1" %>"><%= name %> <%= ms.round %> ms</span>
+          </div>
+        <% end %>
+      </div>
+      <div class="flex justify-between font-mono text-xs text-muted-foreground"><span>0 ms</span><span><%= span %> ms</span></div>
+      <p class="text-sm text-muted-foreground">Half the views loaded faster than p50, and 95 in 100 faster than p95. Each percentile is its own query.</p>
+    <% end %>
+  </section>
+  <section class="space-y-3" id="countries">
+    <h3 class="text-sm font-medium">Views per country <span class="font-normal text-muted-foreground">a bar narrows the list to its country</span></h3>
+    <% views = @by_country.group_by { |row| row[:country] }.transform_values { |rows| rows.sum { |row| row[:views] } } %>
+    <ul class="space-y-1">
+      <% views.each do |country, n| %>
+        <li>
+          <%= link_to page_views_path(country: country), data: { turbo_frame: "_top" }, "aria-current": ("page" if country == @country),
+                class: "flex items-center gap-3 rounded-md px-2 py-1 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-foreground aria-[current=page]:bg-muted pointer-coarse:min-h-11" do %>
+            <span class="w-8 font-mono"><%= country %></span>
+            <span class="h-2 flex-1 rounded-full bg-foreground/10"><span class="block h-full rounded-full bg-foreground" style="width: <%= (n * 100.0 / views.values.max).round(2) %>%"></span></span>
+            <span class="w-12 text-end font-mono tabular-nums"><%= number_with_delimiter(n) %></span>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  </section>
   <section class="space-y-3" id="by-country">
     <h3 class="text-sm font-medium">Views, load time and bytes per country and device</h3>
     <pre><code><%= PageView::BY_COUNTRY_DEVICE_SQL %></code></pre>
