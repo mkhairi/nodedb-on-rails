@@ -1,7 +1,7 @@
 require "test_helper"
 
-# KV engine page. Each test that writes uses keys under its own prefix and
-# removes them.
+# KV engine page. A test that writes a key uses its own prefix and removes the
+# key. The counter tests write the shared page-view counter.
 class KvSessionsControllerTest < ActionDispatch::IntegrationTest
   setup do
     skip_if_daemon_down!
@@ -44,7 +44,10 @@ class KvSessionsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#value pre", text: /"b": \[\n/
     assert_select "#detail .query-line code", text: "SELECT key, value FROM \"kv_sessions\" WHERE key = '#{key}' LIMIT 1"
     assert_select "#overwrite form[data-turbo-frame=_top] input[name=key][value='#{key}']"
-    assert_select "form[action='#{kv_session_path(key: key)}'][data-turbo-frame=_top] input[name=_method][value=delete]"
+    assert_select "#overwrite label[for=overwrite-value]", 1
+    assert_select "#overwrite textarea#overwrite-value[name=value]", 1
+    assert_select "[id=value]", 1
+    assert_select "form[action='#{key_path(key)}'][data-turbo-frame=_top] input[name=_method][value=delete]"
     refute_select "#counter-step"
   end
 
@@ -55,16 +58,37 @@ class KvSessionsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#counter-step form[data-turbo-frame=_top]", 2
 
     post incr_kv_session_path(key: key), params: { by: "-1" }
-    assert_redirected_to kv_session_path(key: key)
+    assert_redirected_to key_path(key)
     assert_equal "4", KvSession.kv_get(key)
     post incr_kv_session_path(key: key), params: { by: "7" }
     assert_equal "5", KvSession.kv_get(key) # any step but -1 counts as +1
   end
 
-  test "a key that is not set shows the missing pane" do
+  test "a key that is not set shows the missing pane with the key" do
     get kv_session_path(key: "#{@prefix}:none")
     assert_response :not_found
     assert_split detail: /No key has this id/
+    assert_select "#detail p code", text: "#{@prefix}:none"
+  end
+
+  test "the All count holds every key, and a prefix no key holds reads as All" do
+    write "#{@prefix}:a", "1"
+    write "plain#{@prefix}", "2"
+    get kv_sessions_path(prefix: "none#{@prefix}")
+    total = KvSession.count
+    assert_select "#prefix-filter a[aria-current=page]", text: /All\s+#{total}/
+    assert_select "#list-pane .query-line", text: /#{total} rows/
+    assert_select row(kv_session_path(key: "plain#{@prefix}")), 1
+  end
+
+  test "a prefix link escapes the prefix, and a leading colon is no prefix" do
+    write "#{@prefix}&50%:x", "1"
+    write ":#{@prefix}", "2"
+    get kv_sessions_path
+    assert_select "#prefix-filter a[href='?#{{ prefix: "#{@prefix}&50%" }.to_query}']"
+    assert_select "#prefix-filter a", text: /\A\s*\d/, count: 0
+    get kv_sessions_path(prefix: "#{@prefix}&50%")
+    assert_select "#prefix-filter a[aria-current=page]", text: /#{Regexp.escape("#{@prefix}&50%")}/
   end
 
   test "a key with a slash, dot or space round-trips through its URL" do
@@ -74,7 +98,7 @@ class KvSessionsControllerTest < ActionDispatch::IntegrationTest
     get kv_session_path(key: key)
     assert_select "#detail h2", text: key
     post incr_kv_session_path(key: "#{@prefix}:a/n")
-    assert_redirected_to kv_session_path(key: "#{@prefix}:a/n")
+    assert_redirected_to key_path("#{@prefix}:a/n")
     @keys << "#{@prefix}:a/n"
     assert_equal "1", KvSession.kv_get("#{@prefix}:a/n")
   end
@@ -90,7 +114,7 @@ class KvSessionsControllerTest < ActionDispatch::IntegrationTest
     key = "#{@prefix}:ttl"
     @keys << key
     post kv_sessions_path, params: { key: key, value: "short lived", ttl: 1 }
-    assert_redirected_to kv_session_path(key: key)
+    assert_redirected_to key_path(key)
     assert_match(/expires in 1 seconds/, flash[:notice])
 
     # Poll with the query cache off: expiry is not a write, so a cached
@@ -103,14 +127,24 @@ class KvSessionsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "POST /kv_sessions refuses a blank key or a non-positive ttl and keeps the values" do
-    { { key: "", value: "v", ttl: "" } => /Key required/, { key: "#{@prefix}:bad", value: "v", ttl: "0" } => /positive/ }.each do |fields, message|
+    { { key: " ", value: "v\nw", ttl: "" } => /Key required/, { key: "#{@prefix}:bad", value: "v\nw", ttl: "0" } => /positive/ }.each do |fields, message|
       post kv_sessions_path, params: fields
-      assert_redirected_to new_kv_session_path(fields)
-      follow_redirect!
-      assert_match message, flash[:alert]
-      assert_select "#detail textarea[name=value]", text: "v"
+      assert_response :unprocessable_entity
+      assert_split detail: /Set a key/
+      assert_match message, response.body
+      assert_select "#detail input[name=key][value='#{fields[:key]}']"
+      assert_select "#detail textarea[name=value]", text: "v\nw"
     end
     assert_nil KvSession.kv_get("#{@prefix}:bad")
+  end
+
+  test "an overwrite keeps the key as typed, edge spaces included" do
+    key = " #{@prefix}:pad "
+    @keys << key
+    post kv_sessions_path, params: { key: key, value: "x" }
+    assert_redirected_to key_path(key)
+    assert_equal "x", KvSession.kv_get(key)
+    assert_nil KvSession.kv_get(key.strip)
   end
 
   test "DELETE /kv_sessions/:key removes the key and returns to the list" do
@@ -136,6 +170,8 @@ class KvSessionsControllerTest < ActionDispatch::IntegrationTest
 
     post hit_kv_sessions_path, params: { pane: "about" }
     assert_redirected_to kv_sessions_path(pane: "about")
+    post rate_reset_kv_sessions_path, params: { user: "u42", pane: "about" }
+    assert_redirected_to kv_sessions_path(user: "u42", pane: "about")
   end
 
   test "POST /kv_sessions/rate_check allows the budget, then blocks" do
@@ -159,6 +195,10 @@ class KvSessionsControllerTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+  def key_path(key, **params)
+    kv_session_path(key: key, trailing_slash: true, **params)
+  end
 
   def write(key, value)
     @keys << key

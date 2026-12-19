@@ -55,9 +55,10 @@ Rails.application.routes.draw do
     end
   end
 
-  # KV engine demo. The key is the id: a dot stays in it, and a slash
-  # travels as %2F, so any key has a URL. No format suffix.
-  resources :kv_sessions, only: %i[index show new create destroy], param: :key, constraints: { key: /.+/ }, format: false do
+  # KV engine demo. The key is the rest of the URL: a dot stays in it, and a
+  # slash travels as %2F. A key named new, . or .. has no pane. A constraint
+  # of [^/]+ refuses to generate a URL for a key that holds a slash.
+  resources :kv_sessions, only: %i[index show new create destroy], param: :key, constraints: { key: /.+/ } do
     member do
       post :incr       # KV_INCR by +1 or -1 on a whole-number value
     end

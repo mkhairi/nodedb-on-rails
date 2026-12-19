@@ -49,7 +49,8 @@ Each engine page opens with a use-case panel. It states the scenario, the
 NodeDB features the page uses, and the SQL or ActiveRecord call behind each
 widget.
 
-Articles, Posts, Locations, Social graph, Vector search, CRDT notes, File store,
+Articles, Posts, Locations, Social graph, Vector search, Timeseries, Columnar,
+Array, KV Store, CRDT notes, File store,
 Audit log and Tenants are split pages: the list stays beside the open item, and
 the divider between them moves. The last line of the list and of an open item
 shows the SQL that painted it. Below 1024 px a split page shows one pane at a
@@ -347,8 +348,8 @@ were run on `1cc7e23d5` (2026-12-18), the last on 2026-07-05:
 
 - `scripts/feature_smoke.rb` — **73/73** over pgwire, **73/73** over native
   (every engine end-to-end, including the tenants isolation proof)
-- `rake test:both_transports` — **254 runs, 0 failures, 0 skips** on both legs
-- `rails test:system` — **39 runs, 0 failures, 0 skips** over pgwire, headless
+- `rake test:both_transports` — **257 runs, 0 failures, 0 skips** on both legs
+- `rails test:system` — **41 runs, 0 failures, 0 skips** over pgwire, headless
   Chrome 158
 - Adapter RSpec suite — **253 examples, 0 failures**
 - CRUD walkthrough — all 7 REST verbs pass against a live NodeDB build

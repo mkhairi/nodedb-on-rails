@@ -1,6 +1,6 @@
 <% json = (JSON.parse(@value) rescue nil) %>
-<%= render layout: "shared/detail_header", locals: { back: kv_sessions_path(@filter), esc: true } do %>
-  <%= button_to kv_session_path(key: @key), method: :delete, form: { data: { turbo_frame: "_top", turbo_confirm: "Delete #{@key}?" } },
+<%= render layout: "shared/detail_header", locals: { back: kv_sessions_path(@filter) } do %>
+  <%= button_to key_path(@key), method: :delete, form: { data: { turbo_frame: "_top", turbo_confirm: "Delete #{@key}?" } },
         class: "btn text-destructive pointer-coarse:h-11", data: { variant: "ghost", size: "sm" } do %><i class="ti ti-trash"></i>Delete<% end %>
 <% end %>
 <div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
@@ -17,7 +17,8 @@
     <% if @value.match?(/\A-?\d+\z/) %>
       <section class="space-y-3" id="counter-step">
         <h3 class="text-sm font-medium">Step the number</h3>
-        <pre><code><%= KvSession.incr_sql(@key) %></code></pre>
+        <pre><code><%= KvSession.incr_sql(@key, -1) %>
+<%= KvSession.incr_sql(@key) %></code></pre>
         <div class="flex gap-2">
           <% [ [ "-1", "ti-minus" ], [ "1", "ti-plus" ] ].each do |by, icon| %>
             <%= button_to incr_kv_session_path(key: @key), params: { by: by }, form: { data: { turbo_frame: "_top" } },
@@ -32,8 +33,8 @@
       <%= form_with url: kv_sessions_path, class: "grid items-end gap-2 @md:grid-cols-[1fr_6rem_auto]", data: { turbo_frame: "_top" } do |f| %>
         <%= f.hidden_field :key, value: @key %>
         <div role="group" class="field">
-          <%= f.label :value %>
-          <%= f.text_field :value, value: @value, class: "input font-mono" %>
+          <%= f.label :value, for: "overwrite-value" %>
+          <%= f.text_area :value, value: @value, rows: 2, id: "overwrite-value", class: "textarea font-mono" %>
         </div>
         <div role="group" class="field">
           <%= f.label :ttl, "TTL (s)" %>

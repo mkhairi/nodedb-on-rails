@@ -2,8 +2,8 @@
   <%# A row click swaps only the pane and advances the URL, so a query-only
       link keeps whichever key is open now. %>
   <nav aria-label="Prefix" class="flex flex-wrap gap-1" id="prefix-filter">
-    <% [ [ nil, @prefixes.values.sum ], *@prefixes.sort ].each do |prefix, count| %>
-      <%= link_to (prefix ? "?prefix=#{prefix}" : "?"), "aria-current": ("page" if @prefix == prefix), data: { variant: "outline", size: "sm" },
+    <% [ [ nil, @total ], *@prefixes.sort ].each do |prefix, count| %>
+      <%= link_to (prefix ? "?#{{ prefix: prefix }.to_query}" : "?"), "aria-current": ("page" if @prefix == prefix), data: { variant: "outline", size: "sm" },
             class: "btn px-2 text-xs pointer-coarse:h-11 aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground" do %>
         <%= prefix || "All" %> <span class="font-mono opacity-70"><%= count %></span>
       <% end %>
@@ -12,8 +12,8 @@
 </header>
 <div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
   <% @entries.each do |entry| %>
-    <% icon = { "session" => "ti-user", "counter" => "ti-number" }.fetch(entry.key.split(":", 2).first, "ti-key") %>
-    <%= render "shared/row", href: kv_session_path(@filter.merge(key: entry.key)), current: entry.key == @key,
+    <% icon = { "session" => "ti-user", "counter" => "ti-number" }.fetch(KvSession.prefix_of(entry.key), "ti-key") %>
+    <%= render "shared/row", href: key_path(entry.key, **@filter), current: entry.key == @key,
           icon: tag.i(class: "ti #{icon} shrink-0 text-muted-foreground group-aria-[current=page]:text-foreground", "aria-hidden": true),
           title: entry.key, meta: entry.value.to_s.squish.truncate(60), aside: number_to_human_size(entry.value.to_s.bytesize) %>
   <% end %>
@@ -21,4 +21,4 @@
     <p class="px-3 py-6 text-sm text-muted-foreground">No keys yet. Run <code>bin/rails runner db/seeds.rb</code>.</p>
   <% end %>
 </div>
-<%= render "shared/query_line", sql: KvSession.order(:key).to_sql, rows: @entries.size %>
+<%= render "shared/query_line", sql: KvSession.order(:key).to_sql, rows: @total %>
