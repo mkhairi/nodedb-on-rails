@@ -1,0 +1,4 @@
+<%= render layout: "shared/toolbar", locals: { icon: "ti-broadcast", title: "Order feed", engine: "change stream", about: order_feed_path(@filter.merge(pane: "about")) } do %>
+  <%= button_to order_feed_path, class: "btn pointer-coarse:h-11", title: "Place an order", data: { size: "sm" } do %><i class="ti ti-plus"></i><span class="max-sm:sr-only">Place an order</span><% end %>
+  <%= button_to rush_order_feed_path, class: "btn pointer-coarse:h-11", title: "Rush hour: 50 orders", data: { variant: "outline", size: "sm" } do %><i class="ti ti-bolt"></i><span class="max-sm:sr-only">Rush hour: 50 orders</span><% end %>
+<% end %>

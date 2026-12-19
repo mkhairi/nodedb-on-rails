@@ -1,0 +1,61 @@
+<%= render layout: "shared/detail_header", locals: { back: order_feed_path(@filter), esc: true } do %>
+  <% if @order&.next_status %>
+    <%= button_to advance_order_feed_path, method: :patch, params: { id: @order.id, status: @order.next_status }, form: { data: { turbo_frame: "_top" } },
+          class: "btn pointer-coarse:h-11", data: { variant: "ghost", size: "sm" } do %><i class="ti ti-arrow-right"></i>Move to <%= @order.next_status %><% end %>
+  <% end %>
+<% end %>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <div class="mx-auto w-full max-w-3xl space-y-8 px-6 py-8">
+    <%= render "shared/flash" %>
+    <% if @order %>
+      <div class="space-y-2">
+        <h2 class="font-mono text-2xl font-semibold tracking-tight"><%= @order.id %></h2>
+        <p class="text-sm text-muted-foreground"><%= @order.customer %> · <span class="tabular-nums"><%= number_with_precision(@order.total, precision: 2) %></span> · placed <%= l(@order.placed_at, format: :short) %></p>
+      </div>
+      <ol class="flex flex-wrap items-center gap-2 text-sm" id="steps" aria-label="Status">
+        <% FeedOrder::STATUSES.each_with_index do |status, i| %>
+          <% at = FeedOrder::STATUSES.index(@order.status).to_i %>
+          <li class="flex items-center gap-2">
+            <%= tag.span status, class: "badge", "aria-current": ("step" if i == at), data: { variant: ({ -1 => "secondary", 1 => "outline" }[i <=> at]) }.compact %>
+            <% if i < FeedOrder::STATUSES.size - 1 %><i class="ti ti-chevron-right text-muted-foreground" aria-hidden="true"></i><% end %>
+          </li>
+        <% end %>
+      </ol>
+    <% end %>
+    <% if @error %>
+      <div class="alert" role="alert"><i class="ti ti-alert-circle"></i><h2><%= @error %></h2></div>
+    <% elsif @stations %>
+      <section class="space-y-3" id="deliveries">
+        <h3 class="text-sm font-medium">At each station</h3>
+        <p class="text-sm text-muted-foreground">Each write of the order is one event, and every station receives every event. A receipt counts 2x or more when a station got the event again after a crash or a replay.</p>
+        <div class="grid gap-4 @2xl:grid-cols-3">
+          <% @stations.each do |station| %>
+            <div class="card" id="at-<%= station[:name] %>">
+              <header><h2><%= station[:name].capitalize %></h2></header>
+              <section class="space-y-2 text-sm">
+                <% if station[:waiting].positive? %>
+                  <p>Waiting: <span class="font-semibold"><%= pluralize(station[:waiting], "event") %></span></p>
+                <% end %>
+                <% if station[:receipts].any? %>
+                  <p class="font-medium">Handled</p>
+                  <ul class="space-y-1">
+                    <% station[:receipts].each do |receipt| %>
+                      <li class="flex items-center justify-between gap-2">
+                        <span><code><%= receipt.event_type %></code> <span class="text-muted-foreground"><%= l(receipt.handled_at, format: "%H:%M:%S") %></span></span>
+                        <%= tag.span "#{receipt.deliveries}x", class: "badge", data: { deliveries: true, variant: ("secondary" if receipt.deliveries == 1) }.compact %>
+                      </li>
+                    <% end %>
+                  </ul>
+                <% elsif station[:waiting].zero? %>
+                  <p class="text-muted-foreground">No event of this order is waiting in the next <%= FeedStation::QUEUE_MAX %>, and none is handled.</p>
+                <% end %>
+              </section>
+            </div>
+          <% end %>
+        </div>
+        <p class="text-sm text-muted-foreground">Waiting counts the order's events among the next <%= FeedStation::QUEUE_MAX %> of each queue. The stations work in the use case pane.</p>
+      </section>
+    <% end %>
+  </div>
+</div>
+<%= render "shared/query_line", sql: @sql, rows: @receipts.to_i %>

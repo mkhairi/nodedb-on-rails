@@ -40,6 +40,8 @@ class OrderFeedsControllerTest < ActionDispatch::IntegrationTest
 
   def kitchen = FeedStation.new("kitchen")
 
+  def link(path) = "a[data-turbo-frame=detail][href^='#{path}']"
+
   def receipts(station = "kitchen") = FeedReceipt.where(station: station).to_a
 
   # An event reaches the stream a few milliseconds after its write.
@@ -59,25 +61,79 @@ class OrderFeedsControllerTest < ActionDispatch::IntegrationTest
     follow_redirect!
   end
 
-  test "GET /order_feed shows the orders, the three queues and the use-case panel" do
+  test "GET /order_feed shows the orders beside the use case and the three stations" do
     id = place!(1).first
     get order_feed_path
-    assert_response :success
+    assert_split detail: /Use case/
     assert_select "#use-case pre code", count: 4
     assert_includes response.body, CGI.escapeHTML(kitchen.queue_sql(FeedStation::BATCH))
-    assert_select "#feed #order-#{id}", text: /placed/
-    FeedStation::NAMES.each { |name| assert_select "#station-#{name} [data-waiting]", text: "1" }
+    assert_select "#list-pane #orders #{link(order_feed_order_path(id))}", text: /placed/
+    assert_select "#list-pane [data-controller=feed][data-feed-url-value='#{live_order_feed_path}'] #feed-status"
+    FeedStation::NAMES.each { |name| assert_select "#stations #station-#{name} [data-waiting]", text: "1" }
+    assert_select "#stations form[data-turbo-frame=_top]", count: 9
     assert_select "#sidebar a[aria-current=page]", count: 1, text: /Order feed/
+    [ [ "Place an order", order_feed_path ], [ "Rush hour: 50 orders", rush_order_feed_path ] ].each do |name, path|
+      assert_select "header:has(button[aria-controls=sidebar]) form[action=?] button[title='#{name}']", path, text: name
+    end
     refute_select ".alert"
   end
 
-  test "GET live renders the feed without the layout" do
+  test "GET live sends the rows and the stations as two morph updates" do
     id = place!(1).first
     get live_order_feed_path
     assert_response :success
     refute_includes response.body, "<html"
-    assert_select "#order-#{id}"
-    assert_select "#station-courier [data-waiting]", text: "1"
+    assert_select "turbo-stream[action=update][method=morph]", count: 2
+    assert_select "turbo-stream[target=orders] #{link(order_feed_order_path(id))}"
+    assert_select "turbo-stream[target=orders] a[aria-current]", count: 0
+    assert_select "turbo-stream[target=stations] #station-courier [data-waiting]", text: "1"
+
+    get live_order_feed_path(path: order_feed_order_path(id))
+    assert_select "turbo-stream[target=orders] #{link(order_feed_order_path(id))}[aria-current=page]", 1
+  end
+
+  test "the status filter narrows the rows with query-only links and the poll keeps it" do
+    placed, cooking = place!(2)
+    FeedOrder.advance!(cooking, "cooking")
+    get order_feed_path(status: "cooking")
+    assert_select "#status-filter a[aria-current=page]", text: "cooking"
+    assert_select "#status-filter a[href='?']", text: "All"
+    assert_select "#status-filter a[href='?status=placed']", text: "placed"
+    assert_select "#{row(order_feed_order_path(cooking))}[href$='status=cooking']", 1
+    assert_select row(order_feed_order_path(placed)), 0
+    assert_select "[data-feed-url-value='#{live_order_feed_path(status: "cooking")}']"
+  end
+
+  test "an order opens in the pane with its path through the three stations" do
+    id = place!(1).first
+    station!("process")
+    get order_feed_order_path(id)
+    assert_split detail: /#{id}/
+    assert_select "#{row(order_feed_order_path(id))}[aria-current=page]", 1
+    assert_select "#detail [data-open]"
+    assert_select "#steps [aria-current=step]", text: /placed/
+    assert_select "#at-kitchen [data-deliveries]", text: "1x"
+    assert_select "#at-kitchen", text: /Handled/
+    %w[courier billing].each { |name| assert_select "#at-#{name}", text: /Waiting/ }
+    assert_select "#detail form[data-turbo-frame=_top] input[name=status][value=cooking]"
+    assert_select "#detail .query-line code", text: FeedReceipt.where(order_id: id).order(:handled_at).to_sql
+  end
+
+  test "an order that does not exist shows the missing pane" do
+    get order_feed_order_path("o-00000000")
+    assert_response :not_found
+    assert_split detail: /No order has this id/
+    assert_select "#detail p code", text: "o-00000000"
+  end
+
+  test "a new order and a status change open the order, a station step keeps the use case" do
+    post order_feed_path
+    id = flash[:notice].to_s[/o-\h{8}/]
+    assert_redirected_to order_feed_order_path(id)
+    patch advance_order_feed_path, params: { id: id, status: "cooking" }
+    assert_redirected_to order_feed_order_path(id)
+    post station_order_feed_path, params: { station: "kitchen", step: "process", pane: "about" }
+    assert_redirected_to order_feed_path(pane: "about")
   end
 
   test "POST places one order and rush hour places fifty, each with one event" do

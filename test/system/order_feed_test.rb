@@ -21,6 +21,24 @@ class OrderFeedTest < ApplicationSystemTestCase
     assert_no_browser_errors
   end
 
+  # The list renders once per full load. The poll morphs its rows, so a new
+  # order shows up and the open order keeps its mark.
+  test "the poll adds a new order and keeps the open row marked" do
+    id = FeedOrder.place!(1).first
+    visit "/order_feed"
+    find("#list-pane a[href^='/order_feed/orders/#{id}']").click
+    assert_selector "#detail h2", text: id
+    assert_current_path "/order_feed/orders/#{id}"
+
+    other = FeedOrder.place!(1).first
+    assert_selector "#list-pane a[href^='/order_feed/orders/#{other}']", wait: 5
+    assert_selector "#list-pane a[aria-current=page][href^='/order_feed/orders/#{id}']"
+    assert_selector "#detail h2", text: id
+    assert_no_browser_errors
+  ensure
+    FeedOrder.where(id: [ id, other ].compact).delete_all
+  end
+
   test "leaving the page stops the refresh" do
     visit "/order_feed"
     assert_selector "#feed-status", text: /Last update/, wait: 5
