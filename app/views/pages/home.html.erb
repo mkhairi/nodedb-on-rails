@@ -26,7 +26,7 @@
     demo uses follows. Server features come last, filled and in plain type. %>
 <div class="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
   <% [
-    ["Articles",          articles_path,     "ti-files",           "knowledge base with an editorial workflow: document_strict CRUD, status counts, ALTER COLLECTION ADD COLUMN", "articles",  %w[document_strict], ["schema evolution"]],
+    ["Articles",          articles_path,     "ti-files",           "knowledge base with an editorial workflow: document_strict CRUD, status counts, ALTER COLLECTION ADD COLUMN", "articles",  %w[document_strict], ["schema evolution", "live select"]],
     ["Posts (FTS)",       posts_path,        "ti-search",          "forum search: CREATE FULLTEXT INDEX, BM25-ranked and fuzzy queries, topic facets", "posts",     %w[document_strict fts]],
     ["Locations & Map",   locations_path,    "ti-map-pin",         "edge sites: nearest-site ranking and radius search with ST_Distance", "locations", %w[document_strict spatial]],
     ["Social Graph",      social_nodes_path, "ti-affiliate",       "team follow graph: shortest path, mutual follows, traversal, PageRank", "social",    %w[document_schemaless graph]],

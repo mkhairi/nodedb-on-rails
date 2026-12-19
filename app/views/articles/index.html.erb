@@ -1,11 +1,16 @@
 <%= render layout: "shared/about", locals: {
       title: "Knowledge base with an editorial workflow",
       scenario: "A docs team writes help articles for a developer platform. Each article moves from draft to review to published, and belongs to one section. The collection is document_strict, so every row has the same typed columns, and plain ActiveRecord reads and writes it.",
-      features: ["document_strict", "ALTER COLLECTION ADD COLUMN", "column DEFAULT", "GROUP BY", "DESCRIBE"]
+      features: ["document_strict", "ALTER COLLECTION ADD COLUMN", "column DEFAULT", "GROUP BY", "DESCRIBE", "LIVE SELECT"]
     } do %>
   <section class="space-y-2">
     <h3 class="text-sm font-medium">Workflow filter <span class="font-normal text-muted-foreground">drives the list</span></h3>
     <pre><code><%= @list.to_sql %></code></pre>
+  </section>
+  <section class="space-y-2" id="live-select">
+    <h3 class="text-sm font-medium">Live list <span class="font-normal text-muted-foreground">pushes each change to every open list</span></h3>
+    <pre><code>LIVE SELECT * FROM <%= Article.table_name %></code></pre>
+    <p class="text-sm text-muted-foreground">One server thread holds this subscription on its own pgwire connection. NodeDB sends a change only after the next query on that session, so the thread runs <code>SELECT 1</code> every 0.5 s. A change names the row, so each open list re-reads itself. Writes from psql or any other client show up too.</p>
   </section>
   <div class="grid gap-8 @3xl:grid-cols-2">
     <section class="space-y-2" id="status-counts">
