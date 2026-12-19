@@ -112,6 +112,29 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     pool.singleton_class.remove_method(:with_connection) if pool
   end
 
+  test "GET / names the NodeDB engines behind each demo card" do
+    get root_path
+    assert_response :success
+    {
+      articles_path         => %w[document_strict],
+      posts_path            => %w[document_strict fts],
+      locations_path        => %w[document_strict spatial],
+      social_nodes_path     => %w[document_schemaless graph],
+      metrics_path          => %w[timeseries],
+      page_views_path       => %w[columnar],
+      elevation_grids_path  => %w[array],
+      embeddings_path       => %w[document_schemaless vector],
+      sparse_docs_path      => %w[document_strict sparse],
+      crdt_notes_path       => %w[document_schemaless crdt],
+      kv_sessions_path      => %w[kv],
+      server_info_path      => []
+    }.each do |path, engines|
+      card = css_select("main a.card[href='#{path}']")
+      assert_equal 1, card.size, path
+      assert_equal engines, card.first.css("[data-engine]").map(&:text), path
+    end
+  end
+
   test "GET /docs renders every section anchor" do
     get docs_path
     assert_response :success
