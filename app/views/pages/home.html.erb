@@ -42,7 +42,7 @@
     ["Tenants",           tenants_path,      "ti-building-community", "server-side isolation: tenant-bound users, per-connection scoping", "tenants",   %w[document_strict], ["multi-tenancy"]],
     ["Server info",       server_info_path,  "ti-server",          "connection, migrations, collections, operational SHOW commands", nil,        []]
   ].each do |label, path, icon, blurb, slug, engines, features = []| %>
-    <%= link_to path, class: "card h-full transition-colors hover:bg-muted/50" do %>
+    <%= link_to path, class: "card demo-card h-full hover:bg-muted/50" do %>
       <section>
         <h2 class="mb-1 font-semibold"><i class="ti <%= icon %> mr-2 text-primary"></i><%= label %><% if (n = @counts[slug]) %><span class="badge ml-2 font-normal" data-variant="secondary"><%= number_with_delimiter(n) %> rows</span><% end %></h2>
         <div class="text-muted-foreground text-sm"><%= blurb %></div>

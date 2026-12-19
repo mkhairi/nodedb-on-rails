@@ -22,7 +22,7 @@
       <h2 class="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">NodeDB's engines, through ActiveRecord.</h2>
       <p class="max-w-[60ch] text-muted-foreground">
         Rails 8 → ActiveRecord →
-        <a href="https://github.com/mkhairi/activerecord-nodedb-adapter">activerecord-nodedb-adapter</a>
+        <a href="https://github.com/mkhairi/activerecord-nodedb-adapter" class="underline underline-offset-4">activerecord-nodedb-adapter</a>
         → NodeDB, over pgwire or the native binary protocol. Every page
         writes and reads a real NodeDB collection.
       </p>
@@ -43,7 +43,8 @@
             <dd class="text-2xl font-semibold tabular-nums" data-fact="collections"><%= server[:collections] %></dd>
           </div>
         <% end %>
-        <% if @counts.values.any? %>
+        <%# A failed count would make the total read low, so the stat hides. %>
+        <% if @counts.any? && @counts.values.all? %>
           <div>
             <dt class="text-xs text-muted-foreground">Rows</dt>
             <dd class="text-2xl font-semibold tabular-nums" data-fact="rows"><%= number_with_delimiter(@counts.values.compact.sum) %></dd>
@@ -59,7 +60,7 @@
         <header class="flex items-center justify-between gap-2">
           <h3 class="font-semibold"><i class="ti ti-database mr-2 text-primary"></i>NodeDB server</h3>
           <% if @daemon_up %>
-            <span class="flex items-center gap-1.5 text-sm text-green-600" data-fact="server">
+            <span class="flex items-center gap-1.5 text-sm text-green-700 dark:text-green-400" data-fact="server">
               <span class="relative flex size-2"><span class="absolute inline-flex size-full rounded-full bg-green-500 opacity-75 motion-safe:animate-ping"></span><span class="relative inline-flex size-2 rounded-full bg-green-500"></span></span>online
             </span>
           <% else %>
@@ -68,9 +69,9 @@
         </header>
         <section>
           <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
-            <% if server[:nodedb] %>
+            <% if server[:nodedb] || server[:pg_compat] %>
               <dt class="text-muted-foreground">Version</dt>
-              <dd class="truncate"><code data-fact="nodedb"><%= server[:nodedb] %></code><% if server[:pg_compat] %><span class="text-muted-foreground"> · PG <%= server[:pg_compat] %></span><% end %></dd>
+              <dd class="truncate"><% if server[:nodedb] %><code data-fact="nodedb"><%= server[:nodedb] %></code><% end %><% if server[:pg_compat] %><span class="text-muted-foreground"> · PG <%= server[:pg_compat] %></span><% end %></dd>
             <% end %>
             <dt class="text-muted-foreground">Transport</dt>
             <dd><code data-fact="transport"><%= transport_label %></code></dd>
@@ -86,7 +87,7 @@
             <% end %>
           </dl>
           <% unless @daemon_up %>
-            <p class="mt-3 text-sm text-muted-foreground">Start the daemon, or see <%= link_to "Operating notes", docs_path(anchor: "operating-notes") %>.</p>
+            <p class="mt-3 text-sm text-muted-foreground">Start the daemon, or see <%= link_to "Operating notes", docs_path(anchor: "operating-notes"), class: "underline underline-offset-4" %>.</p>
           <% end %>
         </section>
       </div>

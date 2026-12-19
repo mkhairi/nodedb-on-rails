@@ -1,5 +1,5 @@
 # Intro (root) + in-app docs for the demo. The home page probes the daemon
-# for its version and per-engine row counts, and degrades when it is down:
+# for its hero facts and per-engine row counts, and degrades when it is down:
 # these pages must render even when the daemon is unreachable.
 class PagesController < ApplicationController
   GEMS = %w[nodedb-ruby activerecord-nodedb-adapter pg rails].freeze
@@ -26,9 +26,9 @@ class PagesController < ApplicationController
     @gem_versions = GEMS.index_with { |name| Gem.loaded_specs[name]&.version&.to_s }
     @daemon_up    = daemon_up?
     config        = ActiveRecord::Base.connection_db_config.configuration_hash
-    @endpoint     = "#{config[:host]}:#{config[:port]}/#{config[:database]}"
+    @endpoint     = "#{[ config[:host], config[:port] ].compact.join(":")}/#{config[:database]}"
     # A down daemon skips every probe: no connect timeout per card.
-    @server = @daemon_up ? server_facts(ActiveRecord::Base.connection) : {}
+    @server = (soft { server_facts(ActiveRecord::Base.connection) } if @daemon_up) || {}
     @daemon_version = @server[:nodedb]
     @counts = @daemon_up ? ENGINE_COUNTS.transform_values { |count| soft(&count) } : {}
   end
@@ -59,7 +59,7 @@ class PagesController < ApplicationController
       pg_compat:     version[/\A[\d.]+/],
       round_trip_ms: soft { round_trip_ms(conn) },
       collections:   soft { conn.execute("SHOW COLLECTIONS").to_a.count { |row| !internal.include?(row["name"]) } },
-      memory:        soft { conn.show_memory.then { |rows| { used: rows.sum { |row| row["allocated_bytes"].to_i }, budget: rows.sum { |row| row["limit_bytes"].to_i } } } }
+      memory:        soft { memory_facts(conn.show_memory) }
     }
   end
 
@@ -68,6 +68,14 @@ class PagesController < ApplicationController
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     conn.select_value("SELECT 1")
     ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started) * 1000).round(1)
+  end
+
+  # Nil without a budget: an empty SHOW MEMORY, or a build that renames
+  # the columns. The hero then drops the row.
+  def memory_facts(rows)
+    used   = rows.sum { |row| row["allocated_bytes"].to_i }
+    budget = rows.sum { |row| row["limit_bytes"].to_i }
+    { used: used, budget: budget } if budget.positive?
   end
 
   def soft
