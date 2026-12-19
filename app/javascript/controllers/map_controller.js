@@ -30,19 +30,27 @@ function dot(kind, name) {
   return element
 }
 
-// The radius as a closed ring of 64 points, each `meters` along the sphere
-// from the center. Longitudes stay unwrapped, so a ring across 180 stays
-// whole. A ring around a pole is not a closed loop on the map, so ring()
-// returns null.
-function ring([lat, lon], meters) {
+// The radius edge as 65 points, each `meters` along the sphere from the
+// center. Longitudes stay continuous, so an edge across 180 stays whole.
+// Without a pole inside, the edge is a closed ring and the fill is the
+// ring. With one pole inside, the edge sweeps once around the globe, and
+// the fill closes along the pole. With both poles inside, there is no zone.
+function zone([lat, lon], meters) {
   const rad = Math.PI / 180, d = meters / 6371008.8, φ = lat * rad
-  if (lat + d / rad >= 90 || lat - d / rad <= -90) return null
-  return Array.from({ length: 65 }, (_, i) => {
+  const north = lat + d / rad >= 90, south = lat - d / rad <= -90
+  if (north && south) return null
+  let last
+  const edge = Array.from({ length: 65 }, (_, i) => {
     const θ = (i % 64) / 32 * Math.PI
     const φ2 = Math.asin(Math.sin(φ) * Math.cos(d) + Math.cos(φ) * Math.sin(d) * Math.cos(θ))
-    const λ = Math.atan2(Math.sin(θ) * Math.sin(d) * Math.cos(φ), Math.cos(d) - Math.sin(φ) * Math.sin(φ2))
-    return [lon + λ / rad, φ2 / rad]
+    let λ = Math.atan2(Math.sin(θ) * Math.sin(d) * Math.cos(φ), Math.cos(d) - Math.sin(φ) * Math.sin(φ2)) / rad
+    if (last !== undefined) λ += 360 * Math.round((last - λ) / 360)
+    last = λ
+    return [lon + λ, φ2 / rad]
   })
+  if (!north && !south) return { edge, fill: edge }
+  const pole = north ? 90 : -90
+  return { edge, fill: [...edge, [edge[64][0], pole], [edge[0][0], pole], edge[0]] }
 }
 
 // A map of the sites, a radius map, or a picker for a new site.
@@ -53,7 +61,7 @@ export default class extends Controller {
     this.aborter = new AbortController()
     const { signal } = this.aborter
     this.element.replaceChildren() // a cached page can bring an old canvas
-    this.zone = null
+    this.zone = this.fill = null
     this.lines = []
     const maplibregl = await import(this.libraryValue)
     if (signal.aborted) return // the page went while the library loaded
@@ -102,9 +110,11 @@ export default class extends Controller {
     if (this.map.getSource("zone") || this.map.getSource("lines")) return // a restored style brings them
     const map = this.map, line = themeColor("--foreground"), muted = themeColor("--muted-foreground")
     if (this.zone) {
-      map.addSource("zone", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [this.zone] } } })
+      // The edge draws apart from the fill, so a fill closed along a pole shows no seam.
+      map.addSource("zone", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [this.fill] } } })
+      map.addSource("zone-edge", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: this.zone } } })
       map.addLayer({ id: "zone-fill", type: "fill", source: "zone", paint: { "fill-color": line, "fill-opacity": 0.08 } })
-      map.addLayer({ id: "zone-line", type: "line", source: "zone", paint: { "line-color": line, "line-width": 1.5, "line-dasharray": [2, 2] } })
+      map.addLayer({ id: "zone-line", type: "line", source: "zone-edge", paint: { "line-color": line, "line-width": 1.5, "line-dasharray": [2, 2] } })
     }
     if (this.lines.length) {
       map.addSource("lines", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "MultiLineString", coordinates: this.lines } } })
@@ -160,7 +170,9 @@ export default class extends Controller {
   // double click zooms, so a click waits for it.
   radius(points) {
     const map = this.map, [lat, lon] = this.originValue
-    this.zone = ring(this.originValue, this.metersValue)
+    const radius = zone(this.originValue, this.metersValue)
+    this.zone = radius?.edge ?? null
+    this.fill = radius?.fill ?? null
     this.lines = points.map((point) => [[lon, lat], [point.lon, point.lat]])
     map.on("click", (event) => {
       // A click on a site opens its popup and leaves the center.

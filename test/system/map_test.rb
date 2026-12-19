@@ -112,7 +112,20 @@ class MapTest < ApplicationSystemTestCase
     assert_no_browser_errors(ignore: TILES)
   end
 
-  test "the radius map draws no zone when the ring holds a pole" do
+  # Around London at 5,000 km the radius holds the north pole. The edge
+  # sweeps once around the globe, and the fill closes along the pole.
+  test "a zone around one pole sweeps the globe" do
+    visit "/locations/near?lat=51.5074&lon=-0.1278&meters=5000000"
+    assert_selector "#map .maplibregl-marker.map-origin", count: 1
+    edge = map_value("zone")
+    assert_kind_of Array, edge, "a zone"
+    assert_in_delta 360, edge.first.first - edge.last.first, 1e-6, "the edge sweeps 360 degrees"
+    edge.each { |lon, lat| assert_in_delta 5_000_000, meters_between([ 51.5074, -0.1278 ], [ lat, lon ]), 5_000 }
+    assert_equal [ 90, 90 ], map_value("fill").last(3).first(2).map(&:last), "the fill closes along the pole"
+    assert_no_browser_errors(ignore: TILES)
+  end
+
+  test "the radius map draws no zone when the ring holds both poles" do
     visit "/locations/near?lat=40.7128&lon=-74.006&meters=15000000"
     assert_selector "#map .maplibregl-marker.map-origin", count: 1
     assert_nil map_value("zone")
