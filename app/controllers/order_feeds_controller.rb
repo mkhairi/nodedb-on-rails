@@ -25,19 +25,19 @@ class OrderFeedsController < ApplicationController
     @receipts = receipts.size
     @stations = FeedStation.all.map do |station|
       { name: station.name, receipts: receipts.select { |receipt| receipt.station == station.name },
-        waiting: station.queue.count { |event| event["row_id"] == @order.id } }
+        waiting: station.queue(FeedStation::QUEUE_MAX).count { |event| event["row_id"] == @order.id } }
     end
   rescue => e
     @error = explain(e)
   end
 
-  # The list polls this every 2 s: two morph updates, one for the rows and one
-  # for the stations. Turbo skips a target the page does not show. path is the
-  # page the poll runs on, so the open order keeps its mark.
+  # The list polls this every 2 s: a morph update for the rows, and one for
+  # the stations unless an order is open. path is the page the poll runs on,
+  # so the open order keeps its mark.
   def live
-    load_list
-    load_stations
     @current = params[:path].to_s[%r{\A/order_feed/orders/([^/]+)\z}, 1]
+    load_list
+    load_stations unless @current
     render partial: "live"
   rescue => e
     render plain: explain(e), status: :service_unavailable

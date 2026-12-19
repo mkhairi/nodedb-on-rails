@@ -62,8 +62,8 @@ the right pane. The list of Locations opens the radius map there. Vector search
 does the same for hybrid search. Sparse search is a split page of its own,
 because it has its own docs.
 
-The other engine pages use the full width under the same top bar. A view that
-fills `content_for :toolbar` gets both. Home and Docs keep a readable width.
+Server info uses the full width under the same top bar. A view that fills
+`content_for :toolbar` gets both. Home and Docs keep a readable width.
 
 ## Stack
 

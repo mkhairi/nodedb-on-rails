@@ -1,10 +1,17 @@
 require "application_system_test_case"
 
 class OrderFeedTest < ApplicationSystemTestCase
-  test "the feed refreshes" do
-    visit "/order_feed"
+  include FeedTables
+
+  # A morph sets the attributes the server sends, so the poll must carry
+  # pane=about and must leave an open query line open.
+  test "the feed refreshes and keeps the use case pane and an open query line" do
+    visit "/order_feed?pane=about"
+    find("#list-pane .query-line summary").click
     assert_selector "#feed-status", text: /Last update/, wait: 5
     assert_operator count_requests("/order_feed/live") { sleep 2.5 }, :>=, 1
+    assert_selector "#list-pane details.query-line[open]"
+    assert_selector "#stations input[name=pane][value=about]", count: 9, visible: :all
     assert_no_browser_errors
   end
 
@@ -35,8 +42,6 @@ class OrderFeedTest < ApplicationSystemTestCase
     assert_selector "#list-pane a[aria-current=page][href^='/order_feed/orders/#{id}']"
     assert_selector "#detail h2", text: id
     assert_no_browser_errors
-  ensure
-    FeedOrder.where(id: [ id, other ].compact).delete_all
   end
 
   test "leaving the page stops the refresh" do

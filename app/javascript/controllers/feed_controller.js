@@ -21,6 +21,11 @@ export default class extends Controller {
     this.aborter.abort()
   }
 
+  // The reader opens the query line. The server never renders it open.
+  keepOpen(event) {
+    if (event.detail.attributeName === "open") event.preventDefault()
+  }
+
   async tick() {
     const { signal } = this.aborter
     try {
@@ -35,6 +40,9 @@ export default class extends Controller {
         // keeps the mark.
         const url = new URL(this.urlValue, location.href)
         url.searchParams.set("path", location.pathname)
+        // The use case pane posts pane=about, so the station forms keep it.
+        const pane = new URLSearchParams(location.search).get("pane")
+        if (pane) url.searchParams.set("pane", pane)
         let response, body
         try {
           response = await fetch(url, { signal: request.signal })
@@ -45,7 +53,7 @@ export default class extends Controller {
         }
         signal.throwIfAborted()
         if (!response.ok) throw new Error(body)
-        Turbo.renderStreamMessage(body)
+        Turbo.renderStreamMessage(body.trim())
         this.errors = 0
         this.statusTarget.textContent = `Updates every 2 s. Last update ${new Date().toLocaleTimeString()}.`
       }

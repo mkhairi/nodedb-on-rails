@@ -19,6 +19,7 @@ require "rails/test_help"
 require "socket"
 
 require_relative "support/transport_helpers"
+require_relative "support/feed_tables"
 
 module ActiveSupport
   class TestCase

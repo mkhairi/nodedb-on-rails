@@ -10,8 +10,9 @@
 </header>
 <%# The poll morphs #orders, and the same request morphs #stations when the
     use case pane shows them. %>
-<div class="contents" data-controller="feed" data-feed-url-value="<%= live_order_feed_path(@filter) %>">
-  <div class="contents" id="orders"><%= render "rows" %></div>
-  <p class="shrink-0 border-t px-3 py-1.5 text-xs text-muted-foreground" id="feed-status" data-feed-target="status">Updates every 2 s.</p>
+<div class="contents" data-controller="feed" data-feed-url-value="<%= live_order_feed_path(@filter) %>"
+     data-action="turbo:before-morph-attribute->feed#keepOpen">
+  <p class="shrink-0 border-b px-3 py-1.5 text-xs text-muted-foreground" id="feed-status" data-feed-target="status">Updates every 2 s.</p>
   <p class="sr-only" role="status" id="feed-paused" data-feed-target="paused"></p>
+  <div class="contents" id="orders"><%= render "rows" %></div>
 </div>

@@ -1,7 +1,7 @@
 <div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
   <% @orders.each do |order| %>
     <% icon = { "placed" => "ti-receipt", "cooking" => "ti-flame", "ready" => "ti-package", "delivered" => "ti-circle-check" }.fetch(order.status, "ti-receipt") %>
-    <%= render "shared/row", href: order_feed_order_path(order.id, **@filter), current: order.id == @current,
+    <%= render "shared/row", id: "order-#{order.id}", href: order_feed_order_path(order.id, **@filter), current: order.id == @current,
           icon: tag.i(class: "ti #{icon} shrink-0 text-muted-foreground group-aria-[current=page]:text-foreground", "aria-hidden": true),
           title: order.id, meta: "#{order.customer} · #{order.status}", aside: number_with_precision(order.total, precision: 2) %>
   <% end %>
