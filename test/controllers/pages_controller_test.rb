@@ -71,6 +71,105 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     pool.singleton_class.remove_method(:with_connection) if pool
   end
 
+  test "GET / hero shows the live server and the app" do
+    skip_if_daemon_down!
+    get root_path
+    assert_response :success
+    cfg = ActiveRecord::Base.connection_db_config.configuration_hash
+    internal = ServerInfoController::INTERNAL_COLLECTIONS
+    collections = ActiveRecord::Base.connection.execute("SHOW COLLECTIONS").to_a.count { |row| !internal.include?(row["name"]) }
+    assert_select "#hero" do
+      assert_select "h2", count: 1
+      assert_select "[data-fact=server]", text: /online/
+      assert_select "[data-fact=nodedb]", text: /\A\d+\.\d+\.\d+\z/
+      assert_select "[data-fact=transport]", text: native? ? "native" : "pgwire"
+      assert_select "[data-fact=endpoint]", text: "#{[ cfg[:host], cfg[:port] ].compact.join(":")}/#{cfg[:database]}"
+      assert_select "[data-fact=round-trip]", text: /\A\d+(\.\d)? ms\z/
+      assert_select "[data-fact=memory]", text: /\A[\d.]+ (Bytes?|[KMGT]B) of [\d.]+ [KMGT]B\z/
+      assert_select "[data-fact=collections]", text: collections.to_s
+      assert_select "[data-fact=rows]", text: /\A[\d,]+\z/
+      assert_select "[data-fact=rails]", text: Rails.version
+      assert_select "[data-fact=ruby]", text: RUBY_VERSION
+      assert_select "[data-fact=adapter]", text: Gem.loaded_specs["activerecord-nodedb-adapter"].version.to_s
+    end
+    assert_select "main .sticky .badge", text: /NodeDB \d+\.\d+\.\d+/
+    # The hero holds the versions, so the old Stack card goes.
+    assert_select ".card header h2", text: "Stack", count: 0
+  end
+
+  test "GET / hero keeps the app facts and drops the server numbers when the daemon is down" do
+    pool = ActiveRecord::Base.connection_pool
+    pool.define_singleton_method(:with_connection) { |*| raise ActiveRecord::ConnectionNotEstablished, "down" }
+    get root_path
+    assert_response :success
+    assert_select "#hero [data-fact=server]", text: /unreachable/
+    assert_select "#hero [data-fact=rails]", text: Rails.version
+    assert_select "#hero [data-fact=endpoint]", count: 1
+    # The app counts its demo pages. NodeDB's own engine count differs.
+    assert_select "#hero [data-fact=demos]", text: PagesController::ENGINE_COUNTS.size.to_s
+    %w[nodedb round-trip memory collections rows].each { |fact| assert_select "#hero [data-fact=#{fact}]", count: 0 }
+  ensure
+    pool.singleton_class.remove_method(:with_connection) if pool
+  end
+
+  test "GET / hero drops one fact when its probe raises and keeps the rest" do
+    skip_if_daemon_down!
+    with_show_memory(-> { raise ActiveRecord::StatementInvalid, "stricter build" }) { get root_path }
+    assert_response :success
+    assert_select "#hero [data-fact=memory]", count: 0
+    %w[nodedb round-trip collections].each { |fact| assert_select "#hero [data-fact=#{fact}]", count: 1 }
+  end
+
+  test "GET / hero drops the memory row when SHOW MEMORY reports no budget" do
+    skip_if_daemon_down!
+    with_show_memory(-> { [] }) { get root_path }
+    assert_response :success
+    assert_select "#hero [data-fact=memory]", count: 0
+  end
+
+  test "GET / names the NodeDB engines behind each demo card" do
+    get root_path
+    assert_response :success
+    {
+      articles_path         => %w[document_strict],
+      posts_path            => %w[document_strict fts],
+      locations_path        => %w[document_strict spatial],
+      social_nodes_path     => %w[document_schemaless graph],
+      metrics_path          => %w[timeseries],
+      page_views_path       => %w[columnar],
+      elevation_grids_path  => %w[array],
+      embeddings_path       => %w[document_schemaless vector fts],
+      sparse_docs_path      => %w[document_strict sparse],
+      crdt_notes_path       => %w[document_schemaless crdt],
+      kv_sessions_path      => %w[kv],
+      order_feed_path       => %w[document_strict],
+      audit_logs_path       => %w[document_strict],
+      tenants_path          => %w[document_strict],
+      server_info_path      => []
+    }.each do |path, engines|
+      card = css_select("main a.card[href='#{path}']")
+      assert_equal 1, card.size, path
+      assert_equal engines, card.first.css("[data-engine]").map(&:text), path
+    end
+  end
+
+  test "GET / names the server features a demo card shows" do
+    get root_path
+    {
+      articles_path    => [ "schema evolution" ],
+      order_feed_path  => [ "change stream" ],
+      kv_sessions_path => [ "ttl", "rate limit" ],
+      audit_logs_path  => [ "bitemporal" ],
+      tenants_path     => [ "multi-tenancy" ],
+      metrics_path     => []
+    }.each do |path, features|
+      card = css_select("main a.card[href='#{path}']").first
+      assert_equal features, card.css("[data-feature]").map(&:text), path
+      # A feature badge is no engine badge.
+      assert_empty card.css("[data-engine]").map(&:text) & features, path
+    end
+  end
+
   test "GET /docs renders every section anchor" do
     get docs_path
     assert_response :success
@@ -96,5 +195,20 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select ".card .badge", text: /\d rows/
     assert_match(/NodeDB \d+\.\d+/, response.body)
+  end
+
+  private
+
+  # Swaps the adapter's show_memory for the block's duration.
+  def with_show_memory(body)
+    adapter = ActiveRecord::Base.connection.class
+    adapter.alias_method :show_memory_before_stub, :show_memory
+    adapter.define_method(:show_memory, &body)
+    yield
+  ensure
+    if adapter&.method_defined?(:show_memory_before_stub)
+      adapter.alias_method :show_memory, :show_memory_before_stub
+      adapter.remove_method :show_memory_before_stub
+    end
   end
 end
