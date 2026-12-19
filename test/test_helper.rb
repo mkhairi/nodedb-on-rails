@@ -43,6 +43,8 @@ class ActionDispatch::IntegrationTest
     assert_select ".resizable > #list-pane[id] + [role=separator][aria-controls=list-pane][aria-label]"
     assert_select "turbo-frame#detail[data-turbo-action=advance]", 1
     assert_select "#detail", text: detail
+    # A pane holds no page footer: the links sit under the full-width pages.
+    assert_select "#detail a[href='https://github.com/mkhairi/nodedb-ruby']", 0
   end
 
   # A row of the list pane.
