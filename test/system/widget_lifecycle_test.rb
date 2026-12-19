@@ -2,7 +2,7 @@ require "application_system_test_case"
 
 # Paths that each widget test file does not cover on its own.
 class WidgetLifecycleTest < ApplicationSystemTestCase
-  TILES = /tile\.openstreetmap\.org/
+  TILES = /server\.arcgisonline\.com/
   CONSTRUCT = "new Proxy(value, { construct: (...args) => (window.built++, Reflect.construct(...args)) })".freeze
   LEAFLET_MAP = "new Proxy(value, { get: (target, key) => key === 'map' ? (...args) => (window.built++, target.map(...args)) : target[key] })".freeze
 

@@ -79,13 +79,12 @@ class AppAssetsTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "the radius map gives Leaflet the digested marker paths" do
+  # The markers are CSS dots, so the page gives Leaflet no marker images.
+  test "the map gives Leaflet its digested library and stylesheet" do
     skip_if_daemon_down!
     get "/locations"
     assert_select "head link[rel=stylesheet][href^='/assets/leaflet-']", 1
     assert_select "#map[data-controller=map][data-map-library-value^='/assets/leaflet-']", 1
-    %w[marker-icon.png marker-icon-2x.png marker-shadow.png].each do |name|
-      assert_includes response.body, ActionController::Base.helpers.asset_path("images/#{name}")
-    end
+    assert_select "#map[data-map-icons-value]", 0
   end
 end
