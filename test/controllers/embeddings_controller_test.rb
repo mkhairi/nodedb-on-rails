@@ -216,6 +216,13 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#text-only td", text: title
     assert_select "#vector-only td", text: title
     assert_select "#fused .badge", text: /\Atext #\d+\z/, minimum: 1
+    # A bar per score, relative to the first row. A distance gets no bar.
+    { "fused" => "#fused", "text" => "#text-only" }.each_value do |table|
+      bars = css_select("#{table} tbody meter[aria-hidden=true]")
+      assert_equal css_select("#{table} tbody tr").size, bars.size
+      assert_equal bars.first["max"], bars.first["value"]
+    end
+    assert_select "#vector-only meter", 0
   ensure
     conn.execute("DELETE FROM embeddings WHERE id = #{conn.quote(id)}") rescue nil
   end

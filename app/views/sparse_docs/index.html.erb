@@ -34,7 +34,7 @@
             <tr>
               <td class="text-muted-foreground"><%= i + 1 %></td>
               <td class="whitespace-normal"><%= link_to hit[:title].presence || "(no title)", sparse_doc_path(hit[:id]), class: "underline underline-offset-4" %></td>
-              <td class="text-end font-mono text-xs tabular-nums"><%= number_with_precision(hit[:score], precision: 2) %></td>
+              <td class="text-end font-mono text-xs tabular-nums"><%= score_meter(hit[:score], @hits.first[:score]) %> <%= number_with_precision(hit[:score], precision: 2) %></td>
             </tr>
           <% end %>
           <% if @hits.empty? %><tr><td colspan="3" class="text-muted-foreground">No doc shares a word with this query.</td></tr><% end %>
