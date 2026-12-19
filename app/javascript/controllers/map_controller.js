@@ -17,6 +17,9 @@ function themeColor(name) {
   return `rgb(${r}, ${g}, ${b})`
 }
 
+// MapLibre throws on a latitude past a pole, and the model stores any number.
+const latitude = (value) => Math.max(-90, Math.min(90, value))
+
 // A site as a dot. The CSS draws it on the inner span.
 function dot(kind, name) {
   const element = document.createElement("div")
@@ -29,7 +32,8 @@ function dot(kind, name) {
 
 // The radius as a closed ring of 64 points, each `meters` along the sphere
 // from the center. Longitudes stay unwrapped, so a ring across 180 stays
-// whole. A ring that holds a pole has no such shape, so it is null.
+// whole. A ring around a pole is not a closed loop on the map, so ring()
+// returns null.
 function ring([lat, lon], meters) {
   const rad = Math.PI / 180, d = meters / 6371008.8, φ = lat * rad
   if (lat + d / rad >= 90 || lat - d / rad <= -90) return null
@@ -95,6 +99,7 @@ export default class extends Controller {
   }
 
   draw() {
+    if (this.map.getSource("zone") || this.map.getSource("lines")) return // a restored style brings them
     const map = this.map, line = themeColor("--foreground"), muted = themeColor("--muted-foreground")
     if (this.zone) {
       map.addSource("zone", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [this.zone] } } })
@@ -120,12 +125,15 @@ export default class extends Controller {
       const element = document.createElement("div")
       element.className = "map-origin"
       element.title = this.hasMetersValue ? "Center" : "User"
+      element.setAttribute("role", "img")
+      element.setAttribute("aria-label", element.title)
       new Marker({ element }).setLngLat([origin[1], origin[0]]).addTo(map)
       spots.push([origin[1], origin[0]])
     }
     spots.push(...points.map((point) => {
       // The map repeats the world. Take the copy of the site nearest to the center.
       if (this.hasMetersValue) point.lon += 360 * Math.round((origin[1] - point.lon) / 360)
+      point.lat = latitude(point.lat)
       const link = document.createElement("a")
       link.href = `/locations/${encodeURIComponent(point.id)}`
       link.textContent = point.name || "(unnamed)" // text: a name is not markup
@@ -179,8 +187,10 @@ export default class extends Controller {
   pick(signal) {
     const map = this.map, form = document.getElementById("location-form")
     const lat = form.elements["location[lat]"], lon = form.elements["location[lon]"]
-    const marker = new this.maplibregl.Marker({ element: dot("map-dot-focus", "new site"), draggable: true })
-      .setLngLat([+lon.value, +lat.value]).addTo(map)
+    const element = dot("map-dot-focus", "new site")
+    element.setAttribute("role", "img")
+    const marker = new this.maplibregl.Marker({ element, draggable: true })
+      .setLngLat([+lon.value, latitude(+lat.value)]).addTo(map)
     const write = (at) => {
       at = at.wrap()
       marker.setLngLat(at)
@@ -188,9 +198,11 @@ export default class extends Controller {
       lon.value = at.lng.toFixed(6)
     }
     marker.on("dragend", () => write(marker.getLngLat()))
-    map.on("click", (event) => write(event.lngLat))
+    map.on("click", (event) => {
+      if (!event.originalEvent.target.closest(".maplibregl-marker")) write(event.lngLat) // a click on the dot is no move
+    })
     form.addEventListener("change", () => {
-      if (!lat.value || !lon.value) return
+      if (!lat.value || !lon.value || Math.abs(+lat.value) > 90) return
       marker.setLngLat([+lon.value, +lat.value])
       map.panTo(marker.getLngLat())
     }, { signal })

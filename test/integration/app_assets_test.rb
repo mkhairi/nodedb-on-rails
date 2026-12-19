@@ -40,8 +40,10 @@ class AppAssetsTest < ActionDispatch::IntegrationTest
       get helpers.asset_path(name)
       assert_response :success, name
     end
-    get helpers.asset_path("maplibre-gl.js")
-    assert_equal "text/javascript", response.media_type # a module import needs a JavaScript type
+    %w[maplibre-gl.js maplibre-gl-worker.js].each do |name|
+      get helpers.asset_path(name)
+      assert_equal "text/javascript", response.media_type, name # a module and a module worker need a JavaScript type
+    end
   end
 
   test "the built CSS holds the classes that engine_color builds" do

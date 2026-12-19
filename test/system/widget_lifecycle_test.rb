@@ -5,13 +5,18 @@ class WidgetLifecycleTest < ApplicationSystemTestCase
   TILES = /tiles\.openfreemap\.org/
   CONSTRUCT = "new Proxy(value, { construct: (...args) => (window.built++, Reflect.construct(...args)) })".freeze
   # MapLibre is a module, with no global to wrap. A map it builds asks its
-  # canvas for a WebGL context, so count those.
+  # canvas for a WebGL context, so count those. The fetch ends before the
+  # module runs, so a second import of it marks when the module has run.
   WEBGL = <<~JS.freeze
     const getContext = HTMLCanvasElement.prototype.getContext
     HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
       if (/webgl/.test(kind)) window.built++
       return getContext.call(this, kind, ...rest)
     }
+    document.addEventListener("turbo:load", () => {
+      const map = document.querySelector("#map")
+      if (map) import(map.dataset.mapLibraryValue).then(() => setTimeout(() => { window.libraryRan = true }))
+    }, { once: true })
   JS
   MAPLIBRE = "performance.getEntriesByType('resource').some((entry) => /\\/assets\\/maplibre-gl-(?!worker)[^/]*\\.js$/.test(entry.name))".freeze
 
@@ -20,7 +25,7 @@ class WidgetLifecycleTest < ApplicationSystemTestCase
   end
 
   test "a map removed before MapLibre loads draws nothing" do
-    assert_nothing_built "/locations", remove: "#map", trap: WEBGL, loaded: MAPLIBRE
+    assert_nothing_built "/locations", remove: "#map", trap: WEBGL, fetched: MAPLIBRE, loaded: "window.libraryRan === true"
   end
 
   test "a vector space removed before the 3D library loads draws nothing" do
@@ -64,11 +69,10 @@ class WidgetLifecycleTest < ApplicationSystemTestCase
   private
 
   # Visits path through Turbo with 1500 ms latency and removes the widget at
-  # turbo:load, while its library is still on the way. The setter on the
-  # library global wraps it, so window.built counts the widgets built.
-  # A global library is trapped as it loads, so its constructor counts
-  # builds. Pass trap and loaded for a library without a global.
-  def assert_nothing_built(path, remove:, global: nil, wrap: nil, trap: nil, loaded: "!!window[#{global.to_json}]")
+  # turbo:load, while its library is still on the way. A global library is
+  # trapped as it loads, so its constructor counts builds. Pass trap,
+  # fetched and loaded for a library without a global.
+  def assert_nothing_built(path, remove:, global: nil, wrap: nil, trap: nil, loaded: "!!window[#{global.to_json}]", fetched: loaded)
     visit "/docs"
     browser = page.driver.browser
     browser.execute_cdp("Network.setCacheDisabled", cacheDisabled: true)
@@ -79,7 +83,7 @@ class WidgetLifecycleTest < ApplicationSystemTestCase
       #{trap || "Object.defineProperty(window, #{global.to_json}, { configurable: true, get: () => library, set: (value) => { library = #{wrap} } })"}
       document.addEventListener("turbo:load", () => {
         if (location.pathname !== #{path.to_json}) return
-        window.removedEarly = !(#{loaded})
+        window.removedEarly = !(#{fetched})
         document.querySelector(#{remove.to_json}).remove()
       })
       Turbo.visit(#{path.to_json})

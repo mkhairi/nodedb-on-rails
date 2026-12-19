@@ -19,6 +19,21 @@ class MapTest < ApplicationSystemTestCase
     assert_no_browser_errors(ignore: TILES)
   end
 
+  # The model checks only that lat is a number. MapLibre throws on a
+  # latitude past a pole, which stopped the whole map.
+  test "a site stored past a pole still draws on the map" do
+    site = Location.create!(id: "map_pole_#{SecureRandom.hex(4)}", name: "Past the pole", lat: 95.0, lon: 10.0)
+    visit "/locations"
+    sites = JSON.parse(find("#map")["data-map-points-value"]).size
+    # Mercator ends near 85 degrees, so the dot is drawn but out of view.
+    assert_selector "#map .maplibregl-marker.map-dot", count: sites, visible: :all
+    assert_selector "#map .maplibregl-marker.map-dot[title='Past the pole']", count: 1, visible: :all
+    assert live_map?, "no live map"
+    assert_no_browser_errors(ignore: TILES)
+  ensure
+    site&.destroy
+  end
+
   test "a site opens in the pane with one MapLibre and the other markers dimmed" do
     visit "/locations"
     points = JSON.parse(find("#map")["data-map-points-value"])
@@ -30,7 +45,7 @@ class MapTest < ApplicationSystemTestCase
     assert_selector "#map .maplibregl-marker.map-dot", count: points.size, visible: :all
     assert_selector "#map .maplibregl-marker.map-dot.map-dot-dim", count: points.size - 1, visible: :all
     assert_selector "#map .maplibregl-marker.map-dot-focus", count: 1, visible: :all
-    # The frame visit takes the module from the module map, not the network.
+    # The module loads once: a frame visit takes it from the module map.
     assert_equal 1, evaluate_script(<<~JS)
       performance.getEntriesByType("resource").filter((entry) => /\\/assets\\/maplibre-gl-(?!worker)[^/]*\\.js$/.test(entry.name)).length
     JS
@@ -65,10 +80,12 @@ class MapTest < ApplicationSystemTestCase
     first = evaluate_script("document.documentElement.classList.contains('dark')") ? "dark" : "positron"
     other = first == "dark" ? "positron" : "dark"
     assert_equal "https://tiles.openfreemap.org/styles/#{first}", map_value("styleUrl")
+    # Record what the map gets, without the network.
+    on_map("map.setStyle = (...args) => (window.styles ||= []).push(args)")
     execute_script("nodedbTheme.toggle()")
-    assert_equal "https://tiles.openfreemap.org/styles/#{other}", map_value("styleUrl")
     execute_script("nodedbTheme.toggle()")
-    assert_equal "https://tiles.openfreemap.org/styles/#{first}", map_value("styleUrl")
+    assert_equal [ [ "https://tiles.openfreemap.org/styles/#{other}", { "diff" => false } ],
+                   [ "https://tiles.openfreemap.org/styles/#{first}", { "diff" => false } ] ], evaluate_script("window.styles")
     assert_no_browser_errors(ignore: TILES)
   end
 
@@ -82,6 +99,19 @@ class MapTest < ApplicationSystemTestCase
     assert_no_browser_errors(ignore: TILES)
   end
 
+  # A style load replaces every layer. An inline empty style loads without
+  # the network, so each load must draw the zone and the lines again.
+  test "each style load draws the zone and the lines again" do
+    visit "/locations/near?lat=40.7128&lon=-74.006&meters=5000000"
+    assert_selector "#map .maplibregl-marker.map-origin", count: 1
+    2.times do
+      on_map("map.setStyle({ version: 8, sources: {}, layers: [] }, { diff: false })")
+      page.document.synchronize(5) { raise Capybara::ExpectationNotMet unless on_map("return !!map.getLayer('zone-line') && !!map.getLayer('lines')") }
+      assert_match(/\Argb\(/, map_value("map.getPaintProperty('zone-line', 'line-color')"))
+    end
+    assert_no_browser_errors(ignore: TILES)
+  end
+
   test "the radius map draws no zone when the ring holds a pole" do
     visit "/locations/near?lat=40.7128&lon=-74.006&meters=15000000"
     assert_selector "#map .maplibregl-marker.map-origin", count: 1
@@ -91,7 +121,7 @@ class MapTest < ApplicationSystemTestCase
 
   test "a click on the new site map writes the place into the form" do
     visit "/locations/new"
-    assert_selector "#map .maplibregl-marker.map-dot.map-dot-focus[title='new site']", count: 1
+    assert_selector "#map .maplibregl-marker.map-dot.map-dot-focus[role=img][title='new site']", count: 1
     find("#map").click(x: 60, y: 60)
     assert_field "location[lat]", with: /\A-?\d+\.\d{6}\z/
     assert_field "location[lon]", with: /\A-?\d+\.\d{6}\z/
@@ -103,6 +133,11 @@ class MapTest < ApplicationSystemTestCase
   # A property of the map controller on #map, read through the Stimulus app.
   def map_value(name)
     evaluate_script("Stimulus.getControllerForElementAndIdentifier(document.getElementById('map'), 'map')?.#{name}")
+  end
+
+  # Runs js with `map` bound to the MapLibre map on #map.
+  def on_map(js)
+    execute_script("const map = Stimulus.getControllerForElementAndIdentifier(document.getElementById('map'), 'map').map; #{js}")
   end
 
   def live_map?
