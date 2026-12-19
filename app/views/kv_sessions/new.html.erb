@@ -1,0 +1,19 @@
+<%= render "shared/form_header", back: kv_sessions_path(@filter), heading: "Set a key", form: "kv-form" %>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <%= form_with url: kv_sessions_path, id: "kv-form", class: "mx-auto w-full max-w-3xl space-y-6 px-6 py-8", data: { turbo_frame: "_top" } do |f| %>
+    <%= render "shared/flash" %>
+    <p class="text-sm text-muted-foreground">A key that exists is overwritten. With a TTL, NodeDB drops the key when the time runs out.</p>
+    <div role="group" class="field">
+      <%= f.label :key %>
+      <%= f.text_field :key, value: @entry[:key], placeholder: "session:u42", required: true, autofocus: true, class: "input font-mono" %>
+    </div>
+    <div role="group" class="field">
+      <%= f.label :value %>
+      <%= f.text_area :value, value: @entry[:value], rows: 4, class: "textarea font-mono" %>
+    </div>
+    <div role="group" class="field max-w-40">
+      <%= f.label :ttl, "TTL (s)" %>
+      <%= f.number_field :ttl, value: @entry[:ttl], min: 1, placeholder: "none", class: "input" %>
+    </div>
+  <% end %>
+</div>

@@ -1,0 +1,5 @@
+<%= render layout: "shared/toolbar", locals: { icon: "ti-key", title: "KV Store", engine: "kv", about: kv_sessions_path(@filter.merge(pane: "about")) } do %>
+  <%= link_to new_kv_session_path(@filter), class: "btn pointer-coarse:h-11", data: { turbo_frame: "detail", size: "sm" } do %>
+    <i class="ti ti-plus"></i><span class="max-sm:sr-only">Set key</span>
+  <% end %>
+<% end %>

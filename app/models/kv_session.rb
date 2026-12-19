@@ -9,6 +9,17 @@ class KvSession < ApplicationRecord
   RATE_LIMIT  = 5
   RATE_WINDOW = 60 # seconds
 
+  # The read kv_get runs, shown on the key pane.
+  def self.kv_get_sql(key)
+    "SELECT key, value FROM #{quoted_table_name} WHERE key = #{connection.quote(key)} LIMIT 1"
+  end
+
+  # The text before the first colon. A key without one, or with nothing
+  # before it, has no prefix.
+  def self.prefix_of(key)
+    key.include?(":") ? key.split(":", 2).first.presence : nil
+  end
+
   # The statements below change state on every call, so they go through
   # `execute`. `select_value` answers a repeat from the query cache
   # without reaching NodeDB.

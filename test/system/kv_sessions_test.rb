@@ -1,0 +1,44 @@
+require "application_system_test_case"
+
+# Turbo declines a link or form whose URL ends in a file extension such as
+# .json, and the browser loads it natively: no frame swap, no confirm, no toast.
+class KvSessionsTest < ApplicationSystemTestCase
+  TOAST = "#toaster .toast".freeze
+
+  setup do
+    @prefix = "kvs#{SecureRandom.hex(3)}"
+    @keys   = %W[#{@prefix}:a #{@prefix}:cfg.json]
+    @keys.each { |key| KvSession.kv_set(key, "1") }
+  end
+
+  teardown { @keys.each { |key| KvSession.kv_delete(key) } }
+
+  test "a key ending in .json opens in the pane, steps with a toast and asks before Delete" do
+    key = @keys.last
+    visit "/kv_sessions/#{@keys.first}?prefix=#{@prefix}"
+    execute_script("window.stayed = true")
+    find("#list-pane a", text: key).click
+    assert_selector "#detail h2", text: key
+    assert evaluate_script("window.stayed"), "the row click loaded a new page"
+    assert_selector "#list-pane a[aria-current=page]", text: key
+
+    find("button[aria-label='Step #{key} by 1']").click
+    assert_selector "#{TOAST} [role=status]", text: "#{key} is now 2."
+
+    accept_confirm { click_on "Delete" }
+    assert_selector "#{TOAST} [role=status]", text: "Deleted #{key}."
+    assert_nil KvSession.kv_get(key)
+    assert_no_browser_errors
+  end
+
+  test "a prefix link keeps the key opened by a row click" do
+    visit "/kv_sessions?prefix=#{@prefix}"
+    find("#list-pane a", text: @keys.last).click
+    assert_selector "#detail h2", text: @keys.last
+
+    find("#prefix-filter a", text: "All").click
+    assert_selector "#prefix-filter a[aria-current=page]", text: "All"
+    assert_selector "#detail h2", text: @keys.last
+    assert_no_browser_errors
+  end
+end
