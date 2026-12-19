@@ -25,9 +25,11 @@ class PagesController < ApplicationController
   def home
     @gem_versions = GEMS.index_with { |name| Gem.loaded_specs[name]&.version&.to_s }
     @daemon_up    = daemon_up?
+    config        = ActiveRecord::Base.connection_db_config.configuration_hash
+    @endpoint     = "#{config[:host]}:#{config[:port]}/#{config[:database]}"
     # A down daemon skips every probe: no connect timeout per card.
-    version = @daemon_up ? soft { ActiveRecord::Base.connection.nodedb_version } : nil
-    @daemon_version = version unless version == "unknown"
+    @server = @daemon_up ? server_facts(ActiveRecord::Base.connection) : {}
+    @daemon_version = @server[:nodedb]
     @counts = @daemon_up ? ENGINE_COUNTS.transform_values { |count| soft(&count) } : {}
   end
 
@@ -45,6 +47,27 @@ class PagesController < ApplicationController
     end
   rescue StandardError
     false
+  end
+
+  # The hero facts. Each probe fails on its own, so one stricter command
+  # drops its fact and leaves the rest.
+  def server_facts(conn)
+    version = soft { conn.select_value("SHOW server_version") }.to_s # "15.0 (NodeDB 0.7.1)"
+    internal = ServerInfoController::INTERNAL_COLLECTIONS
+    {
+      nodedb:        version[/NodeDB\s+([\d.]+)/i, 1],
+      pg_compat:     version[/\A[\d.]+/],
+      round_trip_ms: soft { round_trip_ms(conn) },
+      collections:   soft { conn.execute("SHOW COLLECTIONS").to_a.count { |row| !internal.include?(row["name"]) } },
+      memory:        soft { conn.show_memory.then { |rows| { used: rows.sum { |row| row["allocated_bytes"].to_i }, budget: rows.sum { |row| row["limit_bytes"].to_i } } } }
+    }
+  end
+
+  # daemon_up? has connected, so this times one statement and no connect.
+  def round_trip_ms(conn)
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    conn.select_value("SELECT 1")
+    ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started) * 1000).round(1)
   end
 
   def soft

@@ -71,6 +71,47 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     pool.singleton_class.remove_method(:with_connection) if pool
   end
 
+  test "GET / hero shows the live server and the app" do
+    skip_if_daemon_down!
+    get root_path
+    assert_response :success
+    cfg = ActiveRecord::Base.connection_db_config.configuration_hash
+    internal = ServerInfoController::INTERNAL_COLLECTIONS
+    collections = ActiveRecord::Base.connection.execute("SHOW COLLECTIONS").to_a.count { |row| !internal.include?(row["name"]) }
+    assert_select "#hero" do
+      assert_select "h2", count: 1
+      assert_select "[data-fact=server]", text: /online/
+      assert_select "[data-fact=nodedb]", text: /\A\d+\.\d+\.\d+\z/
+      assert_select "[data-fact=transport]", text: native? ? "native" : "pgwire"
+      assert_select "[data-fact=endpoint]", text: "#{cfg[:host]}:#{cfg[:port]}/#{cfg[:database]}"
+      assert_select "[data-fact=round-trip]", text: /\A\d+(\.\d)? ms\z/
+      assert_select "[data-fact=memory]", text: /\d.* of \d/
+      assert_select "[data-fact=collections]", text: collections.to_s
+      assert_select "[data-fact=rows]", text: /\A[\d,]+\z/
+      assert_select "[data-fact=rails]", text: Rails.version
+      assert_select "[data-fact=ruby]", text: RUBY_VERSION
+      assert_select "[data-fact=adapter]", text: Gem.loaded_specs["activerecord-nodedb-adapter"].version.to_s
+    end
+    # The hero holds the versions, so the old Stack card goes.
+    assert_select ".card header h2", text: "Stack", count: 0
+  end
+
+  test "GET / hero keeps the app facts and drops the server numbers when the daemon is down" do
+    pool = ActiveRecord::Base.connection_pool
+    pool.define_singleton_method(:with_connection) { |*| raise ActiveRecord::ConnectionNotEstablished, "down" }
+    get root_path
+    assert_response :success
+    assert_select "#hero [data-fact=server]", text: /unreachable/
+    assert_select "#hero [data-fact=rails]", text: Rails.version
+    assert_select "#hero [data-fact=endpoint]", count: 1
+    # The app counts its demo pages. NodeDB's own engine count differs.
+    assert_select "#hero [data-fact=demos]", text: PagesController::ENGINE_COUNTS.size.to_s
+    assert_select "#hero [data-fact=engines]", count: 0
+    %w[nodedb round-trip memory collections rows].each { |fact| assert_select "#hero [data-fact=#{fact}]", count: 0 }
+  ensure
+    pool.singleton_class.remove_method(:with_connection) if pool
+  end
+
   test "GET /docs renders every section anchor" do
     get docs_path
     assert_response :success

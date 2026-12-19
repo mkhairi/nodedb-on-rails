@@ -1,9 +1,11 @@
 require "test_helper"
 
-# The tool pages share the top bar of the split pages and use the full width.
+# The tool pages and home share the top bar of the split pages and use the
+# full width.
 class ToolPagesTest < ActionDispatch::IntegrationTest
   {
-    "/server_info" => "Server info"
+    "/server_info" => "Server info",
+    "/"            => "NodeDB on Rails"
   }.each do |path, title|
     test "#{path} has the top bar and the full width" do
       skip_if_daemon_down!
@@ -17,11 +19,9 @@ class ToolPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "home and docs have the top bar and keep a readable width" do
-    [ root_path, docs_path ].each do |path|
-      get path
-      assert_select "main > .max-w-6xl", 1
-      assert_select "main .sticky button[aria-controls=sidebar]", 1
-    end
+  test "docs has the top bar and keeps a readable width" do
+    get docs_path
+    assert_select "main > .max-w-6xl", 1
+    assert_select "main .sticky button[aria-controls=sidebar]", 1
   end
 end

@@ -1,0 +1,116 @@
+<%# The home hero: what this app is, the live NodeDB server and the app
+    stack. The pattern behind it is decoration: a drifting dot grid under
+    a node network, with packets running along the edges. %>
+<% nodes = [[40, 60], [150, 36], [250, 112], [108, 172], [334, 48], [424, 142],
+            [522, 70], [566, 206], [302, 242], [188, 262], [462, 268], [70, 272]] %>
+<% edges = [[0, 1], [1, 2], [0, 3], [3, 2], [2, 4], [4, 6], [2, 5], [5, 6], [5, 7],
+            [5, 8], [8, 9], [3, 9], [8, 10], [7, 10], [9, 11], [3, 11]] %>
+<% paths = edges.map { |a, b| "M#{nodes[a].join(" ")}L#{nodes[b].join(" ")}" } %>
+<% server = @server %>
+<section id="hero" class="relative isolate overflow-hidden rounded-xl border bg-card">
+  <div class="hero-pattern" aria-hidden="true">
+    <svg class="hero-net" viewBox="0 0 600 300" preserveAspectRatio="xMidYMid slice">
+      <g class="hero-edges"><% paths.each do |d| %><path d="<%= d %>"/><% end %></g>
+      <g class="hero-flow"><% paths.each do |d| %><path d="<%= d %>"/><% end %></g>
+      <g class="hero-nodes"><% nodes.each do |x, y| %><circle cx="<%= x %>" cy="<%= y %>" r="4"/><% end %></g>
+    </svg>
+  </div>
+
+  <div class="grid gap-8 p-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:p-10">
+    <div class="flex flex-col justify-center gap-5">
+      <span class="badge self-start bg-background/70" data-variant="outline"><i class="ti ti-flask mr-1"></i>alpha demo · Rails 8 + NodeDB</span>
+      <h2 class="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">NodeDB's engines, through ActiveRecord.</h2>
+      <p class="max-w-[60ch] text-muted-foreground">
+        Rails 8 → ActiveRecord →
+        <a href="https://github.com/mkhairi/activerecord-nodedb-adapter">activerecord-nodedb-adapter</a>
+        → NodeDB, over pgwire or the native binary protocol. Every page
+        writes and reads a real NodeDB collection.
+      </p>
+      <div class="flex flex-wrap gap-2">
+        <%= link_to docs_path, class: "btn" do %><i class="ti ti-book"></i>Read the docs<% end %>
+        <%= link_to server_info_path, class: "btn", data: { variant: "outline" } do %><i class="ti ti-server"></i>Server info<% end %>
+      </div>
+      <dl class="mt-2 grid max-w-md grid-cols-3 gap-4">
+        <div>
+          <%# Demo pages with data. NodeDB counts its engines differently: one
+              engine backs several pages, and some pages show a server feature. %>
+          <dt class="text-xs text-muted-foreground">Demos</dt>
+          <dd class="text-2xl font-semibold tabular-nums" data-fact="demos"><%= PagesController::ENGINE_COUNTS.size %></dd>
+        </div>
+        <% if server[:collections] %>
+          <div>
+            <dt class="text-xs text-muted-foreground">Collections</dt>
+            <dd class="text-2xl font-semibold tabular-nums" data-fact="collections"><%= server[:collections] %></dd>
+          </div>
+        <% end %>
+        <% if @counts.values.any? %>
+          <div>
+            <dt class="text-xs text-muted-foreground">Rows</dt>
+            <dd class="text-2xl font-semibold tabular-nums" data-fact="rows"><%= number_with_delimiter(@counts.values.compact.sum) %></dd>
+          </div>
+        <% end %>
+      </dl>
+    </div>
+
+    <%# The cards pair up once their column has room for both. %>
+    <div class="@container">
+      <div class="grid h-full content-center gap-4 @2xl:grid-cols-2">
+      <div class="card bg-card/80 backdrop-blur">
+        <header class="flex items-center justify-between gap-2">
+          <h3 class="font-semibold"><i class="ti ti-database mr-2 text-primary"></i>NodeDB server</h3>
+          <% if @daemon_up %>
+            <span class="flex items-center gap-1.5 text-sm text-green-600" data-fact="server">
+              <span class="relative flex size-2"><span class="absolute inline-flex size-full rounded-full bg-green-500 opacity-75 motion-safe:animate-ping"></span><span class="relative inline-flex size-2 rounded-full bg-green-500"></span></span>online
+            </span>
+          <% else %>
+            <span class="flex items-center gap-1.5 text-sm text-red-600" data-fact="server"><span class="inline-flex size-2 rounded-full bg-red-500"></span>unreachable</span>
+          <% end %>
+        </header>
+        <section>
+          <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
+            <% if server[:nodedb] %>
+              <dt class="text-muted-foreground">Version</dt>
+              <dd class="truncate"><code data-fact="nodedb"><%= server[:nodedb] %></code><% if server[:pg_compat] %><span class="text-muted-foreground"> · PG <%= server[:pg_compat] %></span><% end %></dd>
+            <% end %>
+            <dt class="text-muted-foreground">Transport</dt>
+            <dd><code data-fact="transport"><%= transport_label %></code></dd>
+            <dt class="text-muted-foreground">Endpoint</dt>
+            <dd class="truncate"><code data-fact="endpoint"><%= @endpoint %></code></dd>
+            <% if server[:round_trip_ms] %>
+              <dt class="text-muted-foreground">Round trip</dt>
+              <dd class="tabular-nums" data-fact="round-trip"><%= server[:round_trip_ms] %> ms</dd>
+            <% end %>
+            <% if (memory = server[:memory]) %>
+              <dt class="text-muted-foreground">Memory</dt>
+              <dd class="truncate tabular-nums" data-fact="memory"><%= number_to_human_size(memory[:used]) %> of <%= number_to_human_size(memory[:budget]) %></dd>
+            <% end %>
+          </dl>
+          <% unless @daemon_up %>
+            <p class="mt-3 text-sm text-muted-foreground">Start the daemon, or see <%= link_to "Operating notes", docs_path(anchor: "operating-notes") %>.</p>
+          <% end %>
+        </section>
+      </div>
+
+      <div class="card bg-card/80 backdrop-blur">
+        <header><h3 class="font-semibold"><i class="ti ti-brand-ruby mr-2 text-primary"></i>App stack</h3></header>
+        <section>
+          <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
+            <dt class="text-muted-foreground">Rails</dt>
+            <dd><code data-fact="rails"><%= @gem_versions["rails"] || Rails.version %></code></dd>
+            <dt class="text-muted-foreground">Ruby</dt>
+            <dd><code data-fact="ruby"><%= RUBY_VERSION %></code></dd>
+            <dt class="text-muted-foreground">AR adapter</dt>
+            <dd class="truncate"><code data-fact="adapter"><%= @gem_versions["activerecord-nodedb-adapter"] || "(not loaded)" %></code></dd>
+            <dt class="text-muted-foreground">nodedb-ruby</dt>
+            <dd class="truncate"><code><%= @gem_versions["nodedb-ruby"] || "(not loaded)" %></code></dd>
+            <dt class="text-muted-foreground">pg</dt>
+            <dd><code><%= @gem_versions["pg"] || "(not loaded)" %></code></dd>
+            <dt class="text-muted-foreground">Environment</dt>
+            <dd><code><%= Rails.env %></code></dd>
+          </dl>
+        </section>
+      </div>
+      </div>
+    </div>
+  </div>
+</section>

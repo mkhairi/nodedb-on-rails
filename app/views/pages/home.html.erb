@@ -1,4 +1,3 @@
-<% content_for :readable, true %>
 <% content_for :toolbar do %>
   <%= render layout: "shared/toolbar", locals: { icon: "ti-home", title: "NodeDB on Rails", engine: "overview" } do %>
     <% if @daemon_up %>
@@ -8,12 +7,7 @@
     <% end %>
   <% end %>
 <% end %>
-<p class="max-w-[75ch] text-sm text-muted-foreground">
-  End-to-end demo of the
-  <a href="https://github.com/mkhairi/activerecord-nodedb-adapter">activerecord-nodedb-adapter</a>
-  stack — Rails 8 → ActiveRecord → NodeDB, over pgwire or the
-  native binary protocol.
-</p>
+<%= render "hero" %>
 
 <div class="alert mt-4" role="alert">
   <i class="ti ti-alert-triangle"></i>
@@ -27,7 +21,7 @@
   </section>
 </div>
 
-<div class="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+<div class="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
   <% [
     ["Articles",          articles_path,     "ti-files",           "knowledge base with an editorial workflow: document_strict CRUD, status counts, ALTER COLLECTION ADD COLUMN", "articles"],
     ["Posts (FTS)",       posts_path,        "ti-search",          "forum search: CREATE FULLTEXT INDEX, BM25-ranked and fuzzy queries, topic facets", "posts"],
@@ -54,25 +48,8 @@
   <% end %>
 </div>
 
-<div class="mt-4 grid gap-4 lg:grid-cols-2">
-  <div class="card h-full">
-    <header><h2>Stack</h2></header>
-    <section>
-      <dl class="grid gap-x-8 gap-y-2 sm:grid-cols-2">
-        <dt class="text-sm text-muted-foreground">rails</dt>
-        <dd class="font-medium"><code><%= @gem_versions["rails"] || Rails.version %></code></dd>
-        <dt class="text-sm text-muted-foreground">activerecord-nodedb-adapter</dt>
-        <dd class="font-medium"><code><%= @gem_versions["activerecord-nodedb-adapter"] || "(not loaded)" %></code></dd>
-        <dt class="text-sm text-muted-foreground">nodedb-ruby</dt>
-        <dd class="font-medium"><code><%= @gem_versions["nodedb-ruby"] || "(not loaded)" %></code></dd>
-        <dt class="text-sm text-muted-foreground">pg (libpq)</dt>
-        <dd class="font-medium"><code><%= @gem_versions["pg"] || "(not loaded)" %></code></dd>
-        <dt class="text-sm text-muted-foreground">transports</dt>
-        <dd class="font-medium"><code>pgwire :6432</code> · <code>native :6433</code></dd>
-      </dl>
-    </section>
-  </div>
-  <div class="card h-full">
+<div class="mt-4">
+  <div class="card">
     <header><h2>Start here</h2></header>
     <section>
       <ol class="mb-2 list-decimal space-y-1 pl-5">
