@@ -138,10 +138,13 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
       metrics_path          => %w[timeseries],
       page_views_path       => %w[columnar],
       elevation_grids_path  => %w[array],
-      embeddings_path       => %w[document_schemaless vector],
+      embeddings_path       => %w[document_schemaless vector fts],
       sparse_docs_path      => %w[document_strict sparse],
       crdt_notes_path       => %w[document_schemaless crdt],
       kv_sessions_path      => %w[kv],
+      order_feed_path       => %w[document_strict],
+      audit_logs_path       => %w[document_strict],
+      tenants_path          => %w[document_strict],
       server_info_path      => []
     }.each do |path, engines|
       card = css_select("main a.card[href='#{path}']")

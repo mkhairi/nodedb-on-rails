@@ -21,9 +21,9 @@
   </section>
 </div>
 
-<%# Each card names its engines: the storage engine as DESCRIBE reports it,
-    then the index or overlay engine the demo adds. Server features the
-    demo shows follow, filled and in plain type. %>
+<%# Each card names its engines. The storage engine comes first, as DESCRIBE
+    reports it for a collection. The index, overlay or function family the
+    demo uses follows. Server features come last, filled and in plain type. %>
 <div class="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
   <% [
     ["Articles",          articles_path,     "ti-files",           "knowledge base with an editorial workflow: document_strict CRUD, status counts, ALTER COLLECTION ADD COLUMN", "articles",  %w[document_strict], ["schema evolution"]],
@@ -33,7 +33,7 @@
     ["Timeseries",        metrics_path,      "ti-chart-line",      "host monitoring: time_bucket rollups with min / avg / max, realtime system-gauge charts", "metrics",   %w[timeseries]],
     ["Columnar",          page_views_path,   "ti-columns",         "web analytics: GROUP BY rollups with COUNT, SUM and AVG over a columnar collection", "columnar",  %w[columnar]],
     ["Array",             elevation_grids_path, "ti-grid-dots",    "terrain survey: ARRAY_SLICE windows and ARRAY_AGG aggregates over a 30 x 30 elevation grid, upsert by coordinates", "array",     %w[array]],
-    ["Vector search",     embeddings_path,   "ti-vector-triangle", "article catalog: SEARCH ... USING VECTOR nearest-neighbour, undeclared topic field", "vectors",   %w[document_schemaless vector]],
+    ["Vector search",     embeddings_path,   "ti-vector-triangle", "article catalog: SEARCH ... USING VECTOR nearest-neighbour, undeclared topic field", "vectors",   %w[document_schemaless vector fts]],
     ["Sparse search",     sparse_docs_path,  "ti-list-search",     "support articles: weighted keywords in a SPARSEVECTOR column, ranked by sparse_score dot product", "sparse",    %w[document_strict sparse]],
     ["CRDT notes",        crdt_notes_path,   "ti-git-merge",       "survey field notes: a CRDT collection kept as a Loro document, single-field edits, crdt_state size", "crdt",      %w[document_schemaless crdt]],
     ["Order feed",        order_feed_path,   "ti-broadcast",       "orders in a change stream: three consumer groups, commits by hand, a crash that redelivers events", "feed",      %w[document_strict], ["change stream"]],
@@ -42,14 +42,15 @@
     ["Tenants",           tenants_path,      "ti-building-community", "server-side isolation: tenant-bound users, per-connection scoping", "tenants",   %w[document_strict], ["multi-tenancy"]],
     ["Server info",       server_info_path,  "ti-server",          "connection, migrations, collections, operational SHOW commands", nil,        []]
   ].each do |label, path, icon, blurb, slug, engines, features = []| %>
-    <%= link_to path, class: "card demo-card h-full hover:bg-muted/50" do %>
+    <%= link_to path, class: "card demo-card h-full hover:bg-muted/50 focus-visible:bg-muted/50" do %>
       <section>
         <h2 class="mb-1 font-semibold"><i class="ti <%= icon %> mr-2 text-primary"></i><%= label %><% if (n = @counts[slug]) %><span class="badge ml-2 font-normal" data-variant="secondary"><%= number_with_delimiter(n) %> rows</span><% end %></h2>
         <div class="text-muted-foreground text-sm"><%= blurb %></div>
         <% if engines.any? || features.any? %>
           <div class="mt-3 flex flex-wrap gap-1">
             <% engines.each do |engine| %>
-              <span class="badge font-mono font-normal text-<%= engine_color(engine) %>-600" data-variant="outline" data-engine><%= engine %></span>
+              <% color = engine_color(engine) %>
+              <span class="badge font-mono font-normal <%= "text-#{color}-600" unless %w[azure secondary].include?(color) %>" data-variant="outline" data-engine><%= engine %></span>
             <% end %>
             <% features.each do |feature| %>
               <span class="badge font-normal" data-variant="secondary" data-feature><%= feature %></span>

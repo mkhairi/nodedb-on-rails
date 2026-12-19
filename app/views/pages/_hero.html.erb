@@ -43,7 +43,7 @@
             <dd class="text-2xl font-semibold tabular-nums" data-fact="collections"><%= server[:collections] %></dd>
           </div>
         <% end %>
-        <%# A failed count would make the total read low, so the stat hides. %>
+        <%# A failed count makes the total read low, so the stat hides. %>
         <% if @counts.any? && @counts.values.all? %>
           <div>
             <dt class="text-xs text-muted-foreground">Rows</dt>

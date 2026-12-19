@@ -12,6 +12,8 @@ class HomeTest < ApplicationSystemTestCase
     assert_equal 0, evaluate_script(lift)
     card.hover
     page.document.synchronize(2) { raise Capybara::ExpectationNotMet unless evaluate_script(lift).negative? }
+    # Basecoat draws the card edge as a 1px ring in box-shadow: the lift keeps it.
+    assert_match(/0px 0px 0px 1px/, evaluate_script("getComputedStyle(document.querySelector(\"main a.demo-card[href='/metrics']\")).boxShadow"))
 
     page.driver.browser.execute_cdp("Emulation.setEmulatedMedia", features: [ { name: "prefers-reduced-motion", value: "reduce" } ])
     assert_equal 0, evaluate_script(lift)
