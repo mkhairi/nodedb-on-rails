@@ -1,6 +1,6 @@
 <%# The map of a pane, drawn by the map controller. locals: data (points with
-    focus or origin, meters for a radius, or pick). `isolate` keeps Leaflet
+    focus or origin, meters for a radius, or pick). `isolate` keeps MapLibre
     below the sidebar. %>
 <%= tag.div id: "map", role: "region", "aria-label": "Map", class: "isolate h-[45%] min-h-64 shrink-0 border-b max-lg:h-64",
-      data: { controller: "map", action: "themechange@document->map#theme", map_library_value: asset_path("leaflet.js"),
+      data: { controller: "map", action: "themechange@document->map#theme", map_library_value: asset_path("maplibre-gl.js"), map_worker_value: asset_path("maplibre-gl-worker.js"),
               **data.transform_keys { |key| "map_#{key}_value" } } %>

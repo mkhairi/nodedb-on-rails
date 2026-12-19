@@ -34,13 +34,14 @@ class AppAssetsTest < ActionDispatch::IntegrationTest
     fonts.each { |url| get url; assert_response :success, url }
   end
 
-  test "the page libraries and the Leaflet images answer" do
+  test "the page libraries answer" do
     helpers = ActionController::Base.helpers
-    %w[apexcharts.min.js leaflet.js 3d-force-graph.min.js leaflet.css
-       images/marker-icon.png images/marker-icon-2x.png images/marker-shadow.png images/layers.png].each do |name|
+    %w[apexcharts.min.js maplibre-gl.js maplibre-gl-worker.js 3d-force-graph.min.js maplibre-gl.css].each do |name|
       get helpers.asset_path(name)
       assert_response :success, name
     end
+    get helpers.asset_path("maplibre-gl.js")
+    assert_equal "text/javascript", response.media_type # a module import needs a JavaScript type
   end
 
   test "the built CSS holds the classes that engine_color builds" do
@@ -48,13 +49,6 @@ class AppAssetsTest < ActionDispatch::IntegrationTest
     %w[lime yellow green purple sky pink orange indigo].each do |colour|
       assert_includes response.body, ".text-#{colour}-600{color:var(--color-#{colour}-600)}", colour
     end
-  end
-
-  test "Propshaft rewrites the image URLs in the Leaflet CSS" do
-    get ActionController::Base.helpers.asset_path("leaflet.css")
-    urls = response.body.scan(%r{url\(["']?([^"')]+)}).flatten - [ "#default#VML" ]
-    assert_equal 3, urls.size
-    urls.each { |url| assert_match %r{\A/assets/images/}, url; get url; assert_response :success, url }
   end
 
   test "application.js imports Basecoat ahead of Turbo" do
@@ -79,12 +73,14 @@ class AppAssetsTest < ActionDispatch::IntegrationTest
     end
   end
 
-  # The markers are CSS dots, so the page gives Leaflet no marker images.
-  test "the map gives Leaflet its digested library and stylesheet" do
+  # MapLibre finds its worker next to its own file name, which the digest
+  # changes, so the page gives the map controller both digested paths.
+  test "the map gets the digested MapLibre module, worker and stylesheet" do
     skip_if_daemon_down!
     get "/locations"
-    assert_select "head link[rel=stylesheet][href^='/assets/leaflet-']", 1
-    assert_select "#map[data-controller=map][data-map-library-value^='/assets/leaflet-']", 1
-    assert_select "#map[data-map-icons-value]", 0
+    helpers = ActionController::Base.helpers
+    assert_select "head link[rel=stylesheet][href='#{helpers.asset_path("maplibre-gl.css")}']", 1
+    assert_select "#map[data-controller=map][data-map-library-value='#{helpers.asset_path("maplibre-gl.js")}']", 1
+    assert_select "#map[data-map-worker-value='#{helpers.asset_path("maplibre-gl-worker.js")}']", 1
   end
 end
