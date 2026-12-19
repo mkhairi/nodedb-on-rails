@@ -5,12 +5,12 @@ import { loadScript } from "helpers/load_script"
 let kept = null
 
 // A light or dark grey basemap per theme, after mapcn. mapcn draws CARTO
-// Positron and Dark Matter, which now need an API key: Esri's grey canvas
-// looks the same and needs none.
+// Positron and Dark Matter, which need an API key. Esri's grey canvas
+// looks the same and needs none. It has no map data past zoom 16.
 const mode = () => document.documentElement.classList.contains("dark") ? "Dark" : "Light"
 const tiles = () => L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${mode()}_Gray_Base/MapServer/tile/{z}/{y}/{x}`, {
   maxZoom: 16,
-  attribution: 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+  attribution: 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, and the GIS user community'
 })
 // A site as a dot. The CSS draws it on the inner span.
 const dot = (kind = "") => L.divIcon({ className: `map-dot ${kind}`, html: "<span></span>", iconSize: kind ? [20, 20] : [16, 16], popupAnchor: [0, -10] })

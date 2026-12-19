@@ -29,6 +29,7 @@ class MapTest < ApplicationSystemTestCase
     # The map zooms to the site, so the other markers sit outside its edge.
     assert_selector ".leaflet-marker-icon", count: points.size, visible: :all
     assert_selector ".leaflet-marker-icon[style*='opacity: 0.5']", count: points.size - 1, visible: :all
+    assert_selector ".leaflet-marker-icon.map-dot-focus", count: 1, visible: :all
     assert_selector "script[src*='/assets/leaflet-']", count: 1, visible: :all
     assert_no_browser_errors(ignore: TILES)
   end
@@ -88,7 +89,7 @@ class MapTest < ApplicationSystemTestCase
 
   test "a click on the new site map writes the place into the form" do
     visit "/locations/new"
-    assert_selector "#map .leaflet-marker-icon.map-dot", count: 1
+    assert_selector "#map .leaflet-marker-icon.map-dot.map-dot-focus[role=button][title='new site']", count: 1
     find("#map").click(x: 60, y: 60)
     assert_field "location[lat]", with: /\A-?\d+\.\d{6}\z/
     assert_field "location[lon]", with: /\A-?\d+\.\d{6}\z/
