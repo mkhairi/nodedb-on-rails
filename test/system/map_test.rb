@@ -1,15 +1,13 @@
 require "application_system_test_case"
 
 class MapTest < ApplicationSystemTestCase
-  TILES = /tile\.openstreetmap\.org/
+  TILES = /server\.arcgisonline\.com/
 
   test "the map draws a marker per site, also after Back" do
     visit "/locations"
     sites = JSON.parse(find("#map")["data-map-points-value"]).size
     assert_operator sites, :>, 0
-    assert_selector ".leaflet-marker-icon", count: sites
-    icons = %w[marker-icon.png marker-icon-2x.png].map { |name| ActionController::Base.helpers.asset_path("images/#{name}") }
-    assert_includes icons, URI(first(".leaflet-marker-icon")[:src]).path
+    assert_selector ".leaflet-marker-icon.map-dot", count: sites
 
     find("#sidebar a[href='/docs']").click
     assert_current_path "/docs"
@@ -55,9 +53,42 @@ class MapTest < ApplicationSystemTestCase
     assert_no_browser_errors(ignore: TILES)
   end
 
+  # A light grey basemap in the light theme and a dark grey one in the dark
+  # theme, after mapcn. A theme change swaps the tiles in place.
+  test "the map draws grey canvas tiles that follow the theme" do
+    visit "/locations"
+    assert_selector "#map .leaflet-tile-pane img.leaflet-tile[src*='/World_Light_Gray_Base/']", visible: :all, minimum: 1
+    assert_selector "#map .leaflet-control-attribution", text: /Esri.*OpenStreetMap/
+    execute_script("nodedbTheme.toggle()")
+    assert_selector "#map .leaflet-tile-pane img.leaflet-tile[src*='/World_Dark_Gray_Base/']", visible: :all, minimum: 1
+    assert_no_selector "#map .leaflet-tile-pane img.leaflet-tile[src*='/World_Light_Gray_Base/']", visible: :all
+    execute_script("nodedbTheme.toggle()")
+    assert_selector "#map .leaflet-tile-pane img.leaflet-tile[src*='/World_Light_Gray_Base/']", visible: :all, minimum: 1
+    assert_no_browser_errors(ignore: TILES)
+  end
+
+  test "the radius map draws its zone in the page colour, dashed" do
+    visit "/locations/near"
+    assert_selector "#map path.map-zone", visible: :all, count: 1
+    zone = evaluate_script(<<~JS)
+      (() => {
+        const style = getComputedStyle(document.querySelector("#map path.map-zone"))
+        const probe = document.createElement("span")
+        probe.style.color = "var(--foreground)"
+        document.body.append(probe)
+        const foreground = getComputedStyle(probe).color
+        probe.remove()
+        return [style.stroke === foreground, style.strokeDasharray]
+      })()
+    JS
+    assert_equal true, zone.first, "the zone takes the foreground colour"
+    assert_match(/\A\d/, zone.last, "the zone outline is dashed")
+    assert_no_browser_errors(ignore: TILES)
+  end
+
   test "a click on the new site map writes the place into the form" do
     visit "/locations/new"
-    assert_selector "#map .leaflet-marker-icon", count: 1
+    assert_selector "#map .leaflet-marker-icon.map-dot", count: 1
     find("#map").click(x: 60, y: 60)
     assert_field "location[lat]", with: /\A-?\d+\.\d{6}\z/
     assert_field "location[lon]", with: /\A-?\d+\.\d{6}\z/

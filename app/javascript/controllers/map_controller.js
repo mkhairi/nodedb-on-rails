@@ -4,9 +4,20 @@ import { loadScript } from "helpers/load_script"
 // The view of a radius map, kept across the form submit that a click sends.
 let kept = null
 
+// A light or dark grey basemap per theme, after mapcn. mapcn draws CARTO
+// Positron and Dark Matter, which now need an API key: Esri's grey canvas
+// looks the same and needs none.
+const mode = () => document.documentElement.classList.contains("dark") ? "Dark" : "Light"
+const tiles = () => L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${mode()}_Gray_Base/MapServer/tile/{z}/{y}/{x}`, {
+  maxZoom: 16,
+  attribution: 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+})
+// A site as a dot. The CSS draws it on the inner span.
+const dot = (kind = "") => L.divIcon({ className: `map-dot ${kind}`, html: "<span></span>", iconSize: kind ? [20, 20] : [16, 16], popupAnchor: [0, -10] })
+
 // A map of the sites, a radius map, or a picker for a new site.
 export default class extends Controller {
-  static values = { points: Array, origin: Array, meters: Number, focus: String, pick: Boolean, icons: Object, library: String }
+  static values = { points: Array, origin: Array, meters: Number, focus: String, pick: Boolean, library: String }
 
   async connect() {
     this.aborter = new AbortController()
@@ -14,13 +25,10 @@ export default class extends Controller {
     this.element.replaceChildren() // a cached page can bring old tiles
     await loadScript(this.libraryValue)
     if (signal.aborted) return // the page went while the library loaded
-    // Leaflet finds its marker images by the name in its CSS. The asset
-    // digest changes that name, so give the paths.
-    L.Icon.Default.imagePath = ""
-    L.Icon.Default.mergeOptions(this.iconsValue)
 
-    this.map = L.map(this.element)
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "&copy; OSM" }).addTo(this.map)
+    this.map = L.map(this.element, { zoomControl: false })
+    L.control.zoom({ position: "topright" }).addTo(this.map)
+    this.tiles = tiles().addTo(this.map)
     const show = this.pickValue ? this.pick(signal) : this.sites()
     // A kept view fits a radius map with the same radius only.
     const view = this.hasMetersValue && kept?.meters === this.metersValue ? kept : null
@@ -38,12 +46,19 @@ export default class extends Controller {
     this.resize.observe(this.element)
   }
 
+  // A theme change swaps the basemap. The shapes take their colours from CSS.
+  theme() {
+    if (!this.map) return // a theme change while the library loads
+    this.tiles.remove()
+    this.tiles = tiles().addTo(this.map)
+  }
+
   disconnect() {
     this.aborter.abort()
     clearTimeout(this.click)
     this.resize?.disconnect()
     this.map?.remove()
-    this.map = this.resize = null
+    this.map = this.resize = this.tiles = null
   }
 
   // Every site as a marker with a popup that links to the site. The open site
@@ -58,12 +73,13 @@ export default class extends Controller {
       link.href = `/locations/${encodeURIComponent(point.id)}`
       link.textContent = point.name || "(unnamed)" // text: a name is not markup
       const opacity = this.focusValue && point.id !== this.focusValue ? 0.5 : 1
-      const marker = L.marker([point.lat, point.lon], { alt: point.name || "site", opacity }).addTo(map).bindPopup(link)
+      const icon = dot(point.id === this.focusValue ? "map-dot-focus" : "")
+      const marker = L.marker([point.lat, point.lon], { icon, title: point.name || "site", opacity }).addTo(map).bindPopup(link)
       if (point.id === this.focusValue) focus = marker
       return marker
     })
     if (origin) {
-      markers.push(L.circleMarker(origin, { radius: 8, color: "#e11d48", bubblingMouseEvents: false })
+      markers.push(L.circleMarker(origin, { radius: 8, className: "map-origin", bubblingMouseEvents: false })
         .addTo(map).bindTooltip(this.hasMetersValue ? "Center" : "User"))
     }
     const ring = this.hasMetersValue && this.radius(points)
@@ -83,14 +99,14 @@ export default class extends Controller {
   radius(points) {
     const map = this.map, center = this.originValue
     points.forEach((point) => {
-      L.polyline([center, [point.lat, point.lon]], { color: "#10b981", weight: 1, dashArray: "4 4", interactive: false }).addTo(map)
+      L.polyline([center, [point.lat, point.lon]], { className: "map-line", weight: 1, dashArray: "4 4", interactive: false }).addTo(map)
     })
     map.on("click", (event) => {
       clearTimeout(this.click)
       this.click = setTimeout(() => this.move(event.latlng), 250)
     })
     map.on("dblclick", () => clearTimeout(this.click))
-    return L.circle(center, { radius: this.metersValue, color: "#2563eb", weight: 1, fillOpacity: 0.08, interactive: false }).addTo(map)
+    return L.circle(center, { radius: this.metersValue, className: "map-zone", weight: 1.5, dashArray: "4 4", fillOpacity: 0.08, interactive: false }).addTo(map)
   }
 
   move(clicked) {
@@ -109,7 +125,7 @@ export default class extends Controller {
   pick(signal) {
     const map = this.map, form = document.getElementById("location-form")
     const lat = form.elements["location[lat]"], lon = form.elements["location[lon]"]
-    const marker = L.marker([+lat.value, +lon.value], { draggable: true, alt: "new site" }).addTo(map)
+    const marker = L.marker([+lat.value, +lon.value], { draggable: true, icon: dot("map-dot-focus"), title: "new site" }).addTo(map)
     const write = (at) => {
       at = at.wrap()
       marker.setLatLng(at)
