@@ -373,6 +373,9 @@ else
   end
 end
 
+puts "==> pickups (spatial) — taxi pickups for the heat map"
+Pickup.seed!
+
 puts
 puts "Seed counts:"
 puts "  articles      : #{Article.count}"
@@ -392,6 +395,7 @@ puts "  crdt_notes    : #{CrdtNote.count} (#{CrdtNote::SAMPLES.size} seeded)"
 puts "  feed_orders   : #{FeedOrder.count}"
 puts "  kv_sessions   : #{conn.execute('SELECT key FROM kv_sessions').to_a.size}"
 puts "  stored_files  : #{StoredFile.count}"
+puts "  pickups       : #{Pickup.count}"
 puts "  audit_logs    : #{AuditLog.count} " \
      "(#{AuditLog.versions.size} versions)"
 puts

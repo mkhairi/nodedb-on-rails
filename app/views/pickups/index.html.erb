@@ -1,0 +1,78 @@
+<% content_for :lead do %>
+  <%= tag.div id: "area-map", class: "isolate flex h-[50%] min-h-72 shrink-0 flex-col border-b max-lg:h-80",
+        data: { controller: "area-map", action: "themechange@document->area-map#theme",
+                area_map_library_value: asset_path("maplibre-gl.js"), area_map_worker_value: asset_path("maplibre-gl-worker.js"),
+                area_map_hexes_value: @heat.to_json, area_map_ring_value: (@ring || []).to_json,
+                area_map_inside_value: (@found ? @found[:rows].map { |row| [ row["lon"].to_f, row["lat"].to_f ] } : []).to_json,
+                area_map_ramp_value: PickupsHelper::HEAT_RAMP.to_json } do %>
+    <div class="min-h-0 flex-1" data-area-map-target="canvas"></div>
+    <%= form_with url: pickups_path, method: :get, class: "flex flex-wrap items-center gap-2 border-t px-3 py-2 text-sm",
+          data: { turbo_frame: "_top" } do |f| %>
+      <%= f.hidden_field :res, value: @res %>
+      <%= f.hidden_field :area, value: @area, data: { area_map_target: "area" } %>
+      <span class="text-muted-foreground" data-area-map-target="hint">Click the map to add corners.</span>
+      <%= f.button "Search area", type: :submit, name: nil, class: "btn", disabled: true, data: { size: "sm", area_map_target: "search" } %>
+      <button type="button" class="btn" data-variant="outline" data-size="sm" data-action="area-map#undo">Undo</button>
+      <%= link_to "Clear", pickups_path(res: @res), class: "btn", data: { variant: "ghost", size: "sm", turbo_frame: "_top" } %>
+      <% if @heat.any? %>
+        <span class="ml-auto flex items-center gap-2 text-xs text-muted-foreground" aria-hidden="true">
+          pickups per cell 1
+          <span class="h-2 w-24 rounded-full opacity-72 dark:hidden" style="<%= heat_gradient(PickupsHelper::HEAT_RAMP[:light]) %>"></span>
+          <span class="hidden h-2 w-24 rounded-full opacity-72 dark:block" style="<%= heat_gradient(PickupsHelper::HEAT_RAMP[:dark]) %>"></span>
+          <%= @heat.map { |cell| cell[:count] }.max %>
+        </span>
+      <% end %>
+    <% end %>
+  <% end %>
+<% end %>
+<%= render layout: "shared/about", locals: {
+      title: "Find the pickups inside any area you draw",
+      scenario: "A taxi fleet logs #{Pickup::TOTAL} pickups across Manhattan and Brooklyn. Each pickup is a point in a spatial collection, with an R*-tree on its geometry. Draw an area on the map, or pick one below, and ST_Within returns the pickups inside it through the index. The heat layer bins every pickup into H3 hexagons, counted in the query.",
+      features: [ "spatial", "GEOMETRY SPATIAL_INDEX", "ST_Within", "h3_latlngtocell", "geo_h3_to_boundary", "H3" ]
+    } do %>
+  <section class="space-y-3">
+    <h3 class="text-sm font-medium">Search an area <span class="font-normal text-muted-foreground">ST_Within(geom, polygon)</span></h3>
+    <div class="flex flex-wrap gap-1">
+      <% Pickup::AREAS.each do |name, ring| %>
+        <% current = @ring == ring %>
+        <%= link_to name, pickups_path(res: @res, area: Pickup.area_param(ring)), class: "btn", "aria-current": (current ? "true" : nil),
+              data: { turbo_frame: "_top", size: "sm", variant: (current ? nil : "outline") } %>
+      <% end %>
+    </div>
+    <% if @area_error %>
+      <div class="alert" role="alert" data-variant="destructive"><i class="ti ti-alert-circle"></i><h2><%= @area_error %></h2></div>
+    <% end %>
+    <% if @found %>
+      <p id="area-summary" class="text-sm"><strong><%= pluralize(@found[:count], "pickup") %></strong> inside the area, <span class="font-mono tabular-nums"><%= number_to_currency(@found[:fares]) %></span> in fares.</p>
+      <pre><code><%= Pickup.summary_sql(@ring) %></code></pre>
+      <p class="text-sm text-muted-foreground">The plan reads the R*-tree on <code>geom</code>:</p>
+      <pre id="area-plan"><code><%= @plan.truncate(160) %></code></pre>
+    <% end %>
+  </section>
+
+  <section class="space-y-3">
+    <h3 class="text-sm font-medium">Heat layer <span class="font-normal text-muted-foreground">H3 resolution</span></h3>
+    <div class="flex flex-wrap gap-1">
+      <% Pickup::RESOLUTIONS.each do |res| %>
+        <%= link_to "#{res}", pickups_path(res: res, area: @area), class: "btn", "aria-current": (res == @res ? "true" : nil),
+              data: { turbo_frame: "_top", size: "sm", variant: (res == @res ? nil : "outline") } %>
+      <% end %>
+    </div>
+    <p class="max-w-[65ch] text-sm text-muted-foreground">Each step up makes the hexagons about seven times smaller. With no area searched, the list shows the busiest cells.</p>
+  </section>
+
+  <section class="space-y-2">
+    <h3 class="text-sm font-medium">The collection <span class="font-normal text-muted-foreground">db/migrate/024, create_spatial</span></h3>
+    <pre><code><%= Pickup::DDL %></code></pre>
+  </section>
+
+  <section class="space-y-2">
+    <h3 class="text-sm font-medium">How this demo works</h3>
+    <ul class="max-w-[65ch] list-disc space-y-1 pl-5 text-sm leading-6">
+      <li><code>ST_Within</code> tests the polygon itself, not its bounding box. A pickup on the edge is not within the area.</li>
+      <li>NodeDB refuses an aggregate over the <code>ST_Within</code> search itself, so the count and the fare total run over it as a subquery.</li>
+      <li><code>h3_latlngtocell</code> bins each pickup in the query, and <code>geo_h3_to_boundary</code> returns each cell's hexagon for the map.</li>
+      <li>A drawn area whose edges cross is refused by the server, and its error shows above.</li>
+    </ul>
+  </section>
+<% end %>

@@ -24,7 +24,8 @@ class PagesController < ApplicationController
     "tenants"   => -> { Tenant.count },
     "rls"       => -> { RlsNote.count },
     "typeguard" => -> { TypeguardDemo.count },
-    "procedures" => -> { Warehouse.count }
+    "procedures" => -> { Warehouse.count },
+    "pickups"   => -> { Pickup.count }
   }.freeze
 
   def home

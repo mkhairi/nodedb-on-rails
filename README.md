@@ -48,6 +48,7 @@ over both the pgwire and native transports.
 | `/rls` | row-level security — one shared `rls_notes` collection, a policy `owner = $auth.username`, a toolbar user switcher. Each demo user reads only their own rows; the App view is the superuser and sees all |
 | `/typeguards` | schema graduation — a schemaless `profiles` collection with a typeguard (types, REQUIRED, CHECK, DEFAULT). Graduate runs `CONVERT COLLECTION ... TO document_strict`; Reset recreates the schemaless collection |
 | `/procedures` | procedures & triggers — `CALL move_stock` checks the source bin and refuses an overdraw with `RAISE EXCEPTION`. `CALL receive_pallets` adds stock in a `FOR` loop. An `ASYNC` trigger writes a `stock_moves` audit row for each changed row. User-defined functions are left out: NodeDB stores them but no call resolves ([#130](https://github.com/mkhairi/nodedb-on-rails/issues/130)) |
+| `/pickups` | spatial heat map — 400 taxi pickups in a spatial collection with `GEOMETRY SPATIAL_INDEX`. Draw an area on the MapLibre map, or pick a preset, and `ST_Within` returns the pickups inside it through the R*-tree. The heat layer groups by `h3_latlngtocell`, and `geo_h3_to_boundary` gives each hexagon. Use case: fleet demand by area |
 | `/server_info` | connection, adapter, migrations, collections with a bar of rows each, ops `SHOW` commands |
 
 Each engine page opens with a use-case panel. It states the scenario, the
@@ -95,8 +96,8 @@ nodedb-on-rails/
 │   │                              # elevation_grids, embeddings, sparse_docs, crdt_notes, order_feeds, kv_sessions, audit_logs, tenants, server_info
 │   ├── models/                    # one model per engine + Tenant/TenantSession pair
 │   └── views/                     # Tabler-based pages, one folder per demo
-├── db/migrate/                    # 001-023 — engine-aware create_* helpers per collection, plus column additions and a continuous aggregate
-├── scripts/feature_smoke.rb       # 89-check end-to-end engine smoke (both transports)
+├── db/migrate/                    # 001-024 — engine-aware create_* helpers per collection, plus column additions and a continuous aggregate
+├── scripts/feature_smoke.rb       # 92-check end-to-end engine smoke (both transports)
 └── lib/tasks/test_both_transports.rake
 ```
 
@@ -155,7 +156,7 @@ NODEDB_TRANSPORT=native bundle exec rails server -p 3737 -b 127.0.0.1
 ```
 
 The native transport matches pgwire on `1cc7e23d5` (retested
-2026-12-20): `feature_smoke` passes 89/89 and the minitest suite is green
+2026-12-20): `feature_smoke` passes 92/92 and the minitest suite is green
 on both legs (`rake test:both_transports`). pgwire remains the
 documented primary transport — the hand-rolled native client will be
 replaced by NodeDB's official SDK once one ships. `/server_info` shows
@@ -350,12 +351,12 @@ when it is set, both transports use that one port. With a `Gemfile.local` presen
 `Gemfile.local.lock`.
 
 Verified against upstream `main`, both transports. The first four lines
-were run on `1cc7e23d5` (2026-12-19), the last on 2026-07-05:
+were run on `1cc7e23d5` (2026-12-20), the last on 2026-07-05:
 
-- `scripts/feature_smoke.rb` — **89/89** over pgwire, **89/89** over native
+- `scripts/feature_smoke.rb` — **92/92** over pgwire, **92/92** over native
   (every engine end-to-end, including the tenants isolation proof)
-- `rake test:both_transports` — **350 runs, 0 failures, 0 skips** on both legs
-- `rails test:system` — **60 runs, 0 failures, 0 skips** over pgwire, headless
+- `rake test:both_transports` — **363 runs, 0 failures, 0 skips** on both legs
+- `rails test:system` — **61 runs, 0 failures, 0 skips** over pgwire, headless
   Chrome 158
 - Adapter RSpec suite — **253 examples, 0 failures**
 - CRUD walkthrough — all 7 REST verbs pass against a live NodeDB build

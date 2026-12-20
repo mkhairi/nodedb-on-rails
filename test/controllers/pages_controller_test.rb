@@ -26,6 +26,11 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_select ".demo-card", text: /Procedures & triggers/
     assert_select ".demo-card [data-feature]", text: "trigger"
     assert_select ".demo-card [data-feature]", text: "procedure"
+    # the spatial heat map card carries the spatial engine badge
+    assert_select ".demo-card", text: /Spatial heat map/ do
+      assert_select "[data-engine]", text: "spatial"
+      assert_select "[data-feature]", text: "H3"
+    end
 
     # Layout: Docs pinned in the sidebar Help group, runtime versions in
     # the page footer.
