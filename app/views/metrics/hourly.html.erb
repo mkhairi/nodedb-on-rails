@@ -1,0 +1,63 @@
+<%= render layout: "shared/detail_header", locals: { back: metrics_path, esc: true } do %>
+  <span class="text-sm font-medium">Continuous aggregate</span>
+  <span class="badge ml-1 font-mono" data-variant="outline"><%= Metric::HOURLY %></span>
+<% end %>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <div class="mx-auto w-full max-w-3xl space-y-8 px-6 py-8">
+    <%= render "shared/flash" %>
+    <section class="space-y-3">
+      <p class="text-sm text-muted-foreground">
+        The server keeps an hourly rollup of the fleet. Each minute it folds the rows that arrived since the last fold
+        into per-bucket state, and a read never scans the raw rows. Record a point: the raw scan shows it at once,
+        the aggregate at the next fold, or now with Refresh.
+      </p>
+      <pre><code><%= Metric::HOURLY_DDL %></code></pre>
+    </section>
+    <section class="space-y-3" id="aggregate-state">
+      <div class="flex flex-wrap items-center gap-2">
+        <h3 class="mr-auto text-sm font-medium">Server state</h3>
+        <%= button_to refresh_hourly_metrics_path, class: "btn pointer-coarse:h-11", form: { data: { turbo_frame: "_top" } }, data: { variant: "outline", size: "sm" } do %>
+          <i class="ti ti-refresh" aria-hidden="true"></i>Refresh now
+        <% end %>
+      </div>
+      <pre><code>SHOW CONTINUOUS AGGREGATES</code></pre>
+      <% if @state %>
+        <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
+          <dt class="text-muted-foreground">Refresh policy</dt>
+          <dd><code><%= @state["refresh_policy"] %></code></dd>
+          <dt class="text-muted-foreground">Folded up to</dt>
+          <dd><code><%= (ms = @state["watermark_ts"].to_i).positive? ? Time.at(ms / 1000).utc.strftime("%Y-%m-%d %H:%M UTC") : "nothing yet" %></code></dd>
+          <dt class="text-muted-foreground">Rows folded</dt>
+          <dd class="tabular-nums"><%= number_with_delimiter(@state["rows_aggregated"]) %> of <%= number_with_delimiter(@raw_rows) %> in <code>metrics</code></dd>
+          <dt class="text-muted-foreground">Buckets</dt>
+          <dd class="tabular-nums"><%= number_with_delimiter(@state["materialized_buckets"]) %></dd>
+        </dl>
+      <% else %>
+        <p class="text-sm text-muted-foreground">The server has no <code><%= Metric::HOURLY %></code>. Run <code>bin/setup</code>.</p>
+      <% end %>
+    </section>
+    <section class="space-y-4" id="hourly-charts">
+      <h3 class="text-sm font-medium">Hourly average load, last 48 hours</h3>
+      <div class="grid grid-cols-2 gap-x-4 text-xs text-muted-foreground">
+        <span>Raw scan: <code>time_bucket('1 hour', timestamp)</code></span>
+        <span>Continuous aggregate: <code><%= Metric::HOURLY %></code></span>
+      </div>
+      <% Metric::FLEET.each do |host| %>
+        <div class="space-y-1">
+          <h4 class="text-sm"><%= host %></h4>
+          <div class="grid grid-cols-2 gap-4">
+            <% { "raw scan" => @trend.fetch(host, []), "aggregate" => @hourly.fetch(host, []) }.each do |source, series| %>
+              <div class="border-b border-l text-foreground">
+                <%= load_chart(series, label: "#{host}, hourly average load, #{source}", from: @since, to: Time.current, step: 1.hour, width: 300, height: 64, band: true, class: "h-16 w-full") ||
+                      tag.p("No buckets.", class: "p-2 text-xs text-muted-foreground") %>
+              </div>
+            <% end %>
+          </div>
+        </div>
+      <% end %>
+      <p class="text-sm text-muted-foreground">The line is the average of each hour. The band runs from its low to its peak.</p>
+      <pre><code><%= @trend_sql %></code></pre>
+    </section>
+  </div>
+</div>
+<%= render "shared/query_line", sql: @hourly_sql, rows: @hourly.values.sum(&:size) %>

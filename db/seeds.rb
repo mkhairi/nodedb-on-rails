@@ -231,6 +231,9 @@ metric_rows.each_slice(50) do |slice|
   values = slice.map { |at, host, value| "(#{at}, #{conn.quote(host)}, #{value})" }.join(", ")
   conn.execute("INSERT INTO metrics (timestamp, host, value) VALUES #{values}")
 end
+# TRUNCATE emptied the continuous aggregate too. Fold the new rows now,
+# not at the next periodic refresh.
+Metric.refresh_hourly!
 
 puts "==> page_views (columnar) — web analytics rollup"
 # path => [typical load time in ms, typical response size in bytes]

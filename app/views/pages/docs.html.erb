@@ -17,7 +17,7 @@
           <% [
             %w[Setup setup], %w[Transports transports], %w[Documents documents],
             ["Full-text search", "fts"], %w[Spatial spatial], %w[Graph graph],
-            %w[Timeseries timeseries], %w[Columnar columnar], %w[Array array], %w[Vector vector], ["Hybrid search", "hybrid"], ["Sparse search", "sparse"], ["CRDT notes", "crdt"], ["Change streams", "feed"], ["Key-value", "kv"],
+            %w[Timeseries timeseries], ["Continuous aggregate", "continuous-aggregate"], %w[Columnar columnar], %w[Array array], %w[Vector vector], ["Hybrid search", "hybrid"], ["Sparse search", "sparse"], ["CRDT notes", "crdt"], ["Change streams", "feed"], ["Key-value", "kv"],
             %w[Bitemporal bitemporal], ["Valid time", "valid-time"], %w[Tenants tenants], ["Row-level security", "rls"], ["Schema graduation", "typeguards"],
             ["Adapter features", "adapter"], ["Operating notes", "operating-notes"]
           ].each do |label, anchor| %>
@@ -165,6 +165,29 @@ Metric.since(1.hour.ago).where(host: "sys.cpu_load")</code></pre>
         <code>TRUNCATE</code> or a retention policy; AR's transaction-wrapped
         INSERT trips MVCC on timeseries collections, so writes are raw
         autocommit statements.</p>
+      </section>
+    </div>
+
+    <div class="card mt-4" id="continuous-aggregate">
+      <header><h2>Continuous aggregate — <%= link_to "Hourly aggregate", hourly_metrics_path %></h2></header>
+      <section>
+        <p>Migration 022 creates <code>metrics_hourly</code>, a rollup the
+        server keeps current. Each minute it folds the new rows of
+        <code>metrics</code> into per-bucket state, so a read never scans the
+        raw rows. The pane charts it per host beside the raw
+        <code>time_bucket</code> scan, and the two lines match once the fold
+        reaches the newest rows.</p>
+<pre><code>CREATE CONTINUOUS AGGREGATE metrics_hourly ON metrics BUCKET '1h'
+AGGREGATE MIN(value) AS min_v, MAX(value) AS max_v, AVG(value) AS avg_v, COUNT(*) AS n
+GROUP BY host WITH (refresh_interval = '1m')
+
+Metric.refresh_hourly!  # REFRESH CONTINUOUS AGGREGATE: fold now
+Metric.hourly_state     # its row from SHOW CONTINUOUS AGGREGATES</code></pre>
+        <p class="text-muted-foreground text-sm mb-0">Quirks: there is no
+        <code>IF NOT EXISTS</code>, so <code>bin/setup</code> skips a rerun on
+        the "already exists" error. <code>SHOW COLLECTIONS</code> omits the
+        aggregate, so <code>db/schema.rb</code> does not dump it.
+        <code>TRUNCATE metrics</code> empties it too.</p>
       </section>
     </div>
 

@@ -1,5 +1,6 @@
 <header class="flex h-12 shrink-0 items-center gap-1 border-b px-3 text-sm">
   <span class="mr-auto truncate text-muted-foreground"><%= pluralize(Metric::FLEET.size, "host") %>, last 48 hours</span>
+  <%= render "shared/pane_link", label: "Hourly aggregate", path: hourly_metrics_path, icon: "ti-chart-area-line" %>
   <%= render "shared/pane_link", label: "Live gauges", path: gauges_metrics_path, icon: "ti-activity" %>
 </header>
 <div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">

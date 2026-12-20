@@ -19,6 +19,9 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     # the valid-time card carries its feature badge
     assert_select ".demo-card", text: /Valid time/
     assert_select ".demo-card [data-feature]", text: "valid time"
+    # the continuous-aggregate card carries its feature badge
+    assert_select ".demo-card", text: /Continuous aggregate/
+    assert_select ".demo-card [data-feature]", text: "continuous aggregate"
 
     # Layout: Docs pinned in the sidebar Help group, runtime versions in
     # the page footer.

@@ -42,6 +42,40 @@ class Metric < ApplicationRecord
     "COUNT(*) AS n FROM metrics WHERE #{fleet_filter(since)} GROUP BY host ORDER BY host"
   end
 
+  # The continuous aggregate db/migrate/022 creates. The server folds new rows
+  # into it each minute. The output names match rollup_sql, so the same views
+  # and charts read both.
+  HOURLY = "metrics_hourly".freeze
+  # db/migrate/022 runs this text. After a change, drop the aggregate and
+  # rerun bin/setup.
+  HOURLY_DDL = <<~SQL.strip.freeze
+    CREATE CONTINUOUS AGGREGATE #{HOURLY} ON metrics BUCKET '1h'
+    AGGREGATE MIN(value) AS min_v, MAX(value) AS max_v, AVG(value) AS avg_v, COUNT(*) AS n
+    GROUP BY host WITH (refresh_interval = '1m')
+  SQL
+
+  # Hourly buckets read from the aggregate, newest first, like rollup_sql.
+  # `bucket >` drops the bucket at since. The raw scan's `timestamp >` drops
+  # only a row at exactly since: with seeded on-the-hour rows the two charts
+  # start at the same hour. An off-hour row in that first hour shows in the
+  # raw chart only.
+  def self.hourly_sql(since:, hosts: FLEET)
+    hosts = hosts.map { |host| connection.quote(host) }.join(", ")
+    "SELECT bucket, host, min_v, max_v, avg_v, n FROM #{HOURLY} WHERE host IN (#{hosts}) " \
+    "AND bucket > #{NodeDB::SQL::Timeseries.epoch_ms(since)} ORDER BY bucket DESC, host"
+  end
+
+  # The server's row for the aggregate: refresh policy, watermark, rows
+  # folded, buckets. nil when it does not exist.
+  def self.hourly_state
+    connection.select_all("SHOW CONTINUOUS AGGREGATES").to_a.find { |row| row["name"] == HOURLY }
+  end
+
+  # Folds rows the periodic refresh has not reached yet.
+  def self.refresh_hourly!
+    connection.execute("REFRESH CONTINUOUS AGGREGATE #{HOURLY}")
+  end
+
   # Example usage:
   #   Metric.since(1.hour.ago).where(host: "web-01")
   #   Metric.until_time(Time.current).order(:timestamp)

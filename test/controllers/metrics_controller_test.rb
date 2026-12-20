@@ -61,6 +61,33 @@ class MetricsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#list-pane a[href='#{gauges_metrics_path}'][aria-current=page]", 1
   end
 
+  test "the hourly pane charts the continuous aggregate beside the raw scan" do
+    record_fleet_points
+    Metric.refresh_hourly!
+    get hourly_metrics_path
+    assert_split detail: /Continuous aggregate/
+    assert_select "#list-pane a[href='#{hourly_metrics_path}'][aria-current=page]", 1
+    assert_select "#detail pre code", text: /CREATE CONTINUOUS AGGREGATE metrics_hourly ON metrics/
+    assert_select "#aggregate-state", text: /Periodic/
+    assert_select "#hourly-charts svg[role=img]", Metric::FLEET.size * 2
+    assert_select "#detail form[action='#{refresh_hourly_metrics_path}'][data-turbo-frame=_top]"
+    assert_select "#detail .query-line code", text: /FROM metrics_hourly/
+    buckets = ActiveRecord::Base.connection.select_all(Metric.hourly_sql(since: 48.hours.ago)).map { |row| Metric.time_from(row["bucket"]) }
+    assert_equal buckets.sort.reverse, buckets
+  end
+
+  test "refresh folds new rows and returns to the hourly pane" do
+    conn = ActiveRecord::Base.connection
+    host = "ca-#{SecureRandom.hex(4)}"
+    hour = 1.hour.ago.utc.beginning_of_hour
+    conn.execute("INSERT INTO metrics (timestamp, host, value) VALUES " \
+                 "(#{NodeDB::SQL::Timeseries.epoch_ms(hour) + 60_000}, #{conn.quote(host)}, 0.3)")
+    post refresh_hourly_metrics_path
+    assert_redirected_to hourly_metrics_path
+    assert_match(/metrics_hourly/, flash[:notice])
+    assert_equal 1, conn.select_all(Metric.hourly_sql(since: hour - 1, hosts: [ host ])).to_a.size
+  end
+
   test "the new point form targets the whole page" do
     get new_metric_path
     assert_split detail: /Record a point/
