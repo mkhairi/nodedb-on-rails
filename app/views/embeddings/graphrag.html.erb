@@ -1,0 +1,62 @@
+<%= render layout: "shared/detail_header", locals: { back: embeddings_path, esc: true } do %>
+  <span class="text-sm font-medium">GraphRAG</span>
+<% end %>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <div class="mx-auto w-full max-w-3xl space-y-8 px-6 py-8" id="graphrag">
+    <div class="space-y-3">
+      <h2 class="text-2xl font-semibold tracking-tight text-balance">Articles found by meaning, then by citation</h2>
+      <p class="max-w-[65ch] leading-7">One <code>GRAPH RAG FUSION</code> statement fuses up to three sources by RRF. The <%= GraphRag::SEEDS %> nearest articles by vector are the seeds. A walk follows their <code>cites</code> edges up to the depth you pick. With a text, a <code>BM25</code> leg scores the titles against it. The docs do not list the <code>BM25</code> clause, but the server parses it. A second statement reads the title and topic of each id.</p>
+      <div class="flex flex-wrap gap-1">
+        <% ["GRAPH RAG FUSION", "BM25 ... ON", "GRAPH INSERT EDGE", "CREATE VECTOR INDEX", "CREATE FULLTEXT INDEX"].each do |feature| %><span class="badge font-mono" data-variant="secondary"><%= feature %></span><% end %>
+      </div>
+    </div>
+    <%= form_with url: graphrag_embeddings_path, method: :get, id: "graphrag-form", class: "grid items-end gap-2 @md:grid-cols-2 @2xl:grid-cols-4" do |f| %>
+      <div role="group" class="field">
+        <%= f.label :vec, "Vector (3 numbers)" %>
+        <%= f.text_field :vec, value: (@vector ? @vector.join(", ") : params[:vec]), class: "input", placeholder: "0.9, 0.1, 0.1" %>
+      </div>
+      <div role="group" class="field">
+        <%= f.label :depth, "Citation depth" %>
+        <%= f.select :depth, GraphRag::DEPTHS, { selected: @depth }, { class: "select" } %>
+      </div>
+      <div role="group" class="field">
+        <%= f.label :q, "Text (BM25 leg)" %>
+        <%= f.text_field :q, value: @text, class: "input", placeholder: "empty leaves the BM25 leg out" %>
+      </div>
+      <%= f.button "Search", type: :submit, name: nil, class: "btn", data: { variant: "outline" } %>
+    <% end %>
+    <% if @error %>
+      <div class="alert" role="alert" data-variant="destructive"><i class="ti ti-alert-circle"></i><h2><%= @error %></h2></div>
+    <% else %>
+      <section class="space-y-2" id="graphrag-hits">
+        <h3 class="text-sm font-medium">Fused ranking</h3>
+        <table class="table" aria-label="GraphRAG hits">
+          <thead><tr><th scope="col">#</th><th scope="col">Title</th><th scope="col" class="@max-md:hidden">Topic</th><th scope="col">Found by</th><th scope="col" class="text-end">RRF</th></tr></thead>
+          <tbody>
+            <% @hits.each_with_index do |hit, i| %>
+              <tr>
+                <td class="text-muted-foreground"><%= i + 1 %></td>
+                <td class="whitespace-normal"><%= hit.found ? link_to(hit.title.presence || "(untitled)", embedding_path(hit.id), class: "underline underline-offset-4") : tag.span("#{hit.id} (no article)", class: "text-muted-foreground") %></td>
+                <td class="@max-md:hidden"><% if hit.topic.present? %><span class="badge" data-variant="outline"><%= hit.topic %></span><% end %></td>
+                <td><div class="flex flex-wrap gap-1"><% if hit.vector_rank %><span class="badge" data-variant="secondary">vector #<%= hit.vector_rank + 1 %></span><% end %><% if hit.hop&.positive? %><span class="badge" data-variant="outline">hop <%= hit.hop %></span><% end %><% if hit.text_only? %><span class="badge" data-variant="outline">text</span><% end %></div></td>
+                <td class="text-end font-mono text-xs tabular-nums"><%= number_with_precision(hit.rrf, precision: 5) %></td>
+              </tr>
+            <% end %>
+            <% if @hits.empty? %><tr><td colspan="5" class="text-muted-foreground">No results.</td></tr><% end %>
+          </tbody>
+        </table>
+        <ul class="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+          <li><code>vector #n</code> is the place of a seed among the nearest articles. <code>hop n</code> is the number of citation edges from a seed.</li>
+          <li><code>text</code> marks a row that only the <code>BM25</code> leg found. The rows carry no text rank, so a text match on a seed or a walked article shows no <code>text</code> badge.</li>
+          <li>An article you add has no citation edge. As a seed it gets no hop distance, and the walk adds nothing to its RRF score.</li>
+          <li>A walk can reach a node id with no article behind it. The row shows the id.</li>
+        </ul>
+      </section>
+      <section class="space-y-2">
+        <h3 class="text-sm font-medium">The fused statement</h3>
+        <pre class="whitespace-pre-wrap wrap-anywhere"><code><%= @fusion_sql %></code></pre>
+      </section>
+    <% end %>
+  </div>
+</div>
+<%= render "shared/query_line", sql: @fusion_sql, rows: @hits.size unless @error %>

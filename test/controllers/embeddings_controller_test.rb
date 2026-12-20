@@ -151,7 +151,7 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
     assert_split detail: /Use case/
 
     # Float("9" * 400) is Infinity, which no vector holds.
-    [ search_embeddings_path(q: "#{"9" * 400},1,1"), hybrid_embeddings_path(vec: "#{"9" * 400},1,1") ].each do |path|
+    [ search_embeddings_path(q: "#{"9" * 400},1,1"), hybrid_embeddings_path(vec: "#{"9" * 400},1,1"), graphrag_embeddings_path(vec: "#{"9" * 400},1,1") ].each do |path|
       get path
       assert_response :success
       assert_select "#detail .alert", text: /A vector needs 3 comma-separated numbers/
@@ -184,6 +184,32 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "#detail [data-controller=vector-space][data-vector-space-points-url-value][data-vector-space-search-url-value] #vector3d", 1
     assert_select "input[data-vector-space-target=axis]", count: 3
+  end
+
+  test "GET /embeddings/graphrag fuses vector seeds, citation edges and a BM25 leg in one statement" do
+    GraphRag.ensure_edges!
+    get embeddings_path
+    assert_select "#list-pane > header a[data-turbo-frame=detail][href=?]", graphrag_embeddings_path, text: "GraphRAG"
+
+    get graphrag_embeddings_path
+    assert_response :success
+    assert_select "form[action='#{graphrag_embeddings_path}'] input[name=q]"
+    assert_select "form[action='#{graphrag_embeddings_path}'] input[name=vec]"
+    assert_select "form[action='#{graphrag_embeddings_path}'] select[name=depth]"
+    assert_split detail: /Articles found by meaning, then by citation/
+    assert_select "#graphrag tbody tr", minimum: 4
+    assert_select "#graphrag tbody td", text: "hop 1", minimum: 1
+    assert_select "#graphrag tbody td", text: "text", minimum: 1
+    assert_select "#detail .query-line code", text: GraphRag.fusion_sql(vector: [ 0.9, 0.1, 0.1 ], depth: 1, text: "retrieval")
+
+    get graphrag_embeddings_path, params: { q: "" }
+    assert_select "#graphrag tbody td", text: "text", count: 0
+    assert_select "#detail .query-line code", text: /BM25/, count: 0
+
+    get graphrag_embeddings_path, params: { depth: "9" }
+    assert_select "select[name=depth] option[selected][value='1']"
+    get graphrag_embeddings_path, params: { depth: "0" }
+    assert_select "#graphrag tbody td", text: "hop 1", count: 0
   end
 
   test "GET /embeddings/hybrid renders the form, the three rankings and the use-case panel" do

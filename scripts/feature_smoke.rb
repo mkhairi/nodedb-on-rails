@@ -56,6 +56,7 @@ class FeatureSmoke
       section_topics_cron
       section_wire_protocols
       section_audit_chain
+      section_graphrag
     ]
   end
 
@@ -635,6 +636,20 @@ class FeatureSmoke
     record("wire.protocols", (bad.empty? ? :ok : :fail), "resp=#{resp} bad=#{bad.map { |n| "#{n}: #{legs[n].error || legs[n].value.inspect}" }.inspect}")
   ensure
     @conn.execute("DELETE FROM kv_sessions WHERE key = #{@conn.quote(key)}") if key
+  end
+
+  def section_graphrag
+    puts
+    puts "=== GraphRAG (GRAPH RAG FUSION: vector + walk + BM25) ==="
+    GraphRag.ensure_edges!
+    hits = GraphRag.search(vector: [ 0.9, 0.1, 0.1 ], depth: 1, text: "retrieval")
+    seed = hits.find { |h| h.vector_rank && h.id.start_with?("seed_") }
+    walked = hits.select { |h| h.vector_rank.nil? && h.hop.to_i.positive? }
+    text = hits.select(&:text_only?)
+    ok = seed&.hop == 0 && walked.any? && text.any?
+    record("graphrag.fusion", (ok ? :ok : :fail), "seed=#{seed&.id} hop=#{seed&.hop.inspect} walked=#{walked.map(&:id)} text=#{text.map(&:id)}")
+  rescue => e
+    record("graphrag.fusion", :error, "#{e.class}: #{e.message[0, 120]}")
   end
 
   def section_audit_chain

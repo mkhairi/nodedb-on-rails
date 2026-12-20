@@ -185,6 +185,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
       social_nodes_path => [ "graph algorithms" ],
       topics_path      => [ "topic", "cron" ],
       server_info_path => [ "audit chain" ],
+      embeddings_path  => [ "graphrag" ],
       metrics_path     => []
     }.each do |path, features|
       card = css_select("main a.card[href='#{path}']").first
@@ -197,7 +198,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
   test "GET /docs renders every section anchor" do
     get docs_path
     assert_response :success
-    %w[setup transports documents fts spatial graph timeseries columnar array vector hybrid sparse crdt feed kv
+    %w[setup transports documents fts spatial graph timeseries columnar array vector hybrid graphrag sparse crdt feed kv
        bitemporal tenants adapter operating-notes].each do |anchor|
       assert_match(/id="#{anchor}"/, response.body)
     end

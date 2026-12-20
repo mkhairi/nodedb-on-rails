@@ -17,7 +17,7 @@
           <% [
             %w[Setup setup], %w[Transports transports], %w[Documents documents],
             ["Full-text search", "fts"], %w[Spatial spatial], %w[Graph graph],
-            %w[Timeseries timeseries], ["Continuous aggregate", "continuous-aggregate"], %w[Columnar columnar], %w[Array array], %w[Vector vector], ["Hybrid search", "hybrid"], ["Sparse search", "sparse"], ["CRDT notes", "crdt"], ["Change streams", "feed"], ["Key-value", "kv"],
+            %w[Timeseries timeseries], ["Continuous aggregate", "continuous-aggregate"], %w[Columnar columnar], %w[Array array], %w[Vector vector], ["Hybrid search", "hybrid"], %w[GraphRAG graphrag], ["Sparse search", "sparse"], ["CRDT notes", "crdt"], ["Change streams", "feed"], ["Key-value", "kv"],
             %w[Bitemporal bitemporal], ["Valid time", "valid-time"], %w[Tenants tenants], ["Row-level security", "rls"], ["Schema graduation", "typeguards"], ["Procedures & triggers", "procedures"], ["Spatial heat map", "spatial-heat"], ["Topics & cron", "topics"],
             ["Adapter features", "adapter"], ["Operating notes", "operating-notes"]
           ].each do |label, anchor| %>
@@ -321,6 +321,35 @@ Embedding.hybrid_sql(vector: [0.2, 0.9, 0.2], text: "logging recovery", topic: "
         <code>db/seeds.rb</code> deletes and re-inserts the samples to cover
         them. <code>LIMIT</code> is required. Scores arrive as strings on
         pgwire, so the model casts them with <code>to_f</code>.</p>
+      </section>
+    </div>
+
+    <div class="card mt-4" id="graphrag">
+      <header><h2>GraphRAG — <%= link_to "Embeddings", graphrag_embeddings_path %></h2></header>
+      <section>
+        <p><code>GRAPH RAG FUSION</code> fuses vector search, a graph walk and
+        BM25 in one statement. The nearest rows by vector are the seeds. The
+        walk follows their edges up to <code>EXPANSION_DEPTH</code>. The
+        <code>BM25 '...' ON 'title'</code> clause adds a text leg, and RRF
+        fuses the three. The articles live in the same <code>embeddings</code>
+        collection as their <code>cites</code> edges, inserted with
+        <code>GRAPH INSERT EDGE</code>.</p>
+<pre><code>GraphRag.fusion_sql(vector: [0.9, 0.1, 0.1], depth: 1, text: "retrieval")
+# GRAPH RAG FUSION ON embeddings QUERY ARRAY[0.9, 0.1, 0.1] VECTOR_FIELD 'embedding'
+#   VECTOR_TOP_K 3 BM25 'retrieval' ON 'title' EXPANSION_DEPTH 1 EDGE_LABEL 'cites'
+#   DIRECTION both FINAL_TOP_K 8 MAX_VISITED 200</code></pre>
+        <p>Each row returns <code>node_id</code>, <code>rrf_score</code>,
+        <code>vector_rank</code>, <code>vector_distance</code> and
+        <code>hop_distance</code>. No column gives the text rank. A row with
+        neither a vector rank nor a hop came from the text leg alone.</p>
+        <p class="text-muted-foreground text-sm mb-0">Quirks:
+        <code>docs/graph.md</code> does not list the <code>BM25</code> clause.
+        With it, <code>RRF_K</code> takes three values. <code>QUERY</code>
+        takes an <code>ARRAY[...]</code> literal, not a bound parameter.
+        <code>vector_rank</code> starts at 0. A seed with no edge gets no
+        <code>hop_distance</code> and no graph term. A row delete
+        removes the edges into the row, so <code>db/seeds.rb</code> inserts the
+        edges after the rows.</p>
       </section>
     </div>
 

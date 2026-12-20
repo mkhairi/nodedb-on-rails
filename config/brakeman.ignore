@@ -388,6 +388,29 @@
         89
       ],
       "note": "WireRead.http interpolates the database user from the app's own database config, not from a request. The statement is sent as text."
+    },
+    {
+      "warning_type": "SQL Injection",
+      "warning_code": 0,
+      "fingerprint": "d75ba16600ad3c681b6a50eb03ec6dad88748c236e56728d1bdc84ed692a6569",
+      "check_name": "SQL",
+      "message": "Possible SQL injection",
+      "file": "app/models/graph_rag.rb",
+      "line": 47,
+      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
+      "code": "connection.select_all(\"SELECT id, title, topic FROM embeddings WHERE id IN (#{quoted(connection.select_all(fusion_sql(:vector => vector, :depth => depth, :text => text)).to_a.map do\n row[\"node_id\"].to_s\n end)})\")",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "GraphRag",
+        "method": "self.search"
+      },
+      "user_input": "quoted(connection.select_all(fusion_sql(:vector => vector, :depth => depth, :text => text)).to_a.map do\n row[\"node_id\"].to_s\n end)",
+      "confidence": "Medium",
+      "cwe_id": [
+        89
+      ],
+      "note": "GraphRag.search quotes every node id with connection.quote before the IN list. The ids come from the server's GRAPH RAG FUSION reply, not from a request."
     }
   ],
   "brakeman_version": "8.1.1"
