@@ -220,4 +220,21 @@ class ArticlesControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_match(/title/i, response.body)
   end
+
+  test "GET /articles shows the live indicator, or why it is off" do
+    LiveSelect.enabled = true
+    get articles_path
+    assert_response :success
+    assert_select "#live-select code", text: "LIVE SELECT * FROM articles"
+    if LiveSelect.pg_params
+      assert_select "turbo-cable-stream-source"
+      assert_select "#live-articles[data-controller=live-list]"
+    else
+      assert_select "turbo-cable-stream-source", count: 0
+      assert_select "#live-articles", text: /NODEDB_PGWIRE_PORT/
+    end
+  ensure
+    LiveSelect.enabled = false
+    LiveSelect.stop
+  end
 end

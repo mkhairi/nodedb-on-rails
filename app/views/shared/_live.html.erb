@@ -1,0 +1,16 @@
+<%# locals: (table:, state:, op: nil, id: nil, at: nil) -%>
+<%# The LIVE SELECT indicator. Each change replaces it, and live-list then re-reads the list pane. -%>
+<% if state == :needs_pgwire %>
+  <span id="live-<%= table %>" class="text-xs text-muted-foreground max-md:hidden"
+        title="The native client cannot receive pushes">Live updates need pgwire: set NODEDB_PGWIRE_PORT</span>
+<% elsif state == :on %>
+  <span id="live-<%= table %>" data-controller="live-list" data-live-list-change-value="<%= op.present? %>"
+        class="inline-flex items-center gap-1.5 text-xs text-muted-foreground max-md:hidden">
+    <i class="ti ti-broadcast" aria-hidden="true"></i>
+    <% if op %>
+      <span>live select: <%= op %> <code><%= id %></code> at <%= at.utc.strftime("%H:%M:%S") %> UTC</span>
+    <% else %>
+      <span>live select: watching</span>
+    <% end %>
+  </span>
+<% end %>

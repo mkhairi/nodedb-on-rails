@@ -156,7 +156,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
   test "GET / names the server features a demo card shows" do
     get root_path
     {
-      articles_path    => [ "schema evolution" ],
+      articles_path    => [ "schema evolution", "live select" ],
       order_feed_path  => [ "change stream" ],
       kv_sessions_path => [ "ttl", "rate limit" ],
       audit_logs_path  => [ "bitemporal" ],

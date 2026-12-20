@@ -139,6 +139,7 @@ defaults to **pgwire**:
 | --- | --------- | ---- | ------- |
 | _(default)_ | pgwire (libpq) | 6432 | setup, migrations, full app |
 | `NODEDB_TRANSPORT=native` | NodeDB binary, no libpq | 6433 | runtime, working engines |
+| `NODEDB_PGWIRE_PORT` | pgwire, beside native | 6432 | the Articles live list under native: the native client cannot receive `LIVE SELECT` pushes |
 
 ```bash
 # Setup / migrations run over either transport (default pgwire).
@@ -348,8 +349,8 @@ were run on `1cc7e23d5` (2026-12-19), the last on 2026-07-05:
 
 - `scripts/feature_smoke.rb` — **73/73** over pgwire, **73/73** over native
   (every engine end-to-end, including the tenants isolation proof)
-- `rake test:both_transports` — **277 runs, 0 failures, 0 skips** on both legs
-- `rails test:system` — **55 runs, 0 failures, 0 skips** over pgwire, headless
+- `rake test:both_transports` — **284 runs, 0 failures, 0 skips** on both legs
+- `rails test:system` — **57 runs, 0 failures, 0 skips** over pgwire, headless
   Chrome 158
 - Adapter RSpec suite — **253 examples, 0 failures**
 - CRUD walkthrough — all 7 REST verbs pass against a live NodeDB build
