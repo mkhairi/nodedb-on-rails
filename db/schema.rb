@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 24) do
+ActiveRecord::Schema[8.1].define(version: 25) do
   create_document_strict "articles" do |t|
     t.column :id, "TEXT PRIMARY KEY"
     t.column :title, "text"
@@ -63,6 +63,8 @@ ActiveRecord::Schema[8.1].define(version: 24) do
     t.column :key, "TEXT PRIMARY KEY"
     t.column :value, "text"
   end
+
+  create_collection "heartbeats"
 
   create_kv "kv_sessions" do |t|
     t.column :key, "TEXT PRIMARY KEY"

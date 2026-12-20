@@ -72,6 +72,9 @@ Rails.application.routes.draw do
   post "/procedures/move",    to: "procedures#move",    as: :move_procedures
   post "/procedures/receive", to: "procedures#receive", as: :receive_procedures
   post "/procedures/reset",   to: "procedures#reset",   as: :reset_procedures
+  get  "/topics",             to: "topics#index",       as: :topics
+  post "/topics/publish",     to: "topics#publish",     as: :publish_topics
+  post "/topics/commit",      to: "topics#commit",      as: :commit_topics
 
   # Spatial heat map: H3 cells over a spatial collection, and an area
   # searched with ST_Within (?area=lng lat,lng lat,...).

@@ -46,6 +46,7 @@
     ["Schema graduation", typeguards_path,   "ti-shield-check",    "gradual typing: a schemaless collection gains a typeguard (types, required, CHECK, default), then CONVERT COLLECTION graduates it to strict", "typeguard", %w[document_schemaless document_strict], ["typeguards", "convert collection"]],
     ["Procedures & triggers", procedures_path, "ti-building-warehouse", "warehouse stock: CALL a procedure that refuses an overdraw with RAISE EXCEPTION, a FOR loop, and a trigger that audits every stock change", "procedures", %w[document_strict], ["procedure", "trigger"]],
     ["Spatial heat map",  pickups_path,      "ti-hexagons",        "taxi pickups in a spatial collection: draw an area for ST_Within over the R*-tree, H3 hexagons as a heat layer", "pickups", %w[spatial], ["ST_Within", "H3"]],
+    ["Topics & cron",     topics_path,       "ti-message-forward", "order events on a durable topic: two consumer groups commit their own offsets, and a cron schedule writes a heartbeat row each minute", "topics", %w[document_schemaless], ["topic", "cron"]],
     ["Server info",       server_info_path,  "ti-server",          "connection, migrations, collections, operational SHOW commands", nil,        []]
   ].each do |label, path, icon, blurb, slug, engines, features = []| %>
     <%= link_to path, class: "card demo-card h-full hover:bg-muted/50 focus-visible:bg-muted/50" do %>

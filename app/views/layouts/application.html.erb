@@ -79,6 +79,7 @@
                 [typeguards_path,    "ti-shield-check",     "Schema graduation"],
                 [procedures_path,    "ti-building-warehouse", "Procedures & triggers"],
                 [pickups_path,       "ti-hexagons",         "Spatial heat map"],
+                [topics_path,        "ti-message-forward",  "Topics & cron"],
                 [server_info_path,   "ti-server",           "Server info"]
               ].each do |path, icon, label, also| %>
                 <% active = [path, also].compact.any? { |root| request.path == root || request.path.start_with?("#{root}/") } %>

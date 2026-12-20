@@ -1,0 +1,65 @@
+<%= render layout: "shared/about", locals: {
+      title: "Order events on a durable topic, and a cron heartbeat",
+      scenario: "An order service publishes events to a topic. Billing and audit read the topic as two consumer groups. Each group commits its own offset, so a message billing has handled still waits for audit. A cron schedule inside NodeDB writes a heartbeat row each minute, with no job runner in the app.",
+      features: [ "CREATE TOPIC", "PUBLISH TO", "CREATE CONSUMER GROUP", "COMMIT OFFSET", "CREATE SCHEDULE", "topic", "cron" ]
+    } do %>
+  <section class="space-y-3">
+    <h3 class="text-sm font-medium">Publish <span class="font-normal text-muted-foreground">PUBLISH TO <%= @dispatch.topic %> 'text'</span></h3>
+    <%= form_with url: publish_topics_path, class: "flex flex-wrap items-center gap-2", data: { turbo_frame: "_top" } do |f| %>
+      <%= f.text_field :message, value: "order #{rand(100..999)} shipped", maxlength: Dispatch::MAX_MESSAGE, class: "input h-8 w-64 pointer-coarse:h-11", "aria-label": "Message" %>
+      <%= f.button "Publish", type: :submit, name: nil, class: "btn pointer-coarse:h-11", data: { size: "sm" } %>
+    <% end %>
+  </section>
+
+  <% @pending.each do |group, messages| %>
+    <section class="space-y-2" id="group-<%= group %>">
+      <h3 class="text-sm font-medium" id="group-<%= group %>-title"><%= group %> <span class="font-normal text-muted-foreground"><%= pluralize(messages.size, "message") %> pending<%= " (first #{Dispatch::PENDING_LIMIT})" if messages.size == Dispatch::PENDING_LIMIT %></span></h3>
+      <table class="table" aria-labelledby="group-<%= group %>-title">
+        <thead><tr><th>#</th><th>message</th><th class="@max-md:hidden">published (UTC)</th><th><span class="sr-only">Commit</span></th></tr></thead>
+        <tbody>
+          <% messages.each do |message| %>
+            <tr>
+              <td class="font-mono tabular-nums"><%= message.sequence %></td>
+              <td class="break-all"><%= message.text %></td>
+              <td class="font-mono text-xs text-muted-foreground @max-md:hidden"><%= message.at.strftime("%H:%M:%S") %></td>
+              <td class="text-right">
+                <%= button_to "Commit", commit_topics_path, params: { group: group, sequence: message.sequence }, class: "btn pointer-coarse:h-11", "aria-label": "Commit #{group} through message #{message.sequence}", data: { variant: "outline", size: "sm", turbo_frame: "_top" } %>
+              </td>
+            </tr>
+          <% end %>
+          <% if messages.empty? %><tr><td colspan="4" class="text-muted-foreground">Nothing pending. Publish a message.</td></tr><% end %>
+        </tbody>
+      </table>
+    </section>
+  <% end %>
+
+  <section class="space-y-2">
+    <h3 class="text-sm font-medium">The topic <span class="font-normal text-muted-foreground">the statements behind the forms</span></h3>
+    <pre><code><%= @dispatch.topic_sql %>
+CREATE CONSUMER GROUP billing ON <%= @dispatch.topic %>
+<%= @dispatch.read_sql("billing") %>
+COMMIT OFFSET PARTITION 0 AT &lt;offset&gt; ON <%= @dispatch.topic %> CONSUMER GROUP billing</code></pre>
+    <ul class="max-w-[65ch] list-disc space-y-1 pl-5 text-sm leading-6">
+      <li>A read does not move the offset. The same messages come back until the group commits.</li>
+      <li>Commit takes the offset from the message's own row. The topic is created with <code>RETENTION = '1 hour'</code>.</li>
+    </ul>
+  </section>
+
+  <section class="space-y-2" id="schedule">
+    <h3 class="text-sm font-medium">The schedule <span class="font-normal text-muted-foreground">SHOW SCHEDULES</span></h3>
+    <% if @schedule %>
+      <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+        <dt class="text-muted-foreground">cron</dt><dd><code><%= @schedule["cron"] %></code></dd>
+        <dt class="text-muted-foreground">last run</dt><dd><code><%= @schedule["last_status"] %></code></dd>
+        <dt class="text-muted-foreground">next run (UTC)</dt><dd><code><%= @schedule["next_run"] %></code></dd>
+      </dl>
+    <% else %>
+      <p class="text-sm text-muted-foreground">No schedule. The page creates it when the daemon is up.</p>
+    <% end %>
+    <pre><code><%= @dispatch.schedule_sql %></code></pre>
+    <ul class="max-w-[65ch] list-disc space-y-1 pl-5 text-sm leading-6">
+      <li>The cron expression takes five fields: minute, hour, day of month, month, day of week. A schedule runs once when it is created, then on each match.</li>
+      <li>The page removes heartbeats older than an hour.</li>
+    </ul>
+  </section>
+<% end %>
