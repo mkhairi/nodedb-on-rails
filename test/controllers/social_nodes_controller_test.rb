@@ -169,6 +169,43 @@ class SocialNodesControllerTest < ActionDispatch::IntegrationTest
     assert_select "#recommendations p", 0
   end
 
+  test "the 3D graph colours by PageRank, or by community with ?color=community" do
+    get graph_social_nodes_path
+    assert_equal "rank", css_select("[data-controller=social-graph]").first["data-social-graph-mode-value"]
+    assert_select "a[aria-current=true]", text: "PageRank"
+
+    with_people("ann", "ben", "cat", follows: [ %w[ann ben], %w[ben cat], %w[cat ann] ]) do |ids|
+      get graph_social_nodes_path(color: "community")
+      assert_response :success
+      graph = css_select("[data-controller=social-graph]").first
+      assert_equal "community", graph["data-social-graph-mode-value"]
+      assert_select "a[aria-current=true]", text: "Communities"
+      groups = SocialNode.communities[:groups]
+      assert_select "#communities tbody tr", groups.size
+      assert_select "#communities tbody tr", text: /ann #{ids["ann"][/\h+\z/]}.*ben.*cat/
+      stat = css_select("#graph-stats dl > div").find { |div| div.at("dt").text == "Components" }
+      assert_equal SocialNode.component_count.to_s, stat.at("dd").text
+      assert_select "#communities pre code", text: "GRAPH ALGO LOUVAIN ON social_nodes RESOLUTION 0.5"
+      assert_select "#communities pre code", text: "GRAPH ALGO WCC ON social_nodes"
+
+      assert_equal graph_social_nodes_path(format: :json, color: "community"), graph["data-social-graph-graph-url-value"]
+      get graph_social_nodes_path(format: :json, color: "community")
+      nodes = response.parsed_body["nodes"].to_h { |node| [ node["id"], node["community"] ] }
+      slot = groups.index(ids.values.sort)
+      assert_not_nil slot
+      assert_equal [ slot ] * 3, nodes.values_at(*ids.values)
+      # Rank mode skips Louvain.
+      get graph_social_nodes_path(format: :json)
+      assert(response.parsed_body["nodes"].all? { |node| node["community"].nil? })
+    end
+  end
+
+  test "an unknown colour falls back to PageRank" do
+    get graph_social_nodes_path(color: "nope")
+    assert_equal "rank", css_select("[data-controller=social-graph]").first["data-social-graph-mode-value"]
+    assert_select "#communities", 0
+  end
+
   test "the 3D graph reports an error beside the list" do
     SocialNode.define_singleton_method(:all) { |*| raise ActiveRecord::StatementInvalid, "boom" }
     get graph_social_nodes_path

@@ -162,6 +162,33 @@ class GraphsTest < ApplicationSystemTestCase
     assert_no_browser_errors
   end
 
+  test "community mode colours each person by their Louvain community" do
+    groups = SocialNode.communities[:groups]
+    visit "/social_nodes/graph?color=community"
+    assert_selector "#graph3d canvas", count: 1, wait: 10
+    colors = nil
+    40.times do
+      colors = evaluate_script(<<~JS)
+        (() => {
+          const el = document.querySelector("[data-controller~='social-graph']")
+          const graph = el && Stimulus.getControllerForElementAndIdentifier(el, "social-graph")?.graph
+          const nodes = graph?.graphData().nodes
+          if (!nodes?.length) return null
+          return Object.fromEntries(nodes.map((node) => [node.id, graph.nodeColor()(node)]))
+        })()
+      JS
+      break if colors
+      sleep 0.25
+    end
+    theme = evaluate_script("document.documentElement.classList.contains('dark')") ? :dark : :light
+    slots = SocialNodesHelper::COMMUNITY_COLORS[theme]
+    assert_operator groups.size, :>=, slots.size, "the seeds hold three teams"
+    groups.first(slots.size).each_with_index do |ids, i|
+      assert_equal [ slots[i] ], colors.values_at(*ids).uniq, "community #{i + 1}"
+    end
+    assert_no_browser_errors
+  end
+
   test "both 3D views draw a floor with stems and a hull per node, fogged in the page colour" do
     visit "/social_nodes/graph"
     assert_stage "social-graph"

@@ -30,7 +30,7 @@ over both the pgwire and native transports.
 | `/articles` | document_strict CRUD. Use case: a knowledge base with an editorial workflow (status counts, workflow filter, `ALTER COLLECTION ADD COLUMN`, `DESCRIBE`) |
 | `/posts` | full-text search (`NodeDB::FullTextSearch`). Use case: forum search with `bm25_score()` ranking, fuzzy matching and topic facets |
 | `/locations` (+ map) | Use case: route a user to the nearest edge site. Nearest-N and radius search with `ST_Distance` over `ST_Point(lon, lat)` |
-| `/social_nodes` | graph — edges, traversal, PageRank (`NodeDB::Graph`). Use case: a team follow graph with `GRAPH PATH` and a `MATCH` pattern for mutual follows. The 3D graph lights the path between two people |
+| `/social_nodes` | graph — edges, traversal, PageRank (`NodeDB::Graph`). Use case: a team follow graph with `GRAPH PATH` and a `MATCH` pattern for mutual follows. The 3D graph lights the path between two people, and `?color=community` colours it by `GRAPH ALGO LOUVAIN` community. `GRAPH ALGO WCC` counts the connected components |
 | `/metrics` | timeseries + `time_bucket` aggregates (`NodeDB::Timeseries`) + realtime ApexCharts system gauges (CPU load, process RSS, disk) fed by live INSERT + range-read ticks. Use case: host monitoring rollups with min / avg / max per bucket |
 | `/metrics/hourly` | continuous aggregate — `metrics_hourly`, an hourly rollup of `metrics` the server folds each minute (`CREATE CONTINUOUS AGGREGATE ... WITH (refresh_interval = '1m')`). Charted per host beside the raw `time_bucket` scan, with the server state from `SHOW CONTINUOUS AGGREGATES` and a Refresh button |
 | `/page_views` | columnar engine. Use case: a web analytics rollup with `GROUP BY`, `COUNT` / `SUM` / `AVG`, `MIN` / `MAX` and a filtered scan. Each path opens its load time per country and device. The use case pane draws a load time histogram with p50 and p95, and views per country as bars that narrow the list |
@@ -97,7 +97,7 @@ nodedb-on-rails/
 │   ├── models/                    # one model per engine + Tenant/TenantSession pair
 │   └── views/                     # Tabler-based pages, one folder per demo
 ├── db/migrate/                    # 001-024 — engine-aware create_* helpers per collection, plus column additions and a continuous aggregate
-├── scripts/feature_smoke.rb       # 92-check end-to-end engine smoke (both transports)
+├── scripts/feature_smoke.rb       # 94-check end-to-end engine smoke (both transports)
 └── lib/tasks/test_both_transports.rake
 ```
 
@@ -156,7 +156,7 @@ NODEDB_TRANSPORT=native bundle exec rails server -p 3737 -b 127.0.0.1
 ```
 
 The native transport matches pgwire on `1cc7e23d5` (retested
-2026-12-20): `feature_smoke` passes 92/92 and the minitest suite is green
+2026-12-20): `feature_smoke` passes 94/94 and the minitest suite is green
 on both legs (`rake test:both_transports`). pgwire remains the
 documented primary transport — the hand-rolled native client will be
 replaced by NodeDB's official SDK once one ships. `/server_info` shows
@@ -353,10 +353,10 @@ when it is set, both transports use that one port. With a `Gemfile.local` presen
 Verified against upstream `main`, both transports. The first four lines
 were run on `1cc7e23d5` (2026-12-20), the last on 2026-07-05:
 
-- `scripts/feature_smoke.rb` — **92/92** over pgwire, **92/92** over native
+- `scripts/feature_smoke.rb` — **94/94** over pgwire, **94/94** over native
   (every engine end-to-end, including the tenants isolation proof)
-- `rake test:both_transports` — **363 runs, 0 failures, 0 skips** on both legs
-- `rails test:system` — **61 runs, 0 failures, 0 skips** over pgwire, headless
+- `rake test:both_transports` — **369 runs, 0 failures, 0 skips** on both legs
+- `rails test:system` — **62 runs, 0 failures, 0 skips** over pgwire, headless
   Chrome 158
 - Adapter RSpec suite — **253 examples, 0 failures**
 - CRUD walkthrough — all 7 REST verbs pass against a live NodeDB build

@@ -1,7 +1,14 @@
-<%= tag.div class: "contents", data: { controller: "social-graph", action: "themechange@document->social-graph#colors", social_graph_graph_url_value: graph_social_nodes_path(format: :json),
-      social_graph_recommend_url_value: recommend_social_nodes_path(format: :json), social_graph_library_value: asset_path("3d-force-graph.min.js"), social_graph_path_value: @path.to_a } do %>
+<%= tag.div class: "contents", data: { controller: "social-graph", action: "themechange@document->social-graph#colors", social_graph_graph_url_value: graph_social_nodes_path(format: :json, color: (@color == "community" ? @color : nil)),
+      social_graph_recommend_url_value: recommend_social_nodes_path(format: :json), social_graph_library_value: asset_path("3d-force-graph.min.js"), social_graph_path_value: @path.to_a,
+      social_graph_mode_value: @color, social_graph_slots_value: SocialNodesHelper::COMMUNITY_COLORS } do %>
 <%= render layout: "shared/detail_header", locals: { back: social_nodes_path, esc: true } do %>
   <h2 class="text-sm font-medium">3D graph</h2>
+  <nav class="flex gap-1" aria-label="Node colour">
+    <% { "rank" => "PageRank", "community" => "Communities" }.each do |color, name| %>
+      <%= link_to name, graph_social_nodes_path(color: (color == "rank" ? nil : color), a: @pair&.first, b: @pair&.last), class: "btn pointer-coarse:h-11",
+            "aria-current": (color == @color ? "true" : nil), data: { size: "sm", variant: (color == @color ? nil : "outline") } %>
+    <% end %>
+  </nav>
   <button type="button" id="graph3d-reset" data-social-graph-target="reset" data-action="social-graph#reset" class="btn pointer-coarse:h-11" data-variant="outline" data-size="sm" hidden><i class="ti ti-refresh"></i>Global PageRank</button>
 <% end %>
 <div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
@@ -14,13 +21,17 @@
     </div>
   <% end %>
   <p id="graph3d-status" data-social-graph-target="status" role="status" class="px-6 py-3 text-sm text-muted-foreground">
-    Node size and colour show the global PageRank. Click a person to rerun PageRank personalized to them.
+    <% if @color == "community" %>
+      Node colour shows the Louvain community, node size the global PageRank. Click a person to rerun PageRank personalized to them.
+    <% else %>
+      Node size and colour show the global PageRank. Click a person to rerun PageRank personalized to them.
+    <% end %>
   </p>
   <% if @pair %>
     <p id="graph3d-path" class="px-6 pb-3 text-sm">
       <% if @path.present? %>Lit path: <%= @path.map { |id| @names[id] || id }.join(" → ") %>, <%= pluralize(@path.size - 1, "hop") %>.
       <% else %>No path of follows from <%= @names[@pair[0]] || @pair[0] %> to <%= @names[@pair[1]] || @pair[1] %> within 6 hops.<% end %>
-      <%= link_to "Show every person", graph_social_nodes_path, class: "underline underline-offset-4" %>
+      <%= link_to "Show every person", graph_social_nodes_path(color: (@color == "community" ? @color : nil)), class: "underline underline-offset-4" %>
     </p>
   <% end %>
   <div id="graph3d" data-social-graph-target="canvas" class="relative h-[60dvh] min-h-80 w-full overflow-hidden bg-background"></div>
@@ -29,13 +40,37 @@
       <section class="space-y-2" id="graph-stats">
         <h3 class="text-sm font-medium">Graph stats <span class="font-normal text-muted-foreground"><code>SHOW GRAPH STATS</code></span></h3>
         <dl class="flex flex-wrap gap-x-10 gap-y-4">
-          <% { "Nodes" => @stats["node_count"], "Edges" => @stats["edge_count"], "Labels" => @stats["distinct_label_count"] }.each do |label, count| %>
+          <% { "Nodes" => @stats["node_count"], "Edges" => @stats["edge_count"], "Labels" => @stats["distinct_label_count"], "Components" => @components }.each do |label, count| %>
             <div><dt class="text-sm text-muted-foreground"><%= label %></dt><dd class="text-2xl font-semibold tabular-nums"><%= count %></dd></div>
           <% end %>
           <% if @stats_labels.any? %>
             <div><dt class="text-sm text-muted-foreground">Edges per label</dt><dd class="flex flex-wrap gap-1 pt-1.5"><% @stats_labels.each do |entry| %><span class="badge" data-variant="secondary"><%= entry["label"] %> · <%= entry["count"] %></span><% end %></dd></div>
           <% end %>
         </dl>
+      </section>
+    <% end %>
+    <% if @communities %>
+      <section class="space-y-3" id="communities">
+        <h3 class="text-sm font-medium">Communities <span class="font-normal text-muted-foreground">Louvain, modularity <%= number_with_precision(@communities[:modularity], precision: 3) %></span></h3>
+        <% if @communities[:groups].empty? %>
+          <p class="text-sm text-muted-foreground">No follows yet, so Louvain returns no community.</p>
+        <% else %>
+        <table class="table">
+          <thead><tr><th>community</th><th>people</th><th class="text-right">size</th></tr></thead>
+          <tbody>
+            <% @communities[:groups].each_with_index do |ids, i| %>
+              <tr>
+                <td><span class="inline-flex items-center gap-2"><%= community_swatch(i) %>Community <%= i + 1 %></span></td>
+                <td><%= ids.map { |id| @names[id] || id }.join(", ") %></td>
+                <td class="text-right tabular-nums"><%= ids.size %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+        <% end %>
+        <pre><code><%= SocialNode.communities_sql %></code></pre>
+        <p class="max-w-[65ch] text-sm text-muted-foreground">Louvain groups the people by their follows and ignores the direction of a follow. On the seed data, resolution 0.5 finds three teams. People without follows get no community. Components, in the stats above, counts the groups that no follow joins in either direction. WCC finds the groups with follows, and each person without follows adds one:</p>
+        <pre><code><%= SocialNode.components_sql %></code></pre>
       </section>
     <% end %>
     <% if @ranks.any? %>

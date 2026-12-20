@@ -35,6 +35,7 @@ class FeatureSmoke
       section_columnar_engine
       section_array_engine
       section_graph_engine
+      section_graph_algorithms
       section_spatial_engine
       section_fts_engine
       section_vector_engine
@@ -344,6 +345,28 @@ class FeatureSmoke
 
     pr = SocialNode.graph_algo(:pagerank, damping: 0.85, iterations: 10, tolerance: 1e-4)
     record("graph.pagerank", (pr.length > 0 ? :ok : :fail), "rows=#{pr.length}")
+  end
+
+  # Louvain and WCC over two run-unique triangles that join nothing else.
+  def section_graph_algorithms
+    puts
+    puts "=== Graph algorithms (Louvain + WCC) ==="
+    tag = SecureRandom.hex(3)
+    triangles = Array.new(2) { |i| %w[a b c].map { |k| "smoke_tri#{i}_#{k}_#{tag}" } }
+    before = SocialNode.component_count
+    triangles.each do |ids|
+      ids.each { |id| SocialNode.create!(id: id, name: id) }
+      ids.zip(ids.rotate).each { |from, to| SocialNode.graph_insert_edge(from: from, to: to, type: "follows") }
+    end
+    groups = SocialNode.communities[:groups]
+    record("graph_algo.louvain", (triangles.all? { |ids| groups.include?(ids.sort) } ? :ok : :fail), "groups=#{groups.size}")
+    after = SocialNode.component_count
+    record("graph_algo.wcc", (after == before + 2 ? :ok : :fail), "before=#{before} after=#{after}")
+  ensure
+    triangles&.each do |ids|
+      ids.zip(ids.rotate).each { |from, to| SocialNode.graph_delete_edge(from: from, to: to, type: "follows") rescue nil }
+      SocialNode.where(id: ids).delete_all
+    end
   end
 
   # Idiomatic AR hash-conditions — silently returned empty on older

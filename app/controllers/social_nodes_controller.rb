@@ -53,6 +53,8 @@ class SocialNodesController < ApplicationController
   end
 
   def graph
+    # Node colour: the PageRank band, or the Louvain community.
+    @color = params[:color] == "community" ? "community" : "rank"
     load_list
     @ranks = rank_map(SocialNode.pagerank)
     respond_to do |format|
@@ -64,6 +66,8 @@ class SocialNodesController < ApplicationController
         # Persistent O(1) edge-store counters via SHOW GRAPH STATS.
         @stats = SocialNode.graph_stats.first
         @stats_labels = parse_label_breakdown(@stats)
+        @components = SocialNode.component_count(@nodes.map(&:id))
+        @communities = SocialNode.communities if @color == "community"
       end
       format.json { render json: graph_payload(@nodes, @ranks) }
     end
@@ -76,6 +80,7 @@ class SocialNodesController < ApplicationController
     @ranks = {}
     @stats = nil
     @stats_labels = []
+    @communities = nil
   end
 
   # Personalized PageRank demo. `GRAPH ALGO PAGERANK` takes a
@@ -138,8 +143,12 @@ class SocialNodesController < ApplicationController
     names = nodes.to_h { |n| [ n.id, n.name ] }
     edges = SocialNode.follow_edges
     ids   = (names.keys + edges.flatten).uniq
+    # The community's place in SocialNode.communities, nil without follows.
+    # Rank mode skips Louvain.
+    groups = @color == "community" ? SocialNode.communities[:groups] : []
+    slots = groups.each_with_index.flat_map { |group, i| group.map { |id| [ id, i ] } }.to_h
     {
-      nodes: ids.map { |id| { id: id, name: names[id] || id, rank: ranks[id] } },
+      nodes: ids.map { |id| { id: id, name: names[id] || id, rank: ranks[id], community: slots[id] } },
       links: edges.map { |from, to| { source: from, target: to } }
     }
   end

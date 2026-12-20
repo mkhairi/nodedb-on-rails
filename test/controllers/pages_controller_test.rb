@@ -182,6 +182,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
       kv_sessions_path => [ "ttl", "rate limit" ],
       audit_logs_path  => [ "bitemporal" ],
       tenants_path     => [ "multi-tenancy" ],
+      social_nodes_path => [ "graph algorithms" ],
       metrics_path     => []
     }.each do |path, features|
       card = css_select("main a.card[href='#{path}']").first

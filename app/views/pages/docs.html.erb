@@ -133,6 +133,15 @@ SocialNode.graph_algo(:pagerank)</code></pre>
         <code>MATCH</code> pattern finds who both of them follow.</p>
 <pre><code>SocialNode.shortest_path("alice", "lena")   # GRAPH PATH IN social_nodes ...
 SocialNode.mutual_follows("alice", "bob")   # MATCH (a)-[:follows]-&gt;(m)&lt;-[:follows]-(b) IN social_nodes ...</code></pre>
+        <p>Graph algorithms: <code>GRAPH ALGO LOUVAIN</code> groups the
+        people into communities, and the 3D graph colours each community with
+        <code>?color=community</code>. On the seed data, Louvain at
+        resolution 0.5 finds three teams. <code>GRAPH ALGO WCC</code> gives the
+        connected components. Neither algorithm returns a row for a person
+        without follows, so the model counts each of those as a component of
+        its own.</p>
+<pre><code>SocialNode.communities      # GRAPH ALGO LOUVAIN ON social_nodes RESOLUTION 0.5
+SocialNode.component_count  # GRAPH ALGO WCC ON social_nodes</code></pre>
         <p class="text-muted-foreground text-sm mb-0"><code>MATCH</code> without
         <code>IN collection</code> reads the edges of every collection, so the
         model always names the collection.</p>
