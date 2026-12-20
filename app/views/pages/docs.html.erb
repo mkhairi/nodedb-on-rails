@@ -442,6 +442,13 @@ KvSession.rate_check!("u42")                # SELECT RATE_CHECK('api_calls', 'u4
         state on every call. The model runs them through
         <code>execute</code>, because <code>select_value</code> can answer a
         repeat from the ActiveRecord query cache.</p>
+        <p>A key's pane reads it over four wire protocols, each on its own
+        connection: SQL over pgwire and native, <code>GET</code> over RESP,
+        and <code>POST /v1/query</code> over HTTP. RESP is off on a default
+        daemon: start NodeDB with <code>NODEDB_PORT_RESP</code> and set
+        <code>NODEDB_RESP_PORT</code> for the app. HTTP takes a Bearer token,
+        so the read creates an API key with <code>EXPIRES 60</code> and
+        revokes it after the read.</p>
       </section>
     </div>
 

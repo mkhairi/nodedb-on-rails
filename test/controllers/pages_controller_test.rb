@@ -179,7 +179,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     {
       articles_path    => [ "schema evolution", "live select" ],
       order_feed_path  => [ "change stream" ],
-      kv_sessions_path => [ "ttl", "rate limit" ],
+      kv_sessions_path => [ "ttl", "rate limit", "protocols" ],
       audit_logs_path  => [ "bitemporal" ],
       tenants_path     => [ "multi-tenancy" ],
       social_nodes_path => [ "graph algorithms" ],

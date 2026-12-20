@@ -342,6 +342,52 @@
         89
       ],
       "note": "Pickup.seed! builds every value from the constant HOTSPOTS and a fixed Random seed. Ids are a format() of an index, numbers are Floats, and the zone goes through connection.quote. No request value reaches it."
+    },
+    {
+      "warning_type": "SQL Injection",
+      "warning_code": 0,
+      "fingerprint": "727c6d99976c699c1b3bd98cc7eba78622605402f0913d4f5f3793efe02fff7f",
+      "check_name": "SQL",
+      "message": "Possible SQL injection",
+      "file": "app/models/wire_read.rb",
+      "line": 116,
+      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
+      "code": "ActiveRecord::Base.connection.execute(\"REVOKE API KEY #{api_key[4, 11]}\")",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "WireRead",
+        "method": "self.revoke"
+      },
+      "user_input": "api_key[4, 11]",
+      "confidence": "Medium",
+      "cwe_id": [
+        89
+      ],
+      "note": "WireRead.revoke interpolates the key id from NodeDB's own CREATE API KEY reply, checked against /\\Andb_[A-Za-z0-9_-]{11}/ first. No request value reaches it."
+    },
+    {
+      "warning_type": "SQL Injection",
+      "warning_code": 0,
+      "fingerprint": "fa331e98f361deb510089c7c9e9057e479a7aab627920649e27a9e296a459b80",
+      "check_name": "SQL",
+      "message": "Possible SQL injection",
+      "file": "app/models/wire_read.rb",
+      "line": 77,
+      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
+      "code": "ActiveRecord::Base.connection.select_value(\"CREATE API KEY FOR #{user} EXPIRES 60\")",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "WireRead",
+        "method": "self.http"
+      },
+      "user_input": "user",
+      "confidence": "Medium",
+      "cwe_id": [
+        89
+      ],
+      "note": "WireRead.http interpolates the database user from the app's own database config, not from a request. The statement is sent as text."
     }
   ],
   "brakeman_version": "8.1.1"

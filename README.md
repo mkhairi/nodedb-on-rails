@@ -40,7 +40,7 @@ over both the pgwire and native transports.
 | `/sparse_docs` | sparse vector search: a `SPARSEVECTOR` column ranked by `sparse_score` dot product, plain AR writes. Use case: support-article search with weighted keywords from a fixed vocabulary |
 | `/crdt_notes` | CRDT collection (`WITH (crdt='true')`), plain AR writes keyed by id, `crdt_state` snapshot size per note. Use case: field notes a survey crew edits, one field per write |
 | `/order_feed` | change stream with three consumer groups (`CREATE CHANGE STREAM`, `SELECT * FROM STREAM`, `COMMIT OFFSET`), raw SQL because the gems have no helper for it. Use case: one order reaches a kitchen, a courier and a billing desk, and a crash redelivers events without a second receipt. A small chart per station samples its waiting events every 2 s and on each page load. Each order opens its path through the three stations |
-| `/kv_sessions` | KV engine (`NodeDB::KV`). Use case: sessions with a TTL, a `KV_INCR` counter and `RATE_CHECK` rate limits. Each key opens its value, an overwrite form and Delete. The API budget shows one slot per call and a countdown to the reset. A burst of 10 calls draws allowed and refused squares |
+| `/kv_sessions` | KV engine (`NodeDB::KV`). Use case: sessions with a TTL, a `KV_INCR` counter and `RATE_CHECK` rate limits. Each key opens its value, an overwrite form and Delete. The API budget shows one slot per call and a countdown to the reset. A burst of 10 calls draws allowed and refused squares. A key's pane reads it over pgwire, native, RESP and HTTP side by side, each on its own connection |
 | `/audit_logs` | bitemporal collection — plain AR writes + `NodeDB::Bitemporal` time-travel reads: the versions of one entry, and the whole list as of one commit. Use case: a deploy trail that keeps its corrections, read `AS OF SYSTEM TIME`. A commit timeline shows every version of the listed entries, and a column opens the log as of that commit |
 | `/valid_time` | valid-time axis — the bitemporal `rate_plans` collection with effective dates. `AS OF VALID TIME` reads the catalog in effect on a date, beside `AS OF SYSTEM TIME`. A future plan stays hidden until its date, and a read before a backdated correction shows the earlier price |
 | `/stored_files` | file store — metadata in document_strict, body in kv, storage summed per content type. An upload never runs in the app: a text preview is escaped, a picture shows in an `<img>`, and a download is always an attachment |
@@ -98,7 +98,7 @@ nodedb-on-rails/
 │   ├── models/                    # one model per engine + Tenant/TenantSession pair
 │   └── views/                     # Tabler-based pages, one folder per demo
 ├── db/migrate/                    # 001-025 — engine-aware create_* helpers per collection, plus column additions and a continuous aggregate
-├── scripts/feature_smoke.rb       # 96-check end-to-end engine smoke (both transports)
+├── scripts/feature_smoke.rb       # 97-check end-to-end engine smoke (both transports)
 └── lib/tasks/test_both_transports.rake
 ```
 
@@ -146,7 +146,10 @@ defaults to **pgwire**:
 | --- | --------- | ---- | ------- |
 | _(default)_ | pgwire (libpq) | 6432 | setup, migrations, full app |
 | `NODEDB_TRANSPORT=native` | NodeDB binary, no libpq | 6433 | runtime, working engines |
-| `NODEDB_PGWIRE_PORT` | pgwire, beside native | 6432 | the Articles live list under native: the native client cannot receive `LIVE SELECT` pushes |
+| `NODEDB_PGWIRE_PORT` | pgwire, beside native | 6432 | the Articles live list under native: the native client cannot receive `LIVE SELECT` pushes. Also the KV wire read |
+| `NODEDB_NATIVE_PORT` | native, beside pgwire | 6433 | the KV wire read |
+| `NODEDB_HTTP_PORT` | HTTP API | 6480 | the KV wire read. It creates an API key that expires in 60 s, and revokes it. With the app's daemon off the default ports, a wire leg without its env port is off |
+| `NODEDB_RESP_PORT` | RESP | none: off | the KV wire read. RESP is off on a default daemon: start NodeDB with `NODEDB_PORT_RESP` |
 
 ```bash
 # Setup / migrations run over either transport (default pgwire).
@@ -157,7 +160,7 @@ NODEDB_TRANSPORT=native bundle exec rails server -p 3737 -b 127.0.0.1
 ```
 
 The native transport matches pgwire on `1cc7e23d5` (retested
-2026-12-20): `feature_smoke` passes 96/96 and the minitest suite is green
+2026-12-20): `feature_smoke` passes 97/97 and the minitest suite is green
 on both legs (`rake test:both_transports`). pgwire remains the
 documented primary transport — the hand-rolled native client will be
 replaced by NodeDB's official SDK once one ships. `/server_info` shows
@@ -354,9 +357,9 @@ when it is set, both transports use that one port. With a `Gemfile.local` presen
 Verified against upstream `main`, both transports. The first four lines
 were run on `1cc7e23d5` (2026-12-20), the last on 2026-07-05:
 
-- `scripts/feature_smoke.rb` — **96/96** over pgwire, **96/96** over native
+- `scripts/feature_smoke.rb` — **97/97** over pgwire, **97/97** over native
   (every engine end-to-end, including the tenants isolation proof)
-- `rake test:both_transports` — **382 runs, 0 failures, 0 skips** on both legs
+- `rake test:both_transports` — **391 runs, 0 failures, 0 skips** on both legs
 - `rails test:system` — **62 runs, 0 failures, 0 skips** over pgwire, headless
   Chrome 158
 - Adapter RSpec suite — **253 examples, 0 failures**

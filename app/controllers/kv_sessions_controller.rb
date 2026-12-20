@@ -22,6 +22,8 @@ class KvSessionsController < ApplicationController
     @get_sql = KvSession.kv_get_sql(@key)
     @value   = KvSession.kv_get(@key)
     render_missing KvSession, "key", back: kv_sessions_path(@filter), id: @key, sql: @get_sql if @value.nil?
+    # On request: each read opens a connection, and HTTP creates an API key.
+    @wire = WireRead.all(@key) if @value && params[:wire].present?
   end
 
   # The form takes its values from the query: a prefix, or a refused write.
