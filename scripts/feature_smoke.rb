@@ -46,6 +46,7 @@ class FeatureSmoke
       section_bitemporal_audit
       section_stored_files
       section_tenants
+      section_rls
     ]
   end
 
@@ -438,6 +439,32 @@ class FeatureSmoke
     counters = tenant.counters
     record("tenants.counters", (counters && counters["name"] == name ? :ok : :fail),
            "requests=#{counters&.fetch('total_requests', nil)}")
+  end
+
+  def section_rls
+    puts
+    puts "=== Row-level security ==="
+    RlsUser.ensure_demo!
+    alice = RlsUser.find_by(id: "rls_alice")
+
+    owners = alice.session.notes.map { |n| n["owner"] }.uniq
+    record("rls.scoped_read", (owners == [ "rls_alice" ] ? :ok : :fail), "owners=#{owners.inspect}")
+
+    hidden = alice.session.foreign_read_count("seed-rls_bob-0")
+    record("rls.foreign_hidden", (hidden.zero? ? :ok : :fail), "visible=#{hidden}")
+
+    refused = begin
+      alice.session.send(:with_conn) do |c|
+        c.exec_params(
+          "INSERT INTO rls_notes (id, owner, body, created_at) VALUES ($1, $2, $3, $4)",
+          [ "smoke-forged-#{SecureRandom.hex(3)}", "rls_bob", "x", Time.current.iso8601 ]
+        )
+      end
+      false
+    rescue PG::InsufficientPrivilege
+      true
+    end
+    record("rls.forged_write_refused", (refused ? :ok : :fail))
   end
 
   # Sample app uses document_strict for locations, with lat/lon floats.

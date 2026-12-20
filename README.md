@@ -43,6 +43,7 @@ over both the pgwire and native transports.
 | `/audit_logs` | bitemporal collection — plain AR writes + `NodeDB::Bitemporal` time-travel reads: the versions of one entry, and the whole list as of one commit. Use case: a deploy trail that keeps its corrections, read `AS OF SYSTEM TIME`. A commit timeline shows every version of the listed entries, and a column opens the log as of that commit |
 | `/stored_files` | file store — metadata in document_strict, body in kv, storage summed per content type. An upload never runs in the app: a text preview is escaped, a picture shows in an `<img>`, and a download is always an attachment |
 | `/tenants` | multi-tenancy — tenant provisioning + per-connection isolation playground. Each listed tenant has a bar of its requests |
+| `/rls` | row-level security — one shared `rls_notes` collection, a policy `owner = $auth.username`, a toolbar user switcher. Each demo user reads only their own rows; the App view is the superuser and sees all |
 | `/server_info` | connection, adapter, migrations, collections with a bar of rows each, ops `SHOW` commands |
 
 Each engine page opens with a use-case panel. It states the scenario, the
@@ -51,7 +52,7 @@ widget.
 
 Articles, Posts, Locations, Social graph, Vector search, Timeseries, Columnar,
 Array, KV Store, Order feed, CRDT notes, File store,
-Audit log and Tenants are split pages: the list stays beside the open item, and
+Audit log, Tenants and Row-level security are split pages: the list stays beside the open item, and
 the divider between them moves. The last line of the list and of an open item
 shows the SQL that painted it. Below 1024 px a split page shows one pane at a
 time. A new split page needs `layout "split"` in its controller, and a

@@ -28,6 +28,7 @@ class RlsControllerTest < ActionDispatch::IntegrationTest
   test "the default view shows the first user's rows, not the other user's" do
     get rls_path
     assert_response :success
+    assert RlsNote.exists?(id: "seed-rls_bob-0"), "a foreign row must exist for exclusion to mean anything"
     assert_select "#list-pane", text: /Alice's private draft/
     assert_select "#list-pane", text: /Bob keeps his own list/, count: 0
     assert_select "#{row(rls_note_path('seed-rls_alice-0'))}", count: 1
@@ -71,8 +72,16 @@ class RlsControllerTest < ActionDispatch::IntegrationTest
   test "a note written by one user is not visible to the other" do
     marker = "secret #{SecureRandom.hex(3)}"
     post rls_notes_path(as: ALICE), params: { body: marker }
+    assert RlsNote.where(owner: ALICE, body: marker).exists?, "the write must land for the exclusion to mean anything"
     get rls_path(as: BOB)
     assert_select "#list-pane", text: /#{Regexp.escape(marker)}/, count: 0
+  end
+
+  test "the use-case link keeps the selected user" do
+    get rls_path(as: BOB, pane: "about")
+    assert_response :success
+    assert_select "#use-case", text: /rls_bob/
+    assert_select "[role=group][aria-label='Connect as'] a[aria-current=true]", text: "Bob"
   end
 
   test "GET a note renders it in the detail pane" do

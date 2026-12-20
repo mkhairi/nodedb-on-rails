@@ -14,9 +14,37 @@ class RlsUserTest < ActiveSupport::TestCase
 
   test "a session reads only its own rows" do
     RlsUser.ensure_demo!
+    # A foreign row must exist for exclusion to mean anything.
+    assert RlsNote.exists?(id: "seed-rls_bob-0")
     alice = RlsUser.find_by(id: "rls_alice")
     owners = alice.session.notes.map { |row| row["owner"] }.uniq
     assert_equal [ "rls_alice" ], owners
+  end
+
+  test "an insert claiming another owner is refused" do
+    RlsUser.ensure_demo!
+    alice = RlsUser.find_by(id: "rls_alice")
+    id = "forged-#{SecureRandom.hex(3)}"
+    assert_raises(PG::InsufficientPrivilege) do
+      alice.session.send(:with_conn) do |c|
+        c.exec_params(
+          "INSERT INTO rls_notes (id, owner, body, created_at) VALUES ($1, $2, $3, $4)",
+          [ id, "rls_bob", "forged", Time.current.iso8601 ]
+        )
+      end
+    end
+    assert_not RlsNote.exists?(id: id)
+  end
+
+  test "ensure_policy! recreates the policy if it was dropped, restoring isolation" do
+    RlsUser.ensure_demo!
+    conn = ActiveRecord::Base.connection
+    conn.execute("DROP RLS POLICY own_rows ON rls_notes")
+    alice = RlsUser.find_by(id: "rls_alice")
+    # Fail-open now: the foreign row is visible without the policy.
+    assert_includes alice.session.notes.map { |row| row["id"] }, "seed-rls_bob-0"
+    RlsUser.ensure_demo!
+    assert_not_includes alice.session.notes.map { |row| row["id"] }, "seed-rls_bob-0"
   end
 
   test "a point read of another user's row returns nothing" do

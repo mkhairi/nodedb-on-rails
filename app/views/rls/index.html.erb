@@ -1,6 +1,6 @@
 <%= render layout: "shared/about", locals: {
       title: "Each user reads only their own rows of one shared collection",
-      scenario: "A shared helpdesk keeps every agent's notes in one collection. An RLS policy ties each row to its owner, so a connection opened as one user reads and writes only that user's rows. The app writes no owner filter and no WHERE clause. Flip the user in the toolbar and the same list shows different rows.",
+      scenario: "A shared helpdesk keeps every agent's notes in one collection. An RLS policy ties each row to its owner, so a connection opened as one user reads only that user's rows. The list query has no owner filter and no WHERE clause. Flip the user in the toolbar and the same list shows different rows.",
       features: [ "CREATE RLS POLICY", "$auth.username", "row-level security" ]
     } do %>
   <section class="space-y-2">
@@ -26,9 +26,9 @@
   <section class="space-y-2">
     <h3 class="text-sm font-medium">How this demo works</h3>
     <ul class="max-w-[65ch] list-disc space-y-1 pl-5 text-sm leading-6">
-      <li>The toolbar switcher opens a short connection as the chosen user. The policy belongs to the row, matched by <code>$auth.username</code>.</li>
+      <li>The toolbar switcher opens a short connection as the chosen user. The policy is on the collection. It compares each row's <code>owner</code> to <code>$auth.username</code>.</li>
       <li>The list query is plain <code>SELECT ... FROM rls_notes</code>. No <code>WHERE</code>. The server adds the row filter.</li>
-      <li>Add a note and it is owned by the connected user. A write that claims another owner is refused by the server.</li>
+      <li>Add a note and it is owned by the connected user. An INSERT that claims another owner is refused by the server.</li>
       <li>The two demo users' passwords are stored as plain text in <code>rls_user_registry</code>. That is for this demo and its disposable data only.</li>
     </ul>
   </section>

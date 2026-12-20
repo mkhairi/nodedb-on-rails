@@ -10,4 +10,4 @@
     <p class="max-w-[65ch] leading-7">This row reached the connection because its <code>owner</code> matches <code>$auth.username</code>, or because the connection is the superuser.</p>
   </div>
 </div>
-<%= render "shared/query_line", sql: "#{RlsSession::NOTES_SQL} WHERE id = $1", rows: 1, who: (@app_view ? "app (superuser)" : @as) %>
+<%= render "shared/query_line", sql: (@app_view ? RlsNote.where(id: @note["id"]).to_sql : "#{RlsSession::NOTES_SQL} WHERE id = $1"), rows: 1, who: (@app_view ? "app (superuser)" : @as) %>

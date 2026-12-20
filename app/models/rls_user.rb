@@ -1,8 +1,8 @@
 # A demo user for the row-level-security page. Two are provisioned,
 # rls_alice and rls_bob, each a plain user (default tenant) with the
 # readwrite role. The shared rls_notes collection carries an RLS policy
-# `owner = $auth.username`, so a connection opened as this user reads and
-# writes only its own rows (see RlsSession).
+# `owner = $auth.username`, so a connection opened as this user reads
+# only its own rows (see RlsSession).
 #
 # This model is the registry row that keeps the generated password, so a
 # short-lived session can reconnect across app restarts. Provisioning DDL
@@ -31,22 +31,38 @@ class RlsUser < ApplicationRecord
     DEMO.values.map { |name| find_by(id: name) }.compact
   end
 
-  def self.default
-    demo.first
-  end
-
-  # Provision the two demo users and seed their notes. Idempotent: safe to
-  # run on every request. Users and seed rows are created over the app's
-  # superuser connection (which bypasses the write policy).
+  # Provision the two demo users, create the policy if it is missing, and
+  # seed their notes. Idempotent: safe to run on every request. Returns
+  # the demo users.
   def self.ensure_demo!
-    DEMO.each { |label, name| find_by(id: name) || provision!(label, name) }
+    ensure_policy!
+    users = DEMO.map { |label, name| find_by(id: name) || provision!(label, name) }
     seed_notes!
-    demo
+    users
   end
 
+  # The policy lives in migration 019, but a schema-load path creates the
+  # collection without it (the schema dump omits RLS policies). Recreate
+  # it here if absent, so no session ever runs against an unguarded
+  # collection.
+  def self.ensure_policy!
+    present = connection.execute("SHOW RLS POLICIES").to_a
+      .any? { |row| row["name"] == "own_rows" && row["collection"] == "rls_notes" }
+    connection.execute(POLICY_SQL) unless present
+  rescue ActiveRecord::StatementInvalid
+    # A build without SHOW RLS POLICIES: rely on the migration's policy.
+    nil
+  end
+
+  # Only ever called when no registry row exists, so a leftover server
+  # user from a partial provision is an orphan with a lost password: drop
+  # it and recreate with a known password.
   def self.provision!(label, name)
+    raise ArgumentError, "unknown demo user #{name}" unless DEMO.value?(name)
+
     user = new(id: name, label: label, password: SecureRandom.alphanumeric(16),
                created_at: Time.current.iso8601)
+    connection.execute("DROP USER IF EXISTS #{user.id}")
     connection.execute("CREATE USER #{user.id} PASSWORD #{connection.quote(user.password)}")
     connection.execute("GRANT readwrite TO #{user.id}")
     user.save!
@@ -64,6 +80,8 @@ class RlsUser < ApplicationRecord
       end
     end
   end
+
+  private_class_method :provision!, :ensure_policy!, :seed_notes!
 
   def session
     RlsSession.new(self)

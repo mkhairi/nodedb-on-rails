@@ -22,4 +22,4 @@
     <p class="px-3 py-6 text-sm text-muted-foreground">No rows visible to this connection.</p>
   <% end %>
 </div>
-<%= render "shared/query_line", sql: RlsSession::NOTES_SQL, rows: @notes.size, who: (@app_view ? "app (superuser)" : @as) %>
+<%= render "shared/query_line", sql: (@app_view ? RlsNote.newest_first.to_sql : RlsSession::NOTES_SQL), rows: @notes.size, who: (@app_view ? "app (superuser)" : @as) %>
