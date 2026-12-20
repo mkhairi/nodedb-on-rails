@@ -1,0 +1,21 @@
+<header class="flex h-12 shrink-0 items-center border-b px-3 text-sm text-muted-foreground">
+  <%= pluralize(@items.size, "bin") %> of stock
+</header>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <% @items.each do |item| %>
+    <div class="flex items-center justify-between gap-2 border-b px-3 py-3">
+      <span class="flex min-w-0 flex-col gap-0.5">
+        <span class="truncate text-sm font-medium"><%= item["name"] %></span>
+        <code class="text-xs text-muted-foreground"><%= item["id"] %></code>
+      </span>
+      <span class="flex shrink-0 items-center gap-2">
+        <% if item["qty"].to_i.zero? %><span class="badge" data-variant="destructive">out</span><% end %>
+        <span class="font-mono tabular-nums"><%= item["qty"] %></span>
+      </span>
+    </div>
+  <% end %>
+  <% if @items.empty? %>
+    <p class="px-3 py-6 text-sm text-muted-foreground">No stock. Press Reset the stock in the use case.</p>
+  <% end %>
+</div>
+<%= render "shared/query_line", sql: Warehouse::ITEMS_SQL, rows: @items.size %>

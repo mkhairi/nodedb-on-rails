@@ -23,7 +23,8 @@ class PagesController < ApplicationController
     "valid_time" => -> { ValidTimeDemo.count },
     "tenants"   => -> { Tenant.count },
     "rls"       => -> { RlsNote.count },
-    "typeguard" => -> { TypeguardDemo.count }
+    "typeguard" => -> { TypeguardDemo.count },
+    "procedures" => -> { Warehouse.count }
   }.freeze
 
   def home

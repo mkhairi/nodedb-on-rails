@@ -1,0 +1,63 @@
+<%= render layout: "shared/about", locals: {
+      title: "Move stock with stored procedures, audited by a trigger",
+      scenario: "A small warehouse keeps three bins of stock. Moving stock runs a stored procedure that checks the source bin and refuses with an exception when it holds too little. Receiving pallets runs a procedure with a FOR loop. A trigger records each stock change in an audit log.",
+      features: [ "CREATE PROCEDURE", "CALL", "IF / RAISE EXCEPTION", "FOR ... LOOP", "CREATE TRIGGER", "trigger", "procedure" ]
+    } do %>
+  <section class="space-y-3">
+    <h3 class="text-sm font-medium">Move stock <span class="font-normal text-muted-foreground">CALL move_stock(from, to, amount)</span></h3>
+    <%= form_with url: move_procedures_path, class: "flex flex-wrap items-center gap-2", data: { turbo_frame: "_top" } do |f| %>
+      <%= f.select :from, Warehouse::SKUS.keys, { selected: "bolts" }, class: "select h-8 pointer-coarse:h-11", "aria-label": "From bin" %>
+      <span class="text-sm text-muted-foreground">to</span>
+      <%= f.select :to, Warehouse::SKUS.keys, { selected: "washers" }, class: "select h-8 pointer-coarse:h-11", "aria-label": "To bin" %>
+      <%= f.number_field :amount, value: 4, min: 1, max: Warehouse::MAX_AMOUNT, class: "input h-8 w-20 pointer-coarse:h-11", "aria-label": "Amount" %>
+      <%= f.button "Move", type: :submit, name: nil, class: "btn pointer-coarse:h-11", data: { size: "sm" } %>
+    <% end %>
+    <p class="text-sm text-muted-foreground">Move more than the source bin holds: the procedure's <code>RAISE EXCEPTION</code> refuses it, and no bin changes.</p>
+  </section>
+
+  <section class="space-y-3">
+    <h3 class="text-sm font-medium">Receive pallets <span class="font-normal text-muted-foreground">CALL receive_pallets(sku, pallets, per_pallet)</span></h3>
+    <%= form_with url: receive_procedures_path, class: "flex flex-wrap items-center gap-2", data: { turbo_frame: "_top" } do |f| %>
+      <%= f.select :sku, Warehouse::SKUS.keys, { selected: "nuts" }, class: "select h-8 pointer-coarse:h-11", "aria-label": "Bin" %>
+      <%= f.number_field :pallets, value: 3, min: 1, max: Warehouse::MAX_PALLETS, class: "input h-8 w-16 pointer-coarse:h-11", "aria-label": "Pallets" %>
+      <span class="text-sm text-muted-foreground">pallets of</span>
+      <%= f.number_field :per_pallet, value: 10, min: 1, max: Warehouse::MAX_AMOUNT, class: "input h-8 w-20 pointer-coarse:h-11", "aria-label": "Per pallet" %>
+      <%= f.button "Receive", type: :submit, name: nil, class: "btn pointer-coarse:h-11", data: { size: "sm" } %>
+    <% end %>
+  </section>
+
+  <section class="space-y-2" id="moves">
+    <h3 class="text-sm font-medium">Audit log <span class="font-normal text-muted-foreground">rows the stock_audit trigger wrote</span></h3>
+    <pre><code><%= Warehouse::MOVES_SQL %></code></pre>
+    <table class="table">
+      <thead><tr><th>sku</th><th>change</th><th class="@max-md:hidden">moved at (UTC)</th></tr></thead>
+      <tbody>
+        <% @moves.each do |move| %>
+          <tr>
+            <td><code><%= move["sku"] %></code></td>
+            <td class="font-mono tabular-nums"><%= move["old_qty"] %> → <%= move["new_qty"] %></td>
+            <td class="font-mono text-xs text-muted-foreground @max-md:hidden"><%= Metric.time_from(move["moved_at"])&.getutc&.strftime("%H:%M:%S.%L") %></td>
+          </tr>
+        <% end %>
+        <% if @moves.empty? %><tr><td colspan="3" class="text-muted-foreground">No stock change yet. Move stock or receive pallets.</td></tr><% end %>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="space-y-2">
+    <h3 class="text-sm font-medium">The routines <span class="font-normal text-muted-foreground">the DDL this demo installs</span></h3>
+    <pre><code><%= Warehouse::TRIGGER_SQL %></code></pre>
+    <pre><code><%= Warehouse::MOVE_SQL %></code></pre>
+    <pre><code><%= Warehouse::RECEIVE_SQL %></code></pre>
+  </section>
+
+  <section class="space-y-2">
+    <h3 class="text-sm font-medium">How this demo works</h3>
+    <ul class="max-w-[65ch] list-disc space-y-1 pl-5 text-sm leading-6">
+      <li>A procedure runs as one transaction. When <code>RAISE EXCEPTION</code> fires, the procedure's earlier writes roll back. <code>move_stock</code> checks before any write, so a refused move changes no bin.</li>
+      <li>The trigger is <code>ASYNC</code>, the default. It runs after commit. The page waits for its rows, which take about 0.1 s.</li>
+      <li>One transaction sends one trigger event per changed row. The three pallets reach the trigger as one change: 5 → 35, not three rows.</li>
+    </ul>
+    <%= button_to "Reset the stock", reset_procedures_path, class: "btn", data: { variant: "outline", size: "sm", turbo_frame: "_top" } %>
+  </section>
+<% end %>

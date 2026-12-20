@@ -44,6 +44,7 @@
     ["Tenants",           tenants_path,      "ti-building-community", "server-side isolation: tenant-bound users, per-connection scoping", "tenants",   %w[document_strict], ["multi-tenancy"]],
     ["Row-level security", rls_path,         "ti-shield-lock",     "one shared collection, a policy on $auth.username: each user reads only their own rows, with no WHERE clause", "rls", %w[document_strict], ["row-level security"]],
     ["Schema graduation", typeguards_path,   "ti-shield-check",    "gradual typing: a schemaless collection gains a typeguard (types, required, CHECK, default), then CONVERT COLLECTION graduates it to strict", "typeguard", %w[document_schemaless document_strict], ["typeguards", "convert collection"]],
+    ["Procedures & triggers", procedures_path, "ti-building-warehouse", "warehouse stock: CALL a procedure that refuses an overdraw with RAISE EXCEPTION, a FOR loop, and a trigger that audits every stock change", "procedures", %w[document_strict], ["procedure", "trigger"]],
     ["Server info",       server_info_path,  "ti-server",          "connection, migrations, collections, operational SHOW commands", nil,        []]
   ].each do |label, path, icon, blurb, slug, engines, features = []| %>
     <%= link_to path, class: "card demo-card h-full hover:bg-muted/50 focus-visible:bg-muted/50" do %>
