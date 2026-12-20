@@ -10,6 +10,9 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     # one card per engine demo
     %w[Articles Timeseries Array Sparse CRDT Tenants].each { |label| assert_match(label, response.body) }
     assert_match(/disposable data only/i, response.body)
+    # the row-level-security card carries its feature badge
+    assert_select ".demo-card", text: /Row-level security/
+    assert_select ".demo-card [data-feature]", text: "row-level security"
 
     # Layout: Docs pinned in the sidebar Help group, runtime versions in
     # the page footer.

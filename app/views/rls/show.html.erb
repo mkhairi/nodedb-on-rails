@@ -1,0 +1,13 @@
+<%= render layout: "shared/detail_header", locals: { back: rls_path(as: @as), esc: true } do %>
+  <span class="truncate text-sm text-muted-foreground">Read as <span class="font-mono"><%= @app_view ? "app (superuser)" : @as %></span></span>
+<% end %>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <div class="mx-auto w-full max-w-3xl space-y-6 px-6 py-8">
+    <div class="space-y-2">
+      <h2 class="text-2xl font-semibold tracking-tight wrap-anywhere"><%= @note["body"] %></h2>
+      <p class="text-sm text-muted-foreground">Owner <span class="font-mono"><%= @note["owner"] %></span> · <span class="font-mono"><%= @note["created_at"] %></span></p>
+    </div>
+    <p class="max-w-[65ch] leading-7">This row reached the connection because its <code>owner</code> matches <code>$auth.username</code>, or because the connection is the superuser.</p>
+  </div>
+</div>
+<%= render "shared/query_line", sql: (@app_view ? RlsNote.where(id: @note["id"]).to_sql : "#{RlsSession::NOTES_SQL} WHERE id = $1"), rows: 1, who: (@app_view ? "app (superuser)" : @as) %>

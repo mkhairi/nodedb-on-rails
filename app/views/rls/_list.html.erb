@@ -1,0 +1,25 @@
+<header class="shrink-0 border-b">
+  <% if @app_view %>
+    <div class="flex h-12 items-center gap-2 px-3 text-sm text-muted-foreground pointer-coarse:h-15">
+      <i class="ti ti-shield-off shrink-0" aria-hidden="true"></i>
+      <span class="truncate">App connection: bypasses the policy, sees every row</span>
+    </div>
+  <% else %>
+    <%= form_with url: rls_notes_path(as: @as), class: "flex h-12 items-center gap-2 px-3 pointer-coarse:h-15", data: { turbo_frame: "_top" } do |f| %>
+      <%= f.text_field :body, class: "input h-8 min-w-0 flex-1 pointer-coarse:h-11", required: true, autocomplete: "off",
+            placeholder: "Note as #{@user&.label}", "aria-label": "New note as #{@user&.label}" %>
+      <%= f.button "Add", type: :submit, name: nil, class: "btn pointer-coarse:h-11", data: { size: "sm" } %>
+    <% end %>
+  <% end %>
+</header>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <% @notes.each do |note| %>
+    <%= render "shared/row", href: rls_note_path(note["id"], as: @as), current: note["id"] == @note&.dig("id"),
+          icon: tag.i(class: "ti ti-note shrink-0 text-muted-foreground group-aria-[current=page]:text-foreground", "aria-hidden": true),
+          title: note["body"], meta: note["owner"] %>
+  <% end %>
+  <% if @notes.empty? %>
+    <p class="px-3 py-6 text-sm text-muted-foreground">No rows visible to this connection.</p>
+  <% end %>
+</div>
+<%= render "shared/query_line", sql: (@app_view ? RlsNote.newest_first.to_sql : RlsSession::NOTES_SQL), rows: @notes.size, who: (@app_view ? "app (superuser)" : @as) %>

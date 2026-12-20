@@ -19,7 +19,8 @@ class PagesController < ApplicationController
     "feed"      => -> { FeedOrder.count },
     "kv"        => -> { KvSession.count },
     "audit"     => -> { AuditLog.count },
-    "tenants"   => -> { Tenant.count }
+    "tenants"   => -> { Tenant.count },
+    "rls"       => -> { RlsNote.count }
   }.freeze
 
   def home
