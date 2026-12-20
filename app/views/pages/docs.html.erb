@@ -347,7 +347,7 @@ Embedding.hybrid_sql(vector: [0.2, 0.9, 0.2], text: "logging recovery", topic: "
         With it, <code>RRF_K</code> takes three values. <code>QUERY</code>
         takes an <code>ARRAY[...]</code> literal, not a bound parameter.
         <code>vector_rank</code> starts at 0. A seed with no edge gets no
-        <code>hop_distance</code> and only its vector term. A row delete
+        <code>hop_distance</code> and no graph term. A row delete
         removes the edges into the row, so <code>db/seeds.rb</code> inserts the
         edges after the rows.</p>
       </section>

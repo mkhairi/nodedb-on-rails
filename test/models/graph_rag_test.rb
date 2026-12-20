@@ -5,13 +5,12 @@ require "test_helper"
 class GraphRagTest < ActiveSupport::TestCase
   self.use_transactional_tests = false
 
-  test "the fusion statement takes only numbers, a depth of 0 to 2, and quoted text" do
+  test "the fusion statement takes only numbers and a depth of 0 to 2, and drops BM25 without text" do
     sql = GraphRag.fusion_sql(vector: [ 0.9, "0.1", 1 ], depth: 1)
     assert_match(/\AGRAPH RAG FUSION ON embeddings QUERY ARRAY\[0\.9, 0\.1, 1\.0\] /, sql)
     assert_match(/EXPANSION_DEPTH 1 EDGE_LABEL 'cites' DIRECTION both .*MAX_VISITED \d+\z/, sql)
     assert_no_match(/BM25/, sql)
     assert_no_match(/BM25/, GraphRag.fusion_sql(vector: [ 0.9, 0.1, 0.1 ], depth: 1, text: " "))
-    assert_includes GraphRag.fusion_sql(vector: [ 0.9, 0.1, 0.1 ], depth: 1, text: "it's"), "BM25 'it''s' ON 'title' "
     assert_raises(ArgumentError) { GraphRag.fusion_sql(vector: [ 0.9, 0.1, 0.1 ], depth: 3) }
     assert_raises(ArgumentError) { GraphRag.fusion_sql(vector: [ "0.9); DROP", 0.1, 0.1 ], depth: 1) }
   end
@@ -57,6 +56,8 @@ class GraphRagTest < ActiveSupport::TestCase
       assert_equal 0, hits[@ids[:near]].vector_rank
       # A seed with no edge gets no hop distance.
       assert_nil hits[@ids[:next]].hop
+      assert_not hits[@ids[:next]].text_only?
+      assert_not hits[@ids[:cited]].text_only?
       assert_nil hits[@ids[:cited]].vector_rank
       assert_equal 1, hits[@ids[:cited]].hop
       assert_equal "Cited zq#{@tag}d", hits[@ids[:cited]].title
@@ -73,6 +74,15 @@ class GraphRagTest < ActiveSupport::TestCase
       assert hit, "the text match is in the fused list"
       assert hit.text_only?
       assert hit.found
+
+      plain = GraphRag.search(vector: [ -0.9, -0.1, -0.1 ], depth: 1).find { |h| h.id == @ids[:cited] }
+      cited = GraphRag.search(vector: [ -0.9, -0.1, -0.1 ], depth: 1, text: "zq#{@tag}d").find { |h| h.id == @ids[:cited] }
+      assert_not cited.text_only?, "a text match on a walked article keeps its hop"
+      assert_operator cited.rrf, :>, plain.rrf
+    end
+
+    test "the BM25 text is quoted" do
+      assert_includes GraphRag.fusion_sql(vector: [ 0.9, 0.1, 0.1 ], depth: 1, text: "it's"), "BM25 'it''s' ON 'title' "
     end
 
     test "a seeded article has hop 0 once the edges are in" do

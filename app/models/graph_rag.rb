@@ -11,7 +11,7 @@ class GraphRag
   DEPTHS = [ 0, 1, 2 ].freeze
 
   # Every seeded article cites another or is cited. A seed with no edge
-  # gets no hop_distance and only its vector term in the fused score.
+  # gets no hop_distance and no graph term in the fused score.
   EDGES = [
     %w[seed_e02 seed_e01], %w[seed_e03 seed_e01], %w[seed_e04 seed_e01],
     %w[seed_e05 seed_e04], %w[seed_e07 seed_e05], %w[seed_e07 seed_e06],

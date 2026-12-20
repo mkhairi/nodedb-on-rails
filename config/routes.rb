@@ -149,7 +149,7 @@ Rails.application.routes.draw do
     collection do
       get :search
       get :hybrid # BM25 + vector ranks fused with rrf_score
-      get :graphrag # GRAPH RAG FUSION, then a BM25 rerank
+      get :graphrag # GRAPH RAG FUSION: vector seeds, citation walk, BM25 leg
     end
   end
 

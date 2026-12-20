@@ -5,7 +5,7 @@
   <div class="mx-auto w-full max-w-3xl space-y-8 px-6 py-8" id="graphrag">
     <div class="space-y-3">
       <h2 class="text-2xl font-semibold tracking-tight text-balance">Articles found by meaning, then by citation</h2>
-      <p class="max-w-[65ch] leading-7">One <code>GRAPH RAG FUSION</code> statement fuses three sources by RRF. The <%= GraphRag::SEEDS %> nearest articles by vector are the seeds. A walk follows their <code>cites</code> edges up to the depth you pick. A <code>BM25</code> leg scores the titles against the text. The docs do not list the <code>BM25</code> clause, but the server parses it. A second statement reads the title and topic of each id.</p>
+      <p class="max-w-[65ch] leading-7">One <code>GRAPH RAG FUSION</code> statement fuses up to three sources by RRF. The <%= GraphRag::SEEDS %> nearest articles by vector are the seeds. A walk follows their <code>cites</code> edges up to the depth you pick. With a text, a <code>BM25</code> leg scores the titles against it. The docs do not list the <code>BM25</code> clause, but the server parses it. A second statement reads the title and topic of each id.</p>
       <div class="flex flex-wrap gap-1">
         <% ["GRAPH RAG FUSION", "BM25 ... ON", "GRAPH INSERT EDGE", "CREATE VECTOR INDEX", "CREATE FULLTEXT INDEX"].each do |feature| %><span class="badge font-mono" data-variant="secondary"><%= feature %></span><% end %>
       </div>
@@ -47,8 +47,8 @@
         </table>
         <ul class="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
           <li><code>vector #n</code> is the place of a seed among the nearest articles. <code>hop n</code> is the number of citation edges from a seed.</li>
-          <li><code>text</code> marks a row that only the <code>BM25</code> leg found. The rows carry no text rank, so a text match on a seed or a walked article shows no badge.</li>
-          <li>An article you add has no citation edge. As a seed it gets no hop distance, and only its vector rank counts in the RRF score.</li>
+          <li><code>text</code> marks a row that only the <code>BM25</code> leg found. The rows carry no text rank, so a text match on a seed or a walked article shows no <code>text</code> badge.</li>
+          <li>An article you add has no citation edge. As a seed it gets no hop distance, and the walk adds nothing to its RRF score.</li>
           <li>A walk can reach a node id with no article behind it. The row shows the id.</li>
         </ul>
       </section>
