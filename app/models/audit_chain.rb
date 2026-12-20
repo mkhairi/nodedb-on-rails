@@ -7,7 +7,7 @@ require "json"
 # prev_hash stored in entry n + 1. Only a superuser can read the log or run
 # a check.
 #
-# An entry's detail can hold the text of a DDL statement, secrets included.
+# An entry's detail can hold the text of a DDL statement.
 # Detail never leaves this class: a DDL change shows its kind and object
 # name only, and every other event shows nothing.
 class AuditChain
@@ -29,7 +29,7 @@ class AuditChain
       conn.uncached do
         newer = nil
         links = conn.select_all(ENTRIES_SQL).to_a.map do |row|
-          result = JSON.parse(conn.select_value(verify_sql(row["seq"])))
+          result = JSON.parse(conn.select_value(verify_sql(row["seq"])).to_s)
           link(row, result, newer).tap { newer = row }
         end
         { links:, verify: verify(conn) }
@@ -41,8 +41,8 @@ class AuditChain
     # One entry's link. The server hash of the entry must be the newer
     # entry's prev_hash. A range the server did not check reports valid
     # with 0 entries, so a pass needs exactly 1 entry checked. The newest
-    # entry read has no newer row: its check compares it with the live
-    # tail hash.
+    # entry read has no newer row. The server compares it with the live
+    # tail hash only while it is still the newest entry in the log.
     def link_status(result, newer_prev_hash)
       return :broken unless result && result["valid"] == true && result["entries_checked"] == 1 && result["broken_at_seq"].nil?
       return :tail if newer_prev_hash.nil?
@@ -80,6 +80,8 @@ class AuditChain
       return unless row["event"] == "ddl_change"
 
       detail = JSON.parse(row["detail"].to_s)
+      return unless detail.is_a?(Hash)
+
       [ detail["descriptor_kind"], detail["descriptor_name"] ].compact.join(" ").presence
     rescue JSON::ParserError
       nil

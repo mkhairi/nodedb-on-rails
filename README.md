@@ -359,7 +359,7 @@ were run on `1cc7e23d5` (2026-12-20), the last on 2026-07-05:
 
 - `scripts/feature_smoke.rb` — **98/98** over pgwire, **98/98** over native
   (every engine end-to-end, including the tenants isolation proof)
-- `rake test:both_transports` — **391 runs, 0 failures, 0 skips** on both legs
+- `rake test:both_transports` — **400 runs, 0 failures, 0 skips** on both legs
 - `rails test:system` — **62 runs, 0 failures, 0 skips** over pgwire, headless
   Chrome 158
 - Adapter RSpec suite — **253 examples, 0 failures**

@@ -517,7 +517,7 @@
         <span class="text-muted-foreground text-sm"><%= verify[:entries] ? "#{number_with_delimiter(verify[:entries])} entries, whole chain" : verify[:message] %></span>
       </p>
       <div class="mt-3 overflow-x-auto">
-        <table class="table">
+        <table class="table" aria-label="Newest audit entries and their chain links">
           <thead>
             <tr><th scope="col">seq</th><th scope="col">time (UTC)</th><th scope="col">event</th><th scope="col">source</th><th scope="col">object</th><th scope="col">server hash</th><th scope="col">prev_hash</th><th scope="col">link</th></tr>
           </thead>
@@ -525,7 +525,7 @@
             <% @audit_chain[:links].each do |link| %>
               <tr>
                 <th scope="row" class="tabular-nums"><%= link.seq %></th>
-                <td class="tabular-nums whitespace-nowrap"><%= link.at.strftime("%H:%M:%S.%L") %></td>
+                <td class="tabular-nums whitespace-nowrap"><%= link.at.strftime("%Y-%m-%d %H:%M:%S.%L") %></td>
                 <td><code><%= link.event %></code></td>
                 <td class="text-muted-foreground"><%= link.source %></td>
                 <td><%= link.what %></td>
@@ -539,7 +539,7 @@
       </div>
       <ul class="mt-3 list-disc pl-5 text-muted-foreground text-sm">
         <li>A row is <code>linked</code> when the server hash of its entry equals the <code>prev_hash</code> of the row above it.</li>
-        <li>The top row is the <code>tail</code>: the server checks it against the live tail hash.</li>
+        <li>The top row is the <code>tail</code>: no newer row holds its hash. The server compares it with the live tail hash while it is still the newest entry.</li>
         <li>A DDL change names its kind and object. The page never shows an entry's detail, which can hold statement text.</li>
       </ul>
       <a class="btn mt-3" data-variant="outline" data-turbo-prefetch="false" href="<%= server_info_path(audit_chain: 1, anchor: "audit-chain") %>">
