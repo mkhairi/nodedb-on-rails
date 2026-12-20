@@ -5,7 +5,7 @@ class MetricsController < ApplicationController
 
   # The split pages show the list beside the detail pane. The live feed polls
   # every 3 s and a write redirects, so neither loads it.
-  before_action :load_list, except: %i[live create]
+  before_action :load_list, except: %i[live create refresh_hourly]
   before_action :set_bucket, only: %i[index show]
   before_action :set_host, only: :show
 
@@ -24,6 +24,22 @@ class MetricsController < ApplicationController
   end
 
   def gauges; end
+
+  # The hourly rollup the server keeps (a continuous aggregate), charted per
+  # host beside the raw time_bucket scan the list already runs.
+  def hourly
+    @state      = Metric.hourly_state
+    @hourly_sql = Metric.hourly_sql(since: @since)
+    @hourly     = @state ? rows(@hourly_sql).reverse.group_by { |row| row["host"] } : {}
+    @raw_rows   = Metric.count
+  end
+
+  def refresh_hourly
+    Metric.refresh_hourly!
+    redirect_to hourly_metrics_path, notice: "Refreshed #{Metric::HOURLY}."
+  rescue => e
+    redirect_to hourly_metrics_path, alert: "Refresh failed: #{e.message}"
+  end
 
   def new; end
 
@@ -72,7 +88,8 @@ class MetricsController < ApplicationController
     @since       = since
     @summary_sql = Metric.host_summary_sql(since: since)
     @summary     = rows(@summary_sql)
-    @trend       = rows(Metric.rollup_sql(bucket: "1 hour", since: since)).reverse.group_by { |row| row["host"] }
+    @trend_sql   = Metric.rollup_sql(bucket: "1 hour", since: since)
+    @trend       = rows(@trend_sql).reverse.group_by { |row| row["host"] }
   end
 
   def set_bucket

@@ -99,6 +99,8 @@ Rails.application.routes.draw do
     collection do
       get :live   # realtime JSON feed: samples sys.* gauges + returns series
       get :gauges # the live charts that poll it
+      get :hourly # the continuous aggregate beside the raw scan
+      post :refresh_hourly
     end
   end
 

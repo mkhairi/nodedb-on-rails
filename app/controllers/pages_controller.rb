@@ -11,6 +11,7 @@ class PagesController < ApplicationController
     "locations" => -> { Location.count },
     "social"    => -> { SocialNode.count },
     "metrics"   => -> { Metric.count },
+    "hourly"    => -> { Metric.hourly_state&.fetch("materialized_buckets") },
     "columnar"  => -> { PageView.count },
     "array"     => -> { ElevationGrid.cell_count },
     "vectors"   => -> { Embedding.count },

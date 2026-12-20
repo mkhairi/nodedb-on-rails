@@ -31,6 +31,7 @@
     ["Locations & Map",   locations_path,    "ti-map-pin",         "edge sites: nearest-site ranking and radius search with ST_Distance", "locations", %w[document_strict spatial]],
     ["Social Graph",      social_nodes_path, "ti-affiliate",       "team follow graph: shortest path, mutual follows, traversal, PageRank", "social",    %w[document_schemaless graph]],
     ["Timeseries",        metrics_path,      "ti-chart-line",      "host monitoring: time_bucket rollups with min / avg / max, realtime system-gauge charts", "metrics",   %w[timeseries]],
+    ["Continuous aggregate", hourly_metrics_path, "ti-chart-area-line", "an hourly rollup of metrics the server keeps current: a continuous aggregate folds new rows each minute, charted beside a raw time_bucket scan", "hourly", %w[timeseries], ["continuous aggregate"]],
     ["Columnar",          page_views_path,   "ti-columns",         "web analytics: GROUP BY rollups with COUNT, SUM and AVG over a columnar collection", "columnar",  %w[columnar]],
     ["Array",             elevation_grids_path, "ti-grid-dots",    "terrain survey: ARRAY_SLICE windows and ARRAY_AGG aggregates over a 30 x 30 elevation grid, upsert by coordinates", "array",     %w[array]],
     ["Vector search",     embeddings_path,   "ti-vector-triangle", "article catalog: SEARCH ... USING VECTOR nearest-neighbour, undeclared topic field", "vectors",   %w[document_schemaless vector fts]],

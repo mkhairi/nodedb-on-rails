@@ -31,6 +31,7 @@ class FeatureSmoke
       section_document_crud
       section_kv_engine
       section_timeseries_engine
+      section_continuous_aggregate
       section_columnar_engine
       section_array_engine
       section_graph_engine
@@ -218,6 +219,28 @@ class FeatureSmoke
     summary = @conn.select_all(Metric.host_summary_sql(since: now - 3600)).to_a.find { |r| r["host"] == "web-01" }
     record("timeseries.host_summary", (summary && summary["max_v"].to_f >= 1.7 && summary["n"].to_i >= 2 ? :ok : :fail),
            summary.inspect[0, 100])
+  end
+
+  # The continuous aggregate metrics_hourly: after a refresh, its bucket for a
+  # host unique to this run equals the raw time_bucket scan of the same rows.
+  def section_continuous_aggregate
+    puts
+    puts "=== Continuous aggregate (metrics_hourly) ==="
+    state = Metric.hourly_state
+    record("continuous_aggregate.listed", (state && state["refresh_policy"].to_s.start_with?("Periodic") ? :ok : :fail),
+           state.inspect[0, 120])
+
+    host = "smoke-#{SecureRandom.hex(3)}"
+    hour = (Time.now.utc - 3600).beginning_of_hour
+    ms   = NodeDB::SQL::Timeseries.epoch_ms(hour)
+    @conn.execute("INSERT INTO metrics (timestamp, host, value) VALUES " \
+                  "(#{ms + 60_000}, '#{host}', 0.2), (#{ms + 120_000}, '#{host}', 0.6)")
+    Metric.refresh_hourly!
+    folded  = @conn.select_all(Metric.hourly_sql(since: hour - 1, hosts: [ host ])).to_a
+    scanned = @conn.select_all(Metric.rollup_sql(bucket: "1 hour", since: hour, hosts: [ host ])).to_a
+    ok = folded.size == 1 && scanned.size == 1 && folded.first["n"].to_i == 2 &&
+         %w[min_v avg_v max_v].all? { |k| (folded.first[k].to_f - scanned.first[k].to_f).abs < 1e-9 }
+    record("continuous_aggregate.fold", (ok ? :ok : :fail), "folded=#{folded.inspect[0, 80]} scanned=#{scanned.inspect[0, 80]}")
   end
 
   # Columnar engine: every INSERT carries `id`, and aggregates arrive as
