@@ -75,6 +75,7 @@
                 [audit_logs_path,    "ti-clock-hour-3",     "Audit (bitemporal)"],
                 [tenants_path,       "ti-building-community", "Tenants"],
                 [rls_path,           "ti-shield-lock",      "Row-level security"],
+                [typeguards_path,    "ti-shield-check",     "Schema graduation"],
                 [server_info_path,   "ti-server",           "Server info"]
               ].each do |path, icon, label, also| %>
                 <% active = [path, also].compact.any? { |root| request.path == root || request.path.start_with?("#{root}/") } %>

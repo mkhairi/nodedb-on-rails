@@ -47,6 +47,7 @@ class FeatureSmoke
       section_stored_files
       section_tenants
       section_rls
+      section_typeguards
     ]
   end
 
@@ -465,6 +466,20 @@ class FeatureSmoke
       true
     end
     record("rls.forged_write_refused", (refused ? :ok : :fail))
+  end
+
+  def section_typeguards
+    puts
+    puts "=== Typeguards + schema graduation ==="
+    TypeguardDemo.reset!
+    fields = TypeguardDemo.typeguards.map { |g| g["field"] }
+    record("typeguard.guard", (fields == %w[email age role] ? :ok : :fail), "fields=#{fields.inspect}")
+
+    record("typeguard.accept", (TypeguardDemo.add!("email" => "a@b.com", "age" => "20").nil? ? :ok : :fail))
+    record("typeguard.reject", (TypeguardDemo.add!("email" => "", "age" => "20") ? :ok : :fail))
+
+    err = TypeguardDemo.graduate!
+    record("typeguard.graduate", (err.nil? && TypeguardDemo.strict? ? :ok : :fail), err.to_s[0, 80])
   end
 
   # Sample app uses document_strict for locations, with lat/lon floats.
