@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 23) do
+ActiveRecord::Schema[8.1].define(version: 24) do
   create_document_strict "articles" do |t|
     t.column :id, "TEXT PRIMARY KEY"
     t.column :title, "text"
@@ -89,6 +89,13 @@ ActiveRecord::Schema[8.1].define(version: 23) do
     t.column :device, "text"
     t.column :latency_ms, "float"
     t.column :bytes, "integer"
+  end
+
+  create_spatial "pickups" do |t|
+    t.column :id, "TEXT PRIMARY KEY"
+    t.column :geom, "GEOMETRY SPATIAL_INDEX"
+    t.column :zone, "text"
+    t.column :fare, "float"
   end
 
   create_document_strict "posts" do |t|

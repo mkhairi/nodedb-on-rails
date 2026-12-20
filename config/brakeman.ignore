@@ -296,6 +296,52 @@
         89
       ],
       "note": "Tenant validates the name against NAME_RE before any DDL runs, and the username is t_ plus that name. The password goes through connection.quote. Pinned by test/models/sql_guards_test.rb."
+    },
+    {
+      "warning_type": "SQL Injection",
+      "warning_code": 0,
+      "fingerprint": "b6cc6b7300ab5b63e43537c4c6126d68887557a9472d4a3efad8b7f923a2584a",
+      "check_name": "SQL",
+      "message": "Possible SQL injection",
+      "file": "app/models/pickup.rb",
+      "line": 101,
+      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
+      "code": "connection.select_rows(\"EXPLAIN SELECT id FROM pickups WHERE ST_Within(geom, ST_GeomFromText('#{wkt(ring)}'))\")",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "Pickup",
+        "method": "Pickup.plan"
+      },
+      "user_input": "wkt(ring)",
+      "confidence": "Medium",
+      "cwe_id": [
+        89
+      ],
+      "note": "Pickup.wkt builds the polygon from Float() of each corner. The area param reaches it only through Pickup.parse_area, which keeps Floats in range and raises on anything else. Pinned by test/models/pickup_test.rb."
+    },
+    {
+      "warning_type": "SQL Injection",
+      "warning_code": 0,
+      "fingerprint": "ee505c73035b16a19a40df69b956836380cf6115f505b02738dce10d2c7f2bd4",
+      "check_name": "SQL",
+      "message": "Possible SQL injection",
+      "file": "app/models/pickup.rb",
+      "line": 59,
+      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
+      "code": "connection.execute(\"INSERT INTO pickups (id, geom, zone, fare) VALUES #{seed_rows.map do\n \"('#{id}', ST_MakePoint(#{lng}, #{lat}), #{connection.quote(zone)}, #{fare})\"\n end.join(\", \")}\")",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "Pickup",
+        "method": "Pickup.seed!"
+      },
+      "user_input": "seed_rows.map do\n \"('#{id}', ST_MakePoint(#{lng}, #{lat}), #{connection.quote(zone)}, #{fare})\"\n end.join(\", \")",
+      "confidence": "Medium",
+      "cwe_id": [
+        89
+      ],
+      "note": "Pickup.seed! builds every value from the constant HOTSPOTS and a fixed Random seed. Ids are a format() of an index, numbers are Floats, and the zone goes through connection.quote. No request value reaches it."
     }
   ],
   "brakeman_version": "8.1.1"

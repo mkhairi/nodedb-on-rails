@@ -73,6 +73,10 @@ Rails.application.routes.draw do
   post "/procedures/receive", to: "procedures#receive", as: :receive_procedures
   post "/procedures/reset",   to: "procedures#reset",   as: :reset_procedures
 
+  # Spatial heat map: H3 cells over a spatial collection, and an area
+  # searched with ST_Within (?area=lng lat,lng lat,...).
+  get "/pickups", to: "pickups#index", as: :pickups
+
   # Row-level security demo: one shared rls_notes collection, an RLS
   # policy owner = $auth.username, a toolbar user switcher. Each demo
   # user reads only their own rows; the "app" view is the superuser.

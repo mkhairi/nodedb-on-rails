@@ -1,0 +1,45 @@
+<%# The map controller imports the MapLibre module. Its stylesheet goes in
+    <head>, so the map draws styled on its first paint. %>
+<% content_for :head do %>
+  <%= stylesheet_link_tag "maplibre-gl" %>
+<% end %>
+<% if @found %>
+  <header class="flex h-12 shrink-0 items-center border-b px-3 text-sm text-muted-foreground">
+    <%= pluralize(@found[:count], "pickup") %> inside the area
+  </header>
+  <div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+    <table class="table">
+      <thead><tr><th>pickup</th><th>zone</th><th class="text-right">fare</th></tr></thead>
+      <tbody>
+        <% @found[:rows].first(Pickup::LIST_LIMIT).each do |row| %>
+          <tr><td><code><%= row["id"] %></code></td><td><%= row["zone"] %></td><td class="text-right font-mono tabular-nums">$<%= number_with_precision(row["fare"].to_f, precision: 2) %></td></tr>
+        <% end %>
+      </tbody>
+    </table>
+    <% if @found[:count] > Pickup::LIST_LIMIT %>
+      <p class="px-3 py-3 text-sm text-muted-foreground">The <%= Pickup::LIST_LIMIT %> highest fares of <%= @found[:count] %>.</p>
+    <% end %>
+  </div>
+  <%= render "shared/query_line", sql: @within_sql, rows: @found[:count] %>
+<% else %>
+  <header class="flex h-12 shrink-0 items-center border-b px-3 text-sm text-muted-foreground">
+    <%= pluralize(@heat.size, "H3 cell") %> at resolution <%= @res %>
+  </header>
+  <div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+    <table class="table">
+      <thead><tr><th>H3 cell</th><th class="text-right">pickups</th><th class="text-right">mean fare</th></tr></thead>
+      <tbody>
+        <% @heat.first(Pickup::LIST_LIMIT).each do |cell| %>
+          <tr><td><code><%= cell[:hex] %></code></td><td class="text-right font-mono tabular-nums"><%= cell[:count] %></td><td class="text-right font-mono tabular-nums">$<%= number_with_precision(cell[:avg_fare], precision: 2) %></td></tr>
+        <% end %>
+      </tbody>
+    </table>
+    <% if @heat.size > Pickup::LIST_LIMIT %>
+      <p class="px-3 py-3 text-sm text-muted-foreground">The <%= Pickup::LIST_LIMIT %> busiest cells of <%= @heat.size %>.</p>
+    <% end %>
+    <% if @heat.empty? %>
+      <p class="px-3 py-6 text-sm text-muted-foreground">No pickups. Run <code>db/seeds.rb</code>.</p>
+    <% end %>
+  </div>
+  <%= render "shared/query_line", sql: @heat_sql, rows: @heat.size %>
+<% end %>

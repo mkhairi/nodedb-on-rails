@@ -51,6 +51,7 @@ class FeatureSmoke
       section_typeguards
       section_valid_time
       section_procedures
+      section_spatial_heat
     ]
   end
 
@@ -547,6 +548,22 @@ class FeatureSmoke
   ensure
     # dev and test share the default database; leave the demo seeded.
     Warehouse.reset!
+  end
+
+  def section_spatial_heat
+    puts
+    puts "=== Spatial heat map (spatial engine + ST_Within + H3) ==="
+    Pickup.seed!
+    ring = Pickup::AREAS.fetch("Lower Manhattan")
+    want = Pickup.seed_rows.select { |_, lng, lat| Pickup.inside?(ring, lng, lat) }.map(&:first).sort
+    got = Pickup.search(ring)[:rows].map { |r| r["id"] }.sort
+    record("spatial_heat.within", (want.any? && got == want ? :ok : :fail), "got=#{got.size} want=#{want.size}")
+
+    total = Pickup.heat(Pickup::DEFAULT_RESOLUTION).sum { |cell| cell[:count] }
+    record("spatial_heat.h3", (total == Pickup::TOTAL ? :ok : :fail), "cells sum=#{total}")
+
+    plan = Pickup.plan(ring)
+    record("spatial_heat.index", (plan.include?("Spatial(Scan") ? :ok : :fail), plan[0, 60])
   end
 
   # Sample app uses document_strict for locations, with lat/lon floats.
