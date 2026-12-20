@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 19) do
+ActiveRecord::Schema[8.1].define(version: 20) do
   create_document_strict "articles" do |t|
     t.column :id, "TEXT PRIMARY KEY"
     t.column :title, "text"
@@ -97,6 +97,8 @@ ActiveRecord::Schema[8.1].define(version: 19) do
     t.column :body, "text"
     t.column :topic, "TEXT"
   end
+
+  create_collection "profiles"
 
   create_document_strict "rls_notes" do |t|
     t.column :id, "TEXT PRIMARY KEY"

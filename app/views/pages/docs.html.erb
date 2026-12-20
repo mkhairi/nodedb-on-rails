@@ -18,7 +18,7 @@
             %w[Setup setup], %w[Transports transports], %w[Documents documents],
             ["Full-text search", "fts"], %w[Spatial spatial], %w[Graph graph],
             %w[Timeseries timeseries], %w[Columnar columnar], %w[Array array], %w[Vector vector], ["Hybrid search", "hybrid"], ["Sparse search", "sparse"], ["CRDT notes", "crdt"], ["Change streams", "feed"], ["Key-value", "kv"],
-            %w[Bitemporal bitemporal], %w[Tenants tenants], ["Row-level security", "rls"],
+            %w[Bitemporal bitemporal], %w[Tenants tenants], ["Row-level security", "rls"], ["Schema graduation", "typeguards"],
             ["Adapter features", "adapter"], ["Operating notes", "operating-notes"]
           ].each do |label, anchor| %>
             <a class="btn justify-start" data-variant="ghost" data-size="sm" href="#<%= anchor %>"><%= label %></a>
@@ -458,6 +458,20 @@ AuditLog.as_of(1.hour.ago) # rows current at that instant</code></pre>
         app. The App view uses the superuser connection, which bypasses the
         policy and sees every row. The demo reads filtered rows and inserts a
         note owned by the connected user.</p>
+      </section>
+    </div>
+
+    <div class="card mt-4" id="typeguards">
+      <header><h2>Schema graduation — <%= link_to "Schema graduation", typeguards_path %></h2></header>
+      <section>
+        <p>The <code>profiles</code> collection starts schemaless. A typeguard
+        adds write-time rules to the fields it names (types, <code>REQUIRED</code>,
+        <code>CHECK</code>, a <code>DEFAULT</code>) while unknown fields still
+        pass. A rejected write shows the server's error. Graduate runs
+        <code>CONVERT COLLECTION profiles TO document_strict</code>, turning the
+        guarded fields into real columns, after which an unknown field is
+        rejected. Reset recreates the schemaless collection so the demo
+        repeats.</p>
       </section>
     </div>
 

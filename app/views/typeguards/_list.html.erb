@@ -1,0 +1,22 @@
+<header class="shrink-0 border-b">
+  <%= form_with url: typeguards_path, class: "flex h-12 items-center gap-2 px-3 pointer-coarse:h-15", data: { turbo_frame: "_top" } do |f| %>
+    <%= f.text_field :email, class: "input h-8 min-w-0 flex-1 pointer-coarse:h-11", placeholder: "email", autocomplete: "off", inputmode: "email", "aria-label": "Email" %>
+    <%= f.text_field :age, class: "input h-8 w-16 pointer-coarse:h-11", placeholder: "age", autocomplete: "off", "aria-label": "Age", inputmode: "numeric" %>
+    <%= f.button "Add", type: :submit, name: nil, class: "btn pointer-coarse:h-11", data: { size: "sm" } %>
+  <% end %>
+</header>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <% @profiles.each do |profile| %>
+    <div class="flex flex-col gap-0.5 border-b px-3 py-2.5">
+      <span class="truncate text-sm font-medium"><%= profile["email"] %></span>
+      <span class="text-xs text-muted-foreground">
+        age <span class="font-mono"><%= profile["age"].presence || "—" %></span> ·
+        role <span class="font-mono"><%= profile["role"] %></span>
+      </span>
+    </div>
+  <% end %>
+  <% if @profiles.empty? %>
+    <p class="px-3 py-6 text-sm text-muted-foreground">No profiles yet. Add one above.</p>
+  <% end %>
+</div>
+<%= render "shared/query_line", sql: TypeguardDemo::LIST_SQL, rows: @profiles.size %>

@@ -55,6 +55,13 @@ Rails.application.routes.draw do
     end
   end
 
+  # Schema-graduation demo: profiles starts schemaless with a typeguard
+  # (gradual typing), then CONVERT COLLECTION graduates it to strict.
+  get  "/typeguards",          to: "typeguards#index",    as: :typeguards
+  post "/typeguards",          to: "typeguards#create"
+  post "/typeguards/graduate", to: "typeguards#graduate", as: :graduate_typeguards
+  post "/typeguards/reset",    to: "typeguards#reset",    as: :reset_typeguards
+
   # Row-level security demo: one shared rls_notes collection, an RLS
   # policy owner = $auth.username, a toolbar user switcher. Each demo
   # user reads only their own rows; the "app" view is the superuser.

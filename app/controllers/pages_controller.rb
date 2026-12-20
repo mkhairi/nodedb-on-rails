@@ -20,7 +20,8 @@ class PagesController < ApplicationController
     "kv"        => -> { KvSession.count },
     "audit"     => -> { AuditLog.count },
     "tenants"   => -> { Tenant.count },
-    "rls"       => -> { RlsNote.count }
+    "rls"       => -> { RlsNote.count },
+    "typeguard" => -> { TypeguardDemo.count }
   }.freeze
 
   def home

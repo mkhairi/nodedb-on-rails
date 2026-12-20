@@ -13,6 +13,9 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     # the row-level-security card carries its feature badge
     assert_select ".demo-card", text: /Row-level security/
     assert_select ".demo-card [data-feature]", text: "row-level security"
+    # the schema-graduation card carries its feature badges
+    assert_select ".demo-card", text: /Schema graduation/
+    assert_select ".demo-card [data-feature]", text: "convert collection"
 
     # Layout: Docs pinned in the sidebar Help group, runtime versions in
     # the page footer.

@@ -1,0 +1,59 @@
+<%= render layout: "shared/about", locals: {
+      title: "Start schemaless, add typeguards, graduate to a strict schema",
+      scenario: "A collection begins schemaless: documents carry any fields. A typeguard adds write-time rules to the fields it names (types, required, CHECK, a default) while unknown fields still pass. When the shape settles, CONVERT COLLECTION graduates the guarded fields into a strict schema.",
+      features: [ "CREATE TYPEGUARD", "CONVERT COLLECTION", "typeguards" ]
+    } do %>
+  <section class="space-y-2">
+    <h3 class="text-sm font-medium">The typeguard <span class="font-normal text-muted-foreground">write-time validation on a schemaless collection</span></h3>
+    <pre><code><%= TypeguardDemo::GUARD_SQL %></code></pre>
+  </section>
+
+  <% if @strict %>
+    <section class="space-y-3">
+      <div class="alert">
+        <i class="ti ti-shield-check"></i>
+        <h2>Graduated to <code>document_strict</code></h2>
+        <section>The guarded fields are real columns now. An unknown field is rejected.</section>
+      </div>
+      <h3 class="text-sm font-medium">Columns <span class="font-normal text-muted-foreground">DESCRIBE profiles</span></h3>
+      <table class="table">
+        <thead><tr><th>field</th><th>type</th><th>nullable</th></tr></thead>
+        <tbody>
+          <% @columns.each do |col| %>
+            <tr><td><code><%= col["field"] %></code></td><td class="font-mono text-xs"><%= col["type"] %></td><td class="font-mono text-xs text-muted-foreground"><%= col["nullable"] %></td></tr>
+          <% end %>
+        </tbody>
+      </table>
+      <%= button_to "Reset to schemaless", reset_typeguards_path, class: "btn", data: { variant: "outline", size: "sm", turbo_frame: "_top" } %>
+    </section>
+  <% else %>
+    <section class="space-y-3">
+      <h3 class="text-sm font-medium">Typeguard fields <span class="font-normal text-muted-foreground">SHOW TYPEGUARD ON profiles</span></h3>
+      <table class="table">
+        <thead><tr><th>field</th><th>type</th><th>required</th><th>check</th></tr></thead>
+        <tbody>
+          <% @typeguards.each do |guard| %>
+            <tr>
+              <td><code><%= guard["field"] %></code></td>
+              <td class="font-mono text-xs"><%= guard["type"] %></td>
+              <td class="font-mono text-xs"><%= guard["required"] %></td>
+              <td class="font-mono text-xs text-muted-foreground"><%= guard["check"] %></td>
+            </tr>
+          <% end %>
+          <% if @typeguards.empty? %><tr><td colspan="4" class="text-muted-foreground">No typeguard yet.</td></tr><% end %>
+        </tbody>
+      </table>
+      <p class="text-sm text-muted-foreground">A field outside the typeguard still writes freely. Graduation needs every stored field declared, so the form writes only guarded fields.</p>
+      <%= button_to "Graduate to document_strict", graduate_typeguards_path, class: "btn", data: { size: "sm", turbo_frame: "_top" } %>
+    </section>
+  <% end %>
+
+  <section class="space-y-2">
+    <h3 class="text-sm font-medium">How this demo works</h3>
+    <ul class="max-w-[65ch] list-disc space-y-1 pl-5 text-sm leading-6">
+      <li>The add form writes <code>email</code> and <code>age</code>. A missing email, a non-integer age, or an out-of-range age is refused, and the error shows as a toast.</li>
+      <li><code>role</code> is omitted by the form, so the typeguard default <code>'user'</code> fills it.</li>
+      <li>Graduation is one way. Reset drops and recreates the schemaless collection with its typeguard.</li>
+    </ul>
+  </section>
+<% end %>
