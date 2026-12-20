@@ -5,7 +5,7 @@
         title="The native client cannot receive pushes">Live updates need pgwire: set NODEDB_PGWIRE_PORT</span>
 <% elsif state == :on %>
   <span id="live-<%= table %>" data-controller="live-list" data-live-list-change-value="<%= op.present? %>"
-        class="inline-flex items-center gap-1.5 text-xs text-muted-foreground max-md:hidden" role="status">
+        class="inline-flex items-center gap-1.5 text-xs text-muted-foreground max-md:hidden">
     <i class="ti ti-broadcast" aria-hidden="true"></i>
     <% if op %>
       <span>live select: <%= op %> <code><%= id %></code> at <%= at.strftime("%H:%M:%S") %></span>

@@ -5,18 +5,19 @@
 # - NodeDB sends a change only after a simple-protocol query on that session.
 #   It never pushes to an idle session, and a bound query never carries one.
 #   So the thread runs "SELECT 1" every INTERVAL and reads what queued.
-# - NodeDB does not parse CANCEL LIVE SELECT. Closing the connection is the
-#   only way to end the subscription.
+# - NodeDB does not parse CANCEL LIVE SELECT. Only DISCARD ALL or closing
+#   the connection ends the subscription.
 # - The native client cannot receive pushes. Under the native transport the
 #   listener needs NODEDB_PGWIRE_PORT.
 #
 # A change names the row, not its values, so the browser re-reads the list.
 class LiveSelect
   INTERVAL = 0.5
-  RETRY    = 5
 
   # Off in tests unless a test turns it on: the listener holds a connection.
   class_attribute :enabled, default: !Rails.env.test?
+  # Seconds between reconnects after an error.
+  class_attribute :retry_after, default: 5
 
   @listeners = {}
   @lock = Mutex.new
@@ -37,15 +38,15 @@ class LiveSelect
 
     # pgwire connection parameters, or nil when none is known.
     def pg_params(config = ActiveRecord::Base.connection_db_config.configuration_hash, env = ENV)
-      port = config[:transport].to_s == "native" ? env["NODEDB_PGWIRE_PORT"] : config[:port] || 6432
+      port = config[:transport].to_s == "native" ? env["NODEDB_PGWIRE_PORT"].presence : config[:port] || 6432
       return unless port
 
-      { host: config[:host], port: port.to_i, dbname: config[:database],
-        user: config[:username], password: config[:password] }.compact
+      { host: config[:host], port: port.to_i, dbname: config[:dbname] || config[:database],
+        user: config[:user] || config[:username], password: config[:password] }.compact
     end
 
-    # "INSERT:a1;cursor=..." -> ["INSERT", "a1"]
-    def parse(extra) = extra.split(";", 2).first.split(":", 2)
+    # "INSERT:a1;cursor=..." -> ["INSERT", "a1"]. An odd payload gives fewer parts.
+    def parse(extra) = extra.to_s.split(";", 2).first.to_s.split(":", 2)
   end
 
   def initialize(table, params)
@@ -54,20 +55,28 @@ class LiveSelect
 
   def subscribed? = @subscribed == true
 
+  # Any error closes the connection and subscribes again: a dead thread would
+  # leave the page saying "watching" with nothing arriving.
   def run
     @thread = Thread.new do
       loop do
         listen
-      rescue PG::Error => e
-        Rails.logger.warn("LiveSelect #{@table}: #{e.message.strip}, retry in #{RETRY} s")
-        sleep RETRY
+      rescue StandardError => e
+        @subscribed = false
+        Rails.logger.warn("LiveSelect #{@table}: #{e.class}: #{e.message.strip}, retry in #{retry_after} s")
+        sleep retry_after
       end
+    ensure
+      @conn&.close unless @conn&.finished?
     end
   end
 
+  def alive? = @thread&.alive?
+
+  # The thread closes its own connection on the way out.
   def stop
     @thread&.kill
-    @conn&.close unless @conn&.finished?
+    @thread&.join(2)
   end
 
   private
@@ -75,9 +84,12 @@ class LiveSelect
   def listen
     @subscribed = false
     @conn&.close unless @conn&.finished?
-    @conn = PG.connect(**@params)
+    @conn = PG.connect(connect_timeout: 5, **@params)
     @conn.exec("LIVE SELECT * FROM #{@conn.quote_ident(@table)}")
     @subscribed = true
+    # Changes made while the connection was down are not replayed.
+    broadcast("RESUBSCRIBED") if @resubscribed
+    @resubscribed = true
     loop do
       @conn.exec("SELECT 1")
       while (change = @conn.notifies)
@@ -87,7 +99,7 @@ class LiveSelect
     end
   end
 
-  def broadcast(op, id)
+  def broadcast(op = nil, id = nil)
     Rails.application.executor.wrap do
       Turbo::StreamsChannel.broadcast_replace_to(
         "live_#{@table}", target: "live-#{@table}", partial: "shared/live",

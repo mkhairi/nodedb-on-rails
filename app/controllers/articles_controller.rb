@@ -5,7 +5,7 @@ class ArticlesController < ApplicationController
   before_action :load_list
   before_action :set_article, only: %i[show edit update destroy]
   # LIVE SELECT pushes changes to the list. The listener starts on first view.
-  before_action -> { @live = LiveSelect.start(Article.table_name) }, only: %i[index show]
+  before_action -> { @live = LiveSelect.start(Article.table_name) }
 
   def index
     @schema = Article.schema_rows

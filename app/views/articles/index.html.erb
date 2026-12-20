@@ -10,7 +10,7 @@
   <section class="space-y-2" id="live-select">
     <h3 class="text-sm font-medium">Live list <span class="font-normal text-muted-foreground">pushes each change to every open list</span></h3>
     <pre><code>LIVE SELECT * FROM <%= Article.table_name %></code></pre>
-    <p class="text-sm text-muted-foreground">One server thread holds this subscription on its own pgwire connection. NodeDB sends a change only after the next query on that session, so the thread runs <code>SELECT 1</code> every 0.5 s. A change names the row, so each open list re-reads itself. Writes from psql or any other client show up too.</p>
+    <p class="text-sm text-muted-foreground">One server thread holds this subscription on its own pgwire connection. NodeDB sends a change only after the next simple-protocol query on that session, so the thread runs <code>SELECT 1</code> every 0.5 s. A change names the row, so each open list re-reads itself. Writes from psql or any other client show up too.</p>
   </section>
   <div class="grid gap-8 @3xl:grid-cols-2">
     <section class="space-y-2" id="status-counts">

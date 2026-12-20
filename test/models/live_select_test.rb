@@ -9,6 +9,25 @@ class LiveSelectTest < ActiveSupport::TestCase
     assert_equal %w[INSERT a1], LiveSelect.parse("INSERT:a1;cursor=v2:g1@0.1.2,g2@0.6.2")
     assert_equal %w[DELETE *], LiveSelect.parse("DELETE:*;cursor=v2:g1@0.1.2")
     assert_equal %w[RESET_REQUIRED lagged:3], LiveSelect.parse("RESET_REQUIRED:lagged:3")
+    assert_equal [], LiveSelect.parse("")
+    assert_equal %w[FOO], LiveSelect.parse("FOO")
+  end
+
+  test "the listener survives an error that is not a PG::Error" do
+    LiveSelect.retry_after = 0.01
+    calls = 0
+    listener = LiveSelect.new("t", {})
+    listener.define_singleton_method(:listen) do
+      calls += 1
+      raise ArgumentError, "odd payload" if calls == 1
+      sleep
+    end
+    listener.run
+    wait_until { calls >= 2 }
+    assert listener.alive?
+  ensure
+    listener&.stop
+    LiveSelect.retry_after = 5
   end
 
   test "pgwire listens on the app's own port" do
@@ -20,6 +39,7 @@ class LiveSelectTest < ActiveSupport::TestCase
     config = { transport: "native", host: "h", port: 7433, database: "default" }
     assert_nil LiveSelect.pg_params(config, {})
     assert_equal 7432, LiveSelect.pg_params(config, { "NODEDB_PGWIRE_PORT" => "7432" })[:port]
+    assert_nil LiveSelect.pg_params(config, { "NODEDB_PGWIRE_PORT" => "" })
   end
 
   test "a write from another connection reaches the stream" do
@@ -32,7 +52,7 @@ class LiveSelectTest < ActiveSupport::TestCase
     wait_until { LiveSelect.subscribed?(Article.table_name) }
     article = Article.create!(title: "live #{SecureRandom.hex(4)}", body: "b", section: "live-test")
     wait_until { broadcasts("live_articles").any? { |message| message.include?(article.id.to_s) } }
-    assert_match(/INSERT/, broadcasts("live_articles").last)
+    assert_match(/INSERT/, broadcasts("live_articles").find { |message| message.include?(article.id.to_s) })
   ensure
     article&.destroy
   end
