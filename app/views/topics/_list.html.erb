@@ -1,0 +1,18 @@
+<header class="flex h-12 shrink-0 items-center border-b px-3 text-sm text-muted-foreground">
+  The latest <%= pluralize(@beats.size, "heartbeat") %>, newest first
+</header>
+<div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+  <% @beats.each do |beat| %>
+    <div class="flex items-center justify-between gap-2 border-b px-3 py-3">
+      <span class="flex min-w-0 flex-col gap-0.5">
+        <span class="truncate font-mono text-sm tabular-nums"><%= Metric.time_from(beat["ran_at"])&.getutc&.strftime("%H:%M:%S") %> UTC</span>
+        <code class="text-xs text-muted-foreground">id <%= beat["id"] %></code>
+      </span>
+      <span class="badge" data-variant="outline"><%= beat["source"] %></span>
+    </div>
+  <% end %>
+  <% if @beats.empty? %>
+    <p class="px-3 py-6 text-sm text-muted-foreground">No heartbeat yet. The schedule writes one when it is created, then one each minute.</p>
+  <% end %>
+</div>
+<%= render "shared/query_line", sql: @dispatch.heartbeats_sql, rows: @beats.size %>

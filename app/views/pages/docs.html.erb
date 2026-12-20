@@ -18,7 +18,7 @@
             %w[Setup setup], %w[Transports transports], %w[Documents documents],
             ["Full-text search", "fts"], %w[Spatial spatial], %w[Graph graph],
             %w[Timeseries timeseries], ["Continuous aggregate", "continuous-aggregate"], %w[Columnar columnar], %w[Array array], %w[Vector vector], ["Hybrid search", "hybrid"], ["Sparse search", "sparse"], ["CRDT notes", "crdt"], ["Change streams", "feed"], ["Key-value", "kv"],
-            %w[Bitemporal bitemporal], ["Valid time", "valid-time"], %w[Tenants tenants], ["Row-level security", "rls"], ["Schema graduation", "typeguards"], ["Procedures & triggers", "procedures"], ["Spatial heat map", "spatial-heat"],
+            %w[Bitemporal bitemporal], ["Valid time", "valid-time"], %w[Tenants tenants], ["Row-level security", "rls"], ["Schema graduation", "typeguards"], ["Procedures & triggers", "procedures"], ["Spatial heat map", "spatial-heat"], ["Topics & cron", "topics"],
             ["Adapter features", "adapter"], ["Operating notes", "operating-notes"]
           ].each do |label, anchor| %>
             <a class="btn justify-start" data-variant="ghost" data-size="sm" href="#<%= anchor %>"><%= label %></a>
@@ -551,6 +551,21 @@ AuditLog.as_of(1.hour.ago) # rows current at that instant</code></pre>
         NodeDB refuses an aggregate over it. The heat layer groups by
         <code>h3_latlngtocell</code>, and <code>geo_h3_to_boundary</code> gives
         each cell's hexagon.</p>
+      </section>
+    </div>
+
+    <div class="card mt-4" id="topics">
+      <header><h2>Topics &amp; cron — <%= link_to "Topics & cron", topics_path %></h2></header>
+      <section>
+        <p><code>CREATE TOPIC</code> makes a durable topic, and
+        <code>PUBLISH TO</code> appends a message to it. Each consumer group
+        reads with <code>SELECT * FROM TOPIC ... CONSUMER GROUP ...</code> from
+        its own committed offset, so billing and audit commit apart. A read
+        does not move the offset. The commit names the offset from the message's
+        own row: <code>COMMIT OFFSET PARTITION p AT offset</code>.
+        <code>CREATE SCHEDULE ... CRON</code> creates a job inside NodeDB. Here
+        it inserts a <code>heartbeats</code> row each minute, and
+        <code>SHOW SCHEDULES</code> gives its last status and next run.</p>
       </section>
     </div>
 

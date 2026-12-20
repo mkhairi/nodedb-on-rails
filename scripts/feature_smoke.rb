@@ -53,6 +53,7 @@ class FeatureSmoke
       section_valid_time
       section_procedures
       section_spatial_heat
+      section_topics_cron
     ]
   end
 
@@ -587,6 +588,35 @@ class FeatureSmoke
 
     plan = Pickup.plan(ring)
     record("spatial_heat.index", (plan.include?("Spatial(Scan") ? :ok : :fail), plan[0, 60])
+  end
+
+  # Run-unique topic, groups, schedule and collection, dropped afterwards:
+  # the demo's own topic keeps its pending messages.
+  def section_topics_cron
+    puts
+    puts "=== Topics + cron (durable topic, consumer groups, CREATE SCHEDULE) ==="
+    tag = SecureRandom.hex(3)
+    d = Dispatch.new(topic: "smoke_t_#{tag}", groups: [ "smoke_a_#{tag}", "smoke_b_#{tag}" ], schedule: "smoke_hb_#{tag}", beats: "smoke_beats_#{tag}")
+    @conn.execute("CREATE COLLECTION #{d.beats}")
+    d.ensure!
+
+    d.publish!("one")
+    d.publish!("two")
+    a, b = d.groups
+    err = d.commit!(a, d.pending(a).first&.sequence)
+    left = [ d.pending(a).map(&:text), d.pending(b).map(&:text) ]
+    record("topic.groups", (err.nil? && left == [ %w[two], %w[one two] ] ? :ok : :fail), "err=#{err.inspect} pending=#{left.inspect}")
+
+    # A schedule runs once when it is created.
+    beats, status = [], nil
+    20.times do
+      beats, status = d.heartbeats, d.schedule_row&.dig("last_status")
+      break if beats.any? && status == "ok"
+      sleep 0.25
+    end
+    record("cron.heartbeat", (beats.any? && status == "ok" ? :ok : :fail), "beats=#{beats.size} last_status=#{status.inspect}")
+  ensure
+    d&.drop!
   end
 
   # Sample app uses document_strict for locations, with lat/lon floats.
