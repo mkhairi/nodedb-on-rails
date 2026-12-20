@@ -8,6 +8,9 @@ class TypeguardDemoTest < ActiveSupport::TestCase
     TypeguardDemo.reset!
   end
 
+  # dev and test share the default database; leave profiles schemaless.
+  teardown { TypeguardDemo.reset! if native? ? nodedb_native_up? : nodedb_pgwire_up? }
+
   test "reset! creates a schemaless collection with its typeguard" do
     assert_not TypeguardDemo.strict?
     fields = TypeguardDemo.typeguards.map { |g| g["field"] }
@@ -50,8 +53,25 @@ class TypeguardDemoTest < ActiveSupport::TestCase
   test "a strict collection rejects an unknown field" do
     TypeguardDemo.graduate!
     assert TypeguardDemo.strict?
-    assert_raises(ActiveRecord::StatementInvalid) do
+    error = assert_raises(ActiveRecord::StatementInvalid) do
       ActiveRecord::Base.connection.execute("INSERT INTO profiles (id, email, stray) VALUES ('x', 'a@b.com', 'y')")
     end
+    assert_match(/stray/, error.message)
+  end
+
+  test "add! reports an out-of-range age as a CHECK violation" do
+    error = TypeguardDemo.add!("email" => "a@b.com", "age" => "999")
+    assert_match(/CHECK failed on 'age'/, error)
+  end
+
+  test "a field outside the typeguard writes freely on the schemaless collection" do
+    ActiveRecord::Base.connection.execute("INSERT INTO profiles (id, email, hobby) VALUES ('p1', 'a@b.com', 'chess')")
+    assert_equal 1, TypeguardDemo.count
+  end
+
+  test "graduate! fails on a document with a field outside the typeguard and stays schemaless" do
+    ActiveRecord::Base.connection.execute("INSERT INTO profiles (id, email, hobby) VALUES ('p2', 'a@b.com', 'chess')")
+    assert TypeguardDemo.graduate!, "graduation reports an error"
+    assert_not TypeguardDemo.strict?
   end
 end

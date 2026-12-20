@@ -476,10 +476,15 @@ class FeatureSmoke
     record("typeguard.guard", (fields == %w[email age role] ? :ok : :fail), "fields=#{fields.inspect}")
 
     record("typeguard.accept", (TypeguardDemo.add!("email" => "a@b.com", "age" => "20").nil? ? :ok : :fail))
-    record("typeguard.reject", (TypeguardDemo.add!("email" => "", "age" => "20") ? :ok : :fail))
+    reject = TypeguardDemo.add!("email" => "", "age" => "20")
+    record("typeguard.reject", (reject.to_s.match?(/required/i) ? :ok : :fail), reject.to_s[0, 60])
 
     err = TypeguardDemo.graduate!
     record("typeguard.graduate", (err.nil? && TypeguardDemo.strict? ? :ok : :fail), err.to_s[0, 80])
+  ensure
+    # Leave profiles schemaless: dev and test share the default database,
+    # and a graduated collection would drift the schema dump.
+    TypeguardDemo.reset!
   end
 
   # Sample app uses document_strict for locations, with lat/lon floats.

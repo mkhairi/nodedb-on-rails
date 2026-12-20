@@ -9,6 +9,9 @@ class TypeguardsControllerTest < ActionDispatch::IntegrationTest
     TypeguardDemo.reset!
   end
 
+  # dev and test share the default database; leave profiles schemaless.
+  teardown { TypeguardDemo.reset! if native? ? nodedb_native_up? : nodedb_pgwire_up? }
+
   test "GET /typeguards renders the use-case panel with the typeguard DDL" do
     get typeguards_path
     assert_response :success
@@ -34,23 +37,19 @@ class TypeguardsControllerTest < ActionDispatch::IntegrationTest
 
   test "a write missing the required email is rejected with the error" do
     post typeguards_path, params: { email: "", age: "5" }
-    follow_redirect!
-    assert_match(/Rejected/, response.body)
-    assert_match(/required/i, response.body)
+    assert_match(/\ARejected: .*field 'email' is required/, flash[:alert])
     assert_equal 0, TypeguardDemo.count
   end
 
   test "a non-integer age is rejected as a type violation" do
     post typeguards_path, params: { email: "a@b.com", age: "old" }
-    follow_redirect!
-    assert_match(/must be INT/i, response.body)
+    assert_match(/must be INT, got STRING/, flash[:alert])
     assert_equal 0, TypeguardDemo.count
   end
 
   test "an email failing the CHECK is rejected" do
     post typeguards_path, params: { email: "notanemail", age: "20" }
-    follow_redirect!
-    assert_match(/CHECK/i, response.body)
+    assert_match(/CHECK failed on 'email'/, flash[:alert])
     assert_equal 0, TypeguardDemo.count
   end
 

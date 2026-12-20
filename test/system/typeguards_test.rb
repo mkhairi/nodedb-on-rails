@@ -3,6 +3,7 @@ require "application_system_test_case"
 # Add a profile, then graduate the schemaless collection to strict.
 class TypeguardsSystemTest < ApplicationSystemTestCase
   setup { TypeguardDemo.reset! }
+  teardown { TypeguardDemo.reset! }
 
   test "add a profile and graduate the collection to strict" do
     visit typeguards_path

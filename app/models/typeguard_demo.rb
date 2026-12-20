@@ -7,7 +7,7 @@
 # All statements run over the app's own connection. Typeguards are
 # write-time validation, not RLS, so they apply to this connection too.
 # Not an AR model: the collection's shape changes at runtime (schemaless
-# -> strict), which AR's cached schema would not track.
+# -> strict), which AR's cached schema does not track.
 class TypeguardDemo
   COLLECTION = "profiles".freeze
 
@@ -47,7 +47,7 @@ class TypeguardDemo
       conn.execute("CONVERT COLLECTION #{COLLECTION} TO document_strict")
       nil
     rescue ActiveRecord::StatementInvalid => e
-      e.message.lines.first.to_s.strip
+      server_error(e)
     end
 
     def strict?
@@ -86,17 +86,24 @@ class TypeguardDemo
       conn.execute("INSERT INTO #{COLLECTION} (#{cols}) VALUES (#{vals})")
       nil
     rescue ActiveRecord::StatementInvalid => e
-      e.message.lines.first.to_s.strip.sub(/\AERROR:\s*/, "")
+      server_error(e)
     end
 
     private
+
+    # The server's own message, without the adapter's class or SQLSTATE
+    # prefix (pgwire leads with "ERROR:", native with the SQLSTATE).
+    def server_error(error)
+      (error.cause || error).message.lines.first.to_s.strip
+        .sub(/\A(?:ERROR:\s*|[0-9A-Z]{5}:\s*)/, "")
+    end
 
     # age: a valid integer goes unquoted so the typeguard sees INT; a
     # non-numeric value stays a quoted string, so the guard rejects it as
     # "must be INT, got STRING" — the rejection the demo shows.
     def quote_field(field, value)
       if field == "age"
-        n = Integer(value.to_s, exception: false)
+        n = Integer(value.to_s, 10, exception: false)
         n ? n.to_s : conn.quote(value.to_s)
       else
         conn.quote(value.to_s)

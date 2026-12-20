@@ -1,6 +1,6 @@
 <header class="shrink-0 border-b">
   <%= form_with url: typeguards_path, class: "flex h-12 items-center gap-2 px-3 pointer-coarse:h-15", data: { turbo_frame: "_top" } do |f| %>
-    <%= f.email_field :email, class: "input h-8 min-w-0 flex-1 pointer-coarse:h-11", placeholder: "email", autocomplete: "off", "aria-label": "Email" %>
+    <%= f.text_field :email, class: "input h-8 min-w-0 flex-1 pointer-coarse:h-11", placeholder: "email", autocomplete: "off", inputmode: "email", "aria-label": "Email" %>
     <%= f.text_field :age, class: "input h-8 w-16 pointer-coarse:h-11", placeholder: "age", autocomplete: "off", "aria-label": "Age", inputmode: "numeric" %>
     <%= f.button "Add", type: :submit, name: nil, class: "btn pointer-coarse:h-11", data: { size: "sm" } %>
   <% end %>

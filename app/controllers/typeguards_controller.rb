@@ -7,8 +7,8 @@
 class TypeguardsController < ApplicationController
   layout "split"
 
-  before_action :ensure_demo
-  before_action :load_state
+  before_action :ensure_demo, only: %i[index create]
+  before_action :load_state, only: :index
 
   def index; end
 
@@ -18,6 +18,8 @@ class TypeguardsController < ApplicationController
   end
 
   def graduate
+    return redirect_to typeguards_path, notice: "Already graduated." if TypeguardDemo.strict?
+
     error = TypeguardDemo.graduate!
     redirect_to typeguards_path,
       **(error ? { alert: "Graduation failed: #{error}" } : { notice: "Graduated profiles to document_strict." })
@@ -40,7 +42,7 @@ class TypeguardsController < ApplicationController
 
   def load_state
     @strict     = TypeguardDemo.strict?
-    @typeguards = TypeguardDemo.typeguards
+    @typeguards = TypeguardDemo.typeguards unless @strict
     @columns    = TypeguardDemo.columns if @strict
     @profiles   = TypeguardDemo.rows
   end
