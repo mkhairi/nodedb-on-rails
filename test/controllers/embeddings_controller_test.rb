@@ -186,7 +186,7 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
     assert_select "input[data-vector-space-target=axis]", count: 3
   end
 
-  test "GET /embeddings/graphrag fuses vector seeds with citation edges, then reranks by text" do
+  test "GET /embeddings/graphrag fuses vector seeds, citation edges and a BM25 leg in one statement" do
     GraphRag.ensure_edges!
     get embeddings_path
     assert_select "#list-pane > header a[data-turbo-frame=detail][href=?]", graphrag_embeddings_path, text: "GraphRAG"
@@ -199,7 +199,12 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
     assert_split detail: /Articles found by meaning, then by citation/
     assert_select "#graphrag tbody tr", minimum: 4
     assert_select "#graphrag tbody td", text: "hop 1", minimum: 1
-    assert_select "#detail .query-line code", text: GraphRag.fusion_sql(vector: [ 0.9, 0.1, 0.1 ], depth: 1)
+    assert_select "#graphrag tbody td", text: "text", minimum: 1
+    assert_select "#detail .query-line code", text: GraphRag.fusion_sql(vector: [ 0.9, 0.1, 0.1 ], depth: 1, text: "retrieval")
+
+    get graphrag_embeddings_path, params: { q: "" }
+    assert_select "#graphrag tbody td", text: "text", count: 0
+    assert_select "#detail .query-line code", text: /BM25/, count: 0
 
     get graphrag_embeddings_path, params: { depth: "9" }
     assert_select "select[name=depth] option[selected][value='1']"

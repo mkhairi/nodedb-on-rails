@@ -35,7 +35,8 @@ over both the pgwire and native transports.
 | `/metrics/hourly` | continuous aggregate — `metrics_hourly`, an hourly rollup of `metrics` the server folds each minute (`CREATE CONTINUOUS AGGREGATE ... WITH (refresh_interval = '1m')`). Charted per host beside the raw `time_bucket` scan, with the server state from `SHOW CONTINUOUS AGGREGATES` and a Refresh button |
 | `/page_views` | columnar engine. Use case: a web analytics rollup with `GROUP BY`, `COUNT` / `SUM` / `AVG`, `MIN` / `MAX` and a filtered scan. Each path opens its load time per country and device. The use case pane draws a load time histogram with p50 and p95, and views per country as bars that narrow the list |
 | `/elevation_grids` | array engine (`create_array`, `ARRAY_SLICE`, `ARRAY_AGG`), reads and writes in raw SQL because the adapter has no helper for them. Use case: a terrain survey grid with window reads, per-lat and per-lon aggregates and upsert by coordinates. Each lat row opens its height profile and its cells |
-| `/embeddings` | vector search (`NodeDB::Vector`). Use case: an article catalog with an undeclared `topic` field on a schemaless collection. GraphRAG: one `GRAPH RAG FUSION` statement seeds by vector and walks `cites` edges, then BM25 on the title reranks the fused articles |
+| `/embeddings` | vector search (`NodeDB::Vector`). Use case: an article catalog with an undeclared `topic` field on a schemaless collection. |
+| `/embeddings/graphrag` | GraphRAG: one `GRAPH RAG FUSION` statement fuses the vector seeds, a walk along their `cites` edges, and a BM25 leg on the title |
 | `/embeddings/hybrid` | hybrid search: `bm25_score` and `vector_distance` ranks fused with `rrf_score`. Use case: article search that reads words and meaning |
 | `/sparse_docs` | sparse vector search: a `SPARSEVECTOR` column ranked by `sparse_score` dot product, plain AR writes. Use case: support-article search with weighted keywords from a fixed vocabulary |
 | `/crdt_notes` | CRDT collection (`WITH (crdt='true')`), plain AR writes keyed by id, `crdt_state` snapshot size per note. Use case: field notes a survey crew edits, one field per write |
@@ -359,7 +360,7 @@ were run on `1cc7e23d5` (2026-12-20), the last on 2026-07-05:
 
 - `scripts/feature_smoke.rb` — **99/99** over pgwire, **99/99** over native
   (every engine end-to-end, including the tenants isolation proof)
-- `rake test:both_transports` — **400 runs, 0 failures, 0 skips** on both legs
+- `rake test:both_transports` — **407 runs, 0 failures, 0 skips** on both legs
 - `rails test:system` — **62 runs, 0 failures, 0 skips** over pgwire, headless
   Chrome 158
 - Adapter RSpec suite — **253 examples, 0 failures**

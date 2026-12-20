@@ -392,20 +392,20 @@
     {
       "warning_type": "SQL Injection",
       "warning_code": 0,
-      "fingerprint": "4fd89820fa17fa7e1f602ab423608aba8eedf6a6da6375514a2d293e6837834c",
+      "fingerprint": "d75ba16600ad3c681b6a50eb03ec6dad88748c236e56728d1bdc84ed692a6569",
       "check_name": "SQL",
       "message": "Possible SQL injection",
       "file": "app/models/graph_rag.rb",
-      "line": 46,
+      "line": 47,
       "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
-      "code": "connection.select_all(\"SELECT id, title, topic FROM embeddings WHERE id IN (#{quoted(connection.select_all(fusion_sql(:vector => vector, :depth => depth)).to_a.map do\n row[\"node_id\"].to_s\n end)})\")",
+      "code": "connection.select_all(\"SELECT id, title, topic FROM embeddings WHERE id IN (#{quoted(connection.select_all(fusion_sql(:vector => vector, :depth => depth, :text => text)).to_a.map do\n row[\"node_id\"].to_s\n end)})\")",
       "render_path": null,
       "location": {
         "type": "method",
         "class": "GraphRag",
         "method": "self.search"
       },
-      "user_input": "quoted(connection.select_all(fusion_sql(:vector => vector, :depth => depth)).to_a.map do\n row[\"node_id\"].to_s\n end)",
+      "user_input": "quoted(connection.select_all(fusion_sql(:vector => vector, :depth => depth, :text => text)).to_a.map do\n row[\"node_id\"].to_s\n end)",
       "confidence": "Medium",
       "cwe_id": [
         89

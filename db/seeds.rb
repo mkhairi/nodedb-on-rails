@@ -279,7 +279,7 @@ Embedding::SAMPLES.each do |s|
   conn.execute("DELETE FROM embeddings WHERE id = #{conn.quote(s[:id])}") rescue nil
   Embedding.insert_vector(id: s[:id], title: s[:title], topic: s[:topic], vec: s[:vec])
 end
-# A row delete removes its edges, so the citations go in after the rows.
+# A row delete removes the edges into the row, so the citations go in after the rows.
 GraphRag.ensure_edges!
 
 puts "==> sparse_docs (SPARSEVECTOR) — support articles with weighted keywords"
