@@ -41,6 +41,7 @@ over both the pgwire and native transports.
 | `/order_feed` | change stream with three consumer groups (`CREATE CHANGE STREAM`, `SELECT * FROM STREAM`, `COMMIT OFFSET`), raw SQL because the gems have no helper for it. Use case: one order reaches a kitchen, a courier and a billing desk, and a crash redelivers events without a second receipt. A small chart per station samples its waiting events every 2 s and on each page load. Each order opens its path through the three stations |
 | `/kv_sessions` | KV engine (`NodeDB::KV`). Use case: sessions with a TTL, a `KV_INCR` counter and `RATE_CHECK` rate limits. Each key opens its value, an overwrite form and Delete. The API budget shows one slot per call and a countdown to the reset. A burst of 10 calls draws allowed and refused squares |
 | `/audit_logs` | bitemporal collection — plain AR writes + `NodeDB::Bitemporal` time-travel reads: the versions of one entry, and the whole list as of one commit. Use case: a deploy trail that keeps its corrections, read `AS OF SYSTEM TIME`. A commit timeline shows every version of the listed entries, and a column opens the log as of that commit |
+| `/valid_time` | valid-time axis — the bitemporal `rate_plans` collection with effective dates. `AS OF VALID TIME` reads the catalog in effect on a date, beside `AS OF SYSTEM TIME`; a future plan stays hidden until its date, and a backdated correction shows an earlier price |
 | `/stored_files` | file store — metadata in document_strict, body in kv, storage summed per content type. An upload never runs in the app: a text preview is escaped, a picture shows in an `<img>`, and a download is always an attachment |
 | `/tenants` | multi-tenancy — tenant provisioning + per-connection isolation playground. Each listed tenant has a bar of its requests |
 | `/rls` | row-level security — one shared `rls_notes` collection, a policy `owner = $auth.username`, a toolbar user switcher. Each demo user reads only their own rows; the App view is the superuser and sees all |
@@ -53,7 +54,7 @@ widget.
 
 Articles, Posts, Locations, Social graph, Vector search, Timeseries, Columnar,
 Array, KV Store, Order feed, CRDT notes, File store,
-Audit log, Tenants and Row-level security are split pages: the list stays beside the open item, and
+Audit log, Valid time, Tenants and Row-level security are split pages: the list stays beside the open item, and
 the divider between them moves. The last line of the list and of an open item
 shows the SQL that painted it. Below 1024 px a split page shows one pane at a
 time. A new split page needs `layout "split"` in its controller, and a
@@ -93,7 +94,7 @@ nodedb-on-rails/
 │   ├── models/                    # one model per engine + Tenant/TenantSession pair
 │   └── views/                     # Tabler-based pages, one folder per demo
 ├── db/migrate/                    # 001-018 — engine-aware create_* helpers per collection, plus column additions
-├── scripts/feature_smoke.rb       # 80-check end-to-end engine smoke (both transports)
+├── scripts/feature_smoke.rb       # 84-check end-to-end engine smoke (both transports)
 └── lib/tasks/test_both_transports.rake
 ```
 
@@ -152,7 +153,7 @@ NODEDB_TRANSPORT=native bundle exec rails server -p 3737 -b 127.0.0.1
 ```
 
 The native transport matches pgwire on `8fd197474` (retested
-2026-12-18): `feature_smoke` passes 80/80 and the minitest suite is green
+2026-12-18): `feature_smoke` passes 84/84 and the minitest suite is green
 on both legs (`rake test:both_transports`). pgwire remains the
 documented primary transport — the hand-rolled native client will be
 replaced by NodeDB's official SDK once one ships. `/server_info` shows
@@ -349,7 +350,7 @@ when it is set, both transports use that one port. With a `Gemfile.local` presen
 Verified against upstream `main`, both transports. The first four lines
 were run on `1cc7e23d5` (2026-12-19), the last on 2026-07-05:
 
-- `scripts/feature_smoke.rb` — **80/80** over pgwire, **80/80** over native
+- `scripts/feature_smoke.rb` — **84/84** over pgwire, **84/84** over native
   (every engine end-to-end, including the tenants isolation proof)
 - `rake test:both_transports` — **284 runs, 0 failures, 0 skips** on both legs
 - `rails test:system` — **57 runs, 0 failures, 0 skips** over pgwire, headless

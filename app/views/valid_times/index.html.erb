@@ -1,0 +1,52 @@
+<%= render layout: "shared/about", locals: {
+      title: "Read the catalog as it was in effect on any date",
+      scenario: "Valid time is when a fact is true in the real world; system time is when the database learned it. Each plan has an effective date. A future plan is not in effect yet, and a backdated correction changes a past price. Pick a date to read the catalog in effect then, and a system time to read it as the database had it recorded.",
+      features: [ "BITEMPORAL collection", "AS OF VALID TIME <ms>", "AS OF SYSTEM TIME <ms>", "_ts_valid_from", "valid time" ]
+    } do %>
+  <section class="space-y-2">
+    <h3 class="text-sm font-medium">Valid time <span class="font-normal text-muted-foreground">what was in effect on the date</span></h3>
+    <div class="flex flex-wrap gap-1">
+      <% [ [ "90 days ago", Date.current - 90 ], [ "today", Date.current ], [ "in 30 days", Date.current + 30 ] ].each do |label, date| %>
+        <%= link_to label, valid_time_path(valid: date.iso8601, system: @system_ms), class: "btn", data: { turbo_frame: "_top", variant: (@valid_date == date ? nil : "outline"), size: "sm" } %>
+      <% end %>
+    </div>
+  </section>
+
+  <% if @before_correction %>
+    <section class="space-y-2">
+      <h3 class="text-sm font-medium">System time <span class="font-normal text-muted-foreground">what the database had recorded by then</span></h3>
+      <div class="flex flex-wrap gap-1">
+        <%= link_to "before the correction", valid_time_path(valid: @valid_date.iso8601, system: @before_correction), class: "btn", data: { turbo_frame: "_top", variant: (@system_ms == @before_correction ? nil : "outline"), size: "sm" } %>
+        <%= link_to "latest (now)", valid_time_path(valid: @valid_date.iso8601), class: "btn", data: { turbo_frame: "_top", variant: (@system_ms.nil? ? nil : "outline"), size: "sm" } %>
+      </div>
+      <p class="text-sm text-muted-foreground">Pro's price was corrected after it was first recorded. Read "before the correction" to see the earlier price at the same valid date.</p>
+    </section>
+  <% end %>
+
+  <section class="space-y-2">
+    <h3 class="text-sm font-medium">Every version <span class="font-normal text-muted-foreground">both axes</span></h3>
+    <pre><code>SELECT id, plan, price FROM rate_plans AS OF SYSTEM TIME NULL</code></pre>
+    <table class="table">
+      <thead><tr><th>plan</th><th>price</th><th>effective (valid from)</th><th class="@max-md:hidden">recorded (system)</th></tr></thead>
+      <tbody>
+        <% @versions.each do |version| %>
+          <tr>
+            <td><%= version["plan"] %></td>
+            <td class="font-mono tabular-nums">$<%= version["price"] %></td>
+            <td class="font-mono text-xs"><%= effective_date(version["_ts_valid_from"]) %></td>
+            <td class="font-mono text-xs text-muted-foreground @max-md:hidden"><%= commit_time(version["_ts_system"]) %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="space-y-2">
+    <h3 class="text-sm font-medium">How this demo works</h3>
+    <ul class="max-w-[65ch] list-disc space-y-1 pl-5 text-sm leading-6">
+      <li>Each plan's effective date is written to the <code>_ts_valid_from</code> column. A read takes <code>AS OF VALID TIME</code>, so a future plan is hidden until its date.</li>
+      <li>The Pro correction adds a second version at a later system time, same effective date. <code>AS OF SYSTEM TIME</code> reads the price the database held then.</li>
+      <li>The <%= link_to "Audit log", audit_logs_path %> demo explores the system-time axis in depth, with a commit timeline.</li>
+    </ul>
+  </section>
+<% end %>
