@@ -55,6 +55,10 @@ Rails.application.routes.draw do
     end
   end
 
+  # Valid-time demo: rate_plans, a bitemporal collection with effective
+  # dates on the valid-time axis. AS OF VALID TIME beside AS OF SYSTEM TIME.
+  get "/valid_time", to: "valid_times#index", as: :valid_time
+
   # Schema-graduation demo: profiles starts schemaless with a typeguard
   # (gradual typing), then CONVERT COLLECTION graduates it to strict.
   get  "/typeguards",          to: "typeguards#index",    as: :typeguards

@@ -18,7 +18,7 @@
             %w[Setup setup], %w[Transports transports], %w[Documents documents],
             ["Full-text search", "fts"], %w[Spatial spatial], %w[Graph graph],
             %w[Timeseries timeseries], %w[Columnar columnar], %w[Array array], %w[Vector vector], ["Hybrid search", "hybrid"], ["Sparse search", "sparse"], ["CRDT notes", "crdt"], ["Change streams", "feed"], ["Key-value", "kv"],
-            %w[Bitemporal bitemporal], %w[Tenants tenants], ["Row-level security", "rls"], ["Schema graduation", "typeguards"],
+            %w[Bitemporal bitemporal], ["Valid time", "valid-time"], %w[Tenants tenants], ["Row-level security", "rls"], ["Schema graduation", "typeguards"],
             ["Adapter features", "adapter"], ["Operating notes", "operating-notes"]
           ].each do |label, anchor| %>
             <a class="btn justify-start" data-variant="ghost" data-size="sm" href="#<%= anchor %>"><%= label %></a>
@@ -432,6 +432,20 @@ AuditLog.as_of(1.hour.ago) # rows current at that instant</code></pre>
         <p class="text-muted-foreground text-sm mb-0">Never DROP + CREATE a bitemporal
         collection under the same name — the old history resurrects
         (upstream bug).</p>
+      </section>
+    </div>
+
+    <div class="card mt-4" id="valid-time">
+      <header><h2>Valid time — <%= link_to "Valid time", valid_time_path %></h2></header>
+      <section>
+        <p>The second bitemporal axis. System time is when the database
+        learned a fact; valid time is when the fact is true in the real
+        world. The <code>rate_plans</code> collection sets each plan's
+        effective date on the <code>_ts_valid_from</code> column, and the
+        page reads <code>AS OF VALID TIME</code> beside
+        <code>AS OF SYSTEM TIME</code>. A future-dated plan stays hidden
+        until its date. A backdated price correction adds a system-time
+        version at the same effective date.</p>
       </section>
     </div>
 

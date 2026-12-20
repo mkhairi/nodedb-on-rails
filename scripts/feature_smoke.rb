@@ -48,6 +48,7 @@ class FeatureSmoke
       section_tenants
       section_rls
       section_typeguards
+      section_valid_time
     ]
   end
 
@@ -485,6 +486,24 @@ class FeatureSmoke
     # Leave profiles schemaless: dev and test share the default database,
     # and a graduated collection would drift the schema dump.
     TypeguardDemo.reset!
+  end
+
+  def section_valid_time
+    puts
+    puts "=== Valid time (bitemporal AS OF VALID TIME) ==="
+    ValidTimeDemo.reset!
+    now = Time.current.to_i * 1000
+    record("valid_time.seed", (ValidTimeDemo.count == 3 ? :ok : :fail), "plans=#{ValidTimeDemo.count}")
+
+    now_ids = ValidTimeDemo.plans_as_of(now).map { |r| r["id"] }
+    record("valid_time.future_hidden", (now_ids == %w[starter pro] ? :ok : :fail), "ids=#{now_ids.inspect}")
+
+    future_ids = ValidTimeDemo.plans_as_of(now + (60 * ValidTimeDemo::DAY_MS)).map { |r| r["id"] }
+    record("valid_time.future_shown", (future_ids.include?("ent") ? :ok : :fail), "ids=#{future_ids.inspect}")
+
+    before = ValidTimeDemo.before_correction_ms
+    pro = ValidTimeDemo.plans_as_of(now, before).find { |r| r["id"] == "pro" }
+    record("valid_time.system_axis", (pro && pro["price"].to_i == 30 ? :ok : :fail), "pro=#{pro&.dig('price')}")
   end
 
   # Sample app uses document_strict for locations, with lat/lon floats.

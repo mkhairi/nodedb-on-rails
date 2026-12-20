@@ -19,6 +19,7 @@ class PagesController < ApplicationController
     "feed"      => -> { FeedOrder.count },
     "kv"        => -> { KvSession.count },
     "audit"     => -> { AuditLog.count },
+    "valid_time" => -> { ValidTimeDemo.count },
     "tenants"   => -> { Tenant.count },
     "rls"       => -> { RlsNote.count },
     "typeguard" => -> { TypeguardDemo.count }

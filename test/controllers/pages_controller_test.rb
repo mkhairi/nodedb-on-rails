@@ -16,6 +16,9 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     # the schema-graduation card carries its feature badges
     assert_select ".demo-card", text: /Schema graduation/
     assert_select ".demo-card [data-feature]", text: "convert collection"
+    # the valid-time card carries its feature badge
+    assert_select ".demo-card", text: /Valid time/
+    assert_select ".demo-card [data-feature]", text: "valid time"
 
     # Layout: Docs pinned in the sidebar Help group, runtime versions in
     # the page footer.
