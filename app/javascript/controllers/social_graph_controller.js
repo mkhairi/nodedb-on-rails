@@ -8,12 +8,14 @@ const band = (p, norm) => norm >= 0.5 ? p.glacier : norm >= 0.2 ? p.saffron : p.
 // nodeLabel renders HTML, and names come from the node form.
 const esc = (text) => String(text ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c])
 
-// The social graph in 3D. Node size and colour follow `score`: the global
-// PageRank, or the rank personalized to the clicked person (`seed`). A
-// `path` of ids lights its people and the follow of each hop.
+// The social graph in 3D. Node size follows `score`: the global PageRank,
+// or the rank personalized to the clicked person (`seed`). Node colour is
+// the rank band, or in `community` mode the Louvain community: one of the
+// `slots` colours, muted past them. A `path` of ids lights its people and
+// the follow of each hop.
 export default class extends Controller {
   static targets = ["canvas", "status", "reset"]
-  static values = { graphUrl: String, recommendUrl: String, library: String, path: Array }
+  static values = { graphUrl: String, recommendUrl: String, library: String, path: Array, mode: String, slots: Object }
 
   async connect() {
     const path = this.pathValue
@@ -38,7 +40,7 @@ export default class extends Controller {
     try {
       this.graph = styleGraph(new ForceGraph3D(el, { controlType: "orbit" }))
         .width(el.clientWidth).height(el.clientHeight)
-        .nodeLabel((node) => `${esc(label(node))} · ${(node.score || 0).toFixed(4)}`)
+        .nodeLabel((node) => `${esc(label(node))} · ${(node.score || 0).toFixed(4)}${this.byCommunity && node.community != null ? ` · community ${node.community + 1}` : ""}`)
         .nodeRelSize(2)
         .linkDirectionalArrowLength(4).linkDirectionalArrowRelPos(1)
         .linkWidth((link) => this.lit(link) ? 1.5 : 0)
@@ -78,7 +80,7 @@ export default class extends Controller {
     this.resetTarget.hidden = true
     this.graph.graphData().nodes.forEach((node) => { node.score = node.rank })
     this.paint()
-    this.statusTarget.textContent = "Global PageRank. Click a person to personalize it."
+    this.statusTarget.textContent = `Global PageRank${this.byCommunity ? " sizes the nodes" : ""}. Click a person to personalize it.`
   }
 
   // Polled every 5 s: a new node or edge redraws the graph and keeps the
@@ -100,7 +102,8 @@ export default class extends Controller {
       this.paint()
       if (!this.seed) {
         this.statusTarget.textContent = `${data.nodes.length} people, ${data.links.length} follows. ` +
-          "Node size and colour show the global PageRank. Click a person to personalize it."
+          (this.byCommunity ? "Node colour shows the Louvain community, node size the global PageRank." : "Node size and colour show the global PageRank.") +
+          " Click a person to personalize it."
       }
     } catch (error) {
       if (!signal.aborted) this.statusTarget.textContent = `Graph error: ${error.message}`
@@ -142,6 +145,8 @@ export default class extends Controller {
     this.stage.tag(nodes, label)
   }
 
+  get byCommunity() { return this.modeValue === "community" }
+
   // A person on the path, or a follow from one person of the path to the next.
   lit(item) {
     return "source" in item ? this.hops.has(`${end(item.source)}>${end(item.target)}`) : this.onPath.has(item.id)
@@ -152,7 +157,9 @@ export default class extends Controller {
   colors() {
     if (!this.graph) return // a theme change while the library loads
     const p = palette()
-    this.graph.nodeColor((node) => node.id === this.seed || this.lit(node) ? p.bone : band(p, node.norm))
+    const slots = this.slotsValue[document.documentElement.classList.contains("dark") ? "dark" : "light"] || []
+    const fill = (node) => this.byCommunity ? (slots[node.community] ?? p.muted) : band(p, node.norm)
+    this.graph.nodeColor((node) => node.id === this.seed || this.lit(node) ? p.bone : fill(node))
       .linkColor((link) => this.lit(link) ? p.bone : p.edge)
       .linkDirectionalArrowColor((link) => this.lit(link) ? p.bone : p.muted)
       .linkDirectionalParticleColor(() => p.saffron)

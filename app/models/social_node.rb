@@ -31,6 +31,30 @@ class SocialNode < ApplicationRecord
   end
   private_class_method :pagerank_options
 
+  # Louvain finds the seed's three teams at resolution 0.5. At the default,
+  # 1.0, it splits Hana and Lena off as a fourth community.
+  LOUVAIN = { resolution: 0.5 }.freeze
+
+  def self.communities_sql = NodeDB::SQL::Graph.algo(table: table_name, algo: :louvain, **LOUVAIN)
+  def self.components_sql = NodeDB::SQL::Graph.algo(table: table_name, algo: :wcc)
+
+  # Louvain communities as sorted id lists, largest first, ties by the
+  # smallest id. The order does not depend on NodeDB's community ids, so a
+  # community keeps its colour between polls while its size rank holds.
+  # NodeDB gives no row to a person without follows.
+  def self.communities
+    rows = graph_algo(:louvain, **LOUVAIN).to_a
+    groups = rows.group_by { |row| row["community_id"].to_s }.values.map { |group| group.map { |row| row["node_id"] }.sort }
+    { groups: groups.sort_by { |ids| [ -ids.size, ids.first ] }, modularity: rows.first&.fetch("modularity").to_f }
+  end
+
+  # Weakly connected components. NodeDB gives no WCC row to a person
+  # without follows, and each of those is a component of its own.
+  def self.component_count(people = pluck(:id))
+    rows = graph_algo(:wcc).to_a
+    rows.map { |row| row["component_id"].to_s }.uniq.size + (people.uniq - rows.map { |row| row["node_id"] }).size
+  end
+
   # Shortest chain of follows from one person to another. NodeDB returns
   # one row whose `result` is a JSON array of node ids, empty when no
   # path fits inside MAX_DEPTH.
