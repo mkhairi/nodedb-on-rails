@@ -55,6 +55,13 @@ Rails.application.routes.draw do
     end
   end
 
+  # Row-level security demo: one shared rls_notes collection, an RLS
+  # policy owner = $auth.username, a toolbar user switcher. Each demo
+  # user reads only their own rows; the "app" view is the superuser.
+  get  "/rls",           to: "rls#index",       as: :rls
+  get  "/rls/notes/:id", to: "rls#show",        as: :rls_note, constraints: { id: %r{[^/]+} }
+  post "/rls/notes",     to: "rls#create_note",  as: :rls_notes
+
   # KV engine demo. The key is the rest of the URL: a dot stays in it, and a
   # slash travels as %2F. A key named new, . or .. has no pane. A constraint
   # of [^/]+ refuses to generate a URL for a key that holds a slash.

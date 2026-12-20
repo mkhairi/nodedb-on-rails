@@ -40,6 +40,7 @@
     ["KV Store",          kv_sessions_path,  "ti-key",             "sessions with a TTL, an atomic KV_INCR counter, RATE_CHECK rate limits", "kv",        %w[kv], ["ttl", "rate limit"]],
     ["Audit (bitemporal)", audit_logs_path,  "ti-clock-hour-3",    "deploy trail with corrections: every version retained, AS OF SYSTEM TIME reads", "audit",     %w[document_strict], ["bitemporal"]],
     ["Tenants",           tenants_path,      "ti-building-community", "server-side isolation: tenant-bound users, per-connection scoping", "tenants",   %w[document_strict], ["multi-tenancy"]],
+    ["Row-level security", rls_path,         "ti-shield-lock",     "one shared collection, a policy on $auth.username: each user reads only their own rows, with no WHERE clause", "rls", %w[document_strict], ["row-level security"]],
     ["Server info",       server_info_path,  "ti-server",          "connection, migrations, collections, operational SHOW commands", nil,        []]
   ].each do |label, path, icon, blurb, slug, engines, features = []| %>
     <%= link_to path, class: "card demo-card h-full hover:bg-muted/50 focus-visible:bg-muted/50" do %>

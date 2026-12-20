@@ -1,0 +1,9 @@
+<%= render layout: "shared/toolbar", locals: { icon: "ti-shield-lock", title: "Row-level security", engine: "document_strict", about: rls_path(pane: "about") } do %>
+  <div role="group" aria-label="Connect as" class="flex items-center gap-1">
+    <% [ *@users.map { |u| [ u.username, u.label.capitalize, false ] }, [ "app", "App", true ] ].each do |val, text, is_app| %>
+      <% current = is_app ? @app_view : @as == val %>
+      <%= link_to text, rls_path(as: val), data: { turbo_frame: "_top", variant: (current ? nil : "ghost"), size: "sm" },
+            class: "btn pointer-coarse:h-11", "aria-current": ("true" if current) %>
+    <% end %>
+  </div>
+<% end %>
