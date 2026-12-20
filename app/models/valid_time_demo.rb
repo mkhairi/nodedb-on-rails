@@ -13,20 +13,30 @@ class ValidTimeDemo
 
   # [id, plan, price] with the effective offset in days from now
   # (negative = past, positive = future). Pro also gets a later price
-  # correction, which adds a second system-time version.
+  # correction, which adds a second system-time version. Pro is seeded
+  # last so its system time is the newest: "before the correction" then
+  # still shows the other plans, not only the rows written before Pro.
   SEED = [
     { id: "starter", plan: "Starter",    price: 10,  effective_days: -90 },
-    { id: "pro",     plan: "Pro",        price: 30,  effective_days: -30, corrected_price: 35 },
-    { id: "ent",     plan: "Enterprise", price: 100, effective_days: 30 }
+    { id: "ent",     plan: "Enterprise", price: 100, effective_days: 30 },
+    { id: "pro",     plan: "Pro",        price: 30,  effective_days: -30, corrected_price: 35 }
   ].freeze
 
   LIST_SQL = "SELECT id, plan, price FROM rate_plans".freeze
+  VERSIONS_SQL = "SELECT id, plan, price, _ts_system, _ts_valid_from FROM rate_plans " \
+                 "AS OF SYSTEM TIME NULL ORDER BY _ts_valid_from, _ts_system".freeze
 
   class << self
     def conn = ActiveRecord::Base.connection
 
+    # Seed on first visit. Re-seed when the relative dates have gone
+    # stale (no future-effective plan is left), so "future plan stays
+    # hidden" keeps holding.
     def ensure!
-      seed! if conn.select_value("SELECT COUNT(*) FROM #{COLLECTION}").to_i.zero?
+      return seed! if count.zero?
+
+      now = Time.current.to_i * 1000
+      reset! if versions.none? { |v| v["_ts_valid_from"].to_i > now }
     end
 
     def reset!
@@ -43,6 +53,7 @@ class ValidTimeDemo
         conn.execute("INSERT INTO #{COLLECTION} (id, plan, price, _ts_valid_from) " \
                      "VALUES (#{conn.quote(row[:id])}, #{conn.quote(row[:plan])}, #{row[:price]}, #{valid_from})")
         if row[:corrected_price]
+          sleep 0.01 # a distinct system time for the correction version
           conn.execute("UPDATE #{COLLECTION} SET price = #{row[:corrected_price]}, _ts_valid_from = #{valid_from} " \
                        "WHERE id = #{conn.quote(row[:id])}")
         end
@@ -66,8 +77,7 @@ class ValidTimeDemo
 
     # Every version, with both temporal axes.
     def versions
-      conn.execute("SELECT id, plan, price, _ts_system, _ts_valid_from FROM #{COLLECTION} " \
-                   "AS OF SYSTEM TIME NULL ORDER BY _ts_valid_from, _ts_system").to_a
+      conn.execute(VERSIONS_SQL).to_a
     end
 
     # The system time just before the price correction: the first

@@ -21,7 +21,9 @@ class ValidTimesController < ApplicationController
 
   def load_state
     @valid_date  = parse_date(params[:valid]) || Date.current
-    @valid_ms    = @valid_date.to_time(:utc).to_i * 1000
+    # The last instant of the chosen UTC day, so a plan effective anytime
+    # that day counts, whatever time of day it was seeded.
+    @valid_ms    = ((@valid_date + 1).to_time(:utc).to_i * 1000) - 1
     @system_ms   = params[:system].to_s[/\A\d{1,13}\z/]&.to_i
     @filter      = { valid: @valid_date.iso8601, system: @system_ms }.compact
     @plans             = ValidTimeDemo.plans_as_of(@valid_ms, @system_ms)

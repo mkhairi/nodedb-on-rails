@@ -33,7 +33,21 @@ class ValidTimesControllerTest < ActionDispatch::IntegrationTest
     assert_select "#list-pane", text: /Starter/
   end
 
+  # The presets must land on their plans on the seed day itself (the
+  # effective dates keep their seed time-of-day; the read spans the day).
+  test "the in-30-days preset reveals the future plan on the seed day" do
+    get valid_time_path(valid: (Date.current + 30).iso8601)
+    assert_select "#list-pane", text: /Enterprise/
+  end
+
+  test "the 90-days-ago preset still shows the oldest plan" do
+    get valid_time_path(valid: (Date.current - 90).iso8601)
+    assert_select "#list-pane", text: /Starter/
+  end
+
   test "a date before any plan is effective shows nothing" do
+    get valid_time_path # today is non-empty
+    assert_select "#list-pane", text: /Starter/
     get valid_time_path(valid: (Date.current - 120).iso8601)
     assert_select "#list-pane", text: /No plan is in effect/
   end

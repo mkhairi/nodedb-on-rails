@@ -32,8 +32,13 @@ class ValidTimeDemoTest < ActiveSupport::TestCase
   end
 
   test "versions carries every system-time version, both axes" do
-    assert_equal 4, ValidTimeDemo.versions.size # pro has two
-    assert ValidTimeDemo.versions.all? { |v| v["_ts_valid_from"] && v["_ts_system"] }
+    versions = ValidTimeDemo.versions
+    assert_equal 4, versions.size # pro has two
+    # Pro's two versions share one effective date and differ in system time.
+    pro = versions.select { |v| v["id"] == "pro" }
+    assert_equal 2, pro.size
+    assert_equal 1, pro.map { |v| v["_ts_valid_from"] }.uniq.size
+    assert_equal 2, pro.map { |v| v["_ts_system"] }.uniq.size
   end
 
   test "reading before the correction shows the earlier price" do
