@@ -190,6 +190,23 @@ class KvSessionsControllerTest < ActionDispatch::IntegrationTest
     KvSession.rate_reset!(user)
   end
 
+  test "a key's pane reads it over each protocol on request" do
+    key = "#{@prefix}:wire"
+    write key, "over the wire"
+    get kv_session_path(key: key)
+    assert_select "#wire a[href='#{key_path(key, wire: 1)}']", text: /Read over each protocol/
+    assert_select "#wire table", 0
+
+    get key_path(key, wire: 1)
+    assert_response :success
+    %w[pgwire native RESP HTTP].each { |name| assert_select "#wire tbody tr th", text: name }
+    assert_select "#wire tbody tr td", text: "same as Value", minimum: 3
+    assert_select "#wire pre", text: /AUTH <user> <password>/
+    assert_select "#wire", text: /Bearer ndb_…/
+    assert_no_match(/ndb_[A-Za-z0-9_-]{11}\./, response.body)
+    assert_select "#wire a[data-turbo-prefetch=false]"
+  end
+
   test "a burst of calls lets the budget through and shows the refused ones" do
     user  = "rate_test_#{SecureRandom.hex(4)}"
     calls = "1" * KvSession::RATE_LIMIT + "0" * (KvSessionsController::BURST - KvSession::RATE_LIMIT)

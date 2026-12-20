@@ -38,7 +38,7 @@
     ["Sparse search",     sparse_docs_path,  "ti-list-search",     "support articles: weighted keywords in a SPARSEVECTOR column, ranked by sparse_score dot product", "sparse",    %w[document_strict sparse]],
     ["CRDT notes",        crdt_notes_path,   "ti-git-merge",       "survey field notes: a CRDT collection kept as a Loro document, single-field edits, crdt_state size", "crdt",      %w[document_schemaless crdt]],
     ["Order feed",        order_feed_path,   "ti-broadcast",       "orders in a change stream: three consumer groups, commits by hand, a crash that redelivers events", "feed",      %w[document_strict], ["change stream"]],
-    ["KV Store",          kv_sessions_path,  "ti-key",             "sessions with a TTL, an atomic KV_INCR counter, RATE_CHECK rate limits", "kv",        %w[kv], ["ttl", "rate limit"]],
+    ["KV Store",          kv_sessions_path,  "ti-key",             "sessions with a TTL, an atomic KV_INCR counter, RATE_CHECK rate limits, one key read over pgwire, native, RESP and HTTP", "kv",        %w[kv], ["ttl", "rate limit", "protocols"]],
     ["Audit (bitemporal)", audit_logs_path,  "ti-clock-hour-3",    "deploy trail with corrections: every version retained, AS OF SYSTEM TIME reads", "audit",     %w[document_strict], ["bitemporal"]],
     ["Valid time",        valid_time_path,   "ti-calendar-time",   "the second time axis: effective-dated rate plans, AS OF VALID TIME reads beside system time, future and backdated entries", "valid_time", %w[document_strict], ["valid time", "bitemporal"]],
     ["Tenants",           tenants_path,      "ti-building-community", "server-side isolation: tenant-bound users, per-connection scoping", "tenants",   %w[document_strict], ["multi-tenancy"]],

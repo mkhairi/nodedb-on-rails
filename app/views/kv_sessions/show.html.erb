@@ -42,7 +42,40 @@
         </div>
         <%= f.button "Save", type: :submit, class: "btn", data: { variant: "outline" } %>
       <% end %>
-      <p class="text-sm text-muted-foreground">A write without a TTL clears the TTL the key had. NodeDB has no read for the time left.</p>
+      <p class="text-sm text-muted-foreground">A write without a TTL clears the TTL the key had. SQL has no read for the time left. The RESP read below gives it when RESP is on.</p>
+    </section>
+    <section class="space-y-3" id="wire">
+      <h3 class="text-sm font-medium">Wire protocols <span class="font-normal text-muted-foreground">this key over pgwire, native, RESP and HTTP</span></h3>
+      <% if @wire %>
+        <table class="table">
+          <thead><tr><th>protocol</th><th>value read</th><th class="text-right">read (ms)</th><th class="@max-md:hidden">note</th></tr></thead>
+          <tbody>
+            <% @wire.each do |leg| %>
+              <tr>
+                <th scope="row" class="font-medium"><%= leg.protocol %></th>
+                <% if leg.error %>
+                  <td colspan="3" class="text-destructive"><%= leg.error %></td>
+                <% else %>
+                  <td class="wrap-anywhere"><% if leg.value == @value %>same as Value<% else %><span class="badge" data-variant="destructive">differs</span> <code class="text-xs"><%= leg.value.inspect %></code><% end %></td>
+                  <td class="text-right font-mono tabular-nums"><%= leg.ms %></td>
+                  <td class="text-xs text-muted-foreground @max-md:hidden"><%= leg.note %></td>
+                <% end %>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+        <pre><code>pgwire  <%= WireRead.sql(@key) %>
+native  the same SQL over the native protocol
+RESP    AUTH &lt;user&gt; &lt;password&gt; / SELECT kv_sessions / GET <%= @key %> / TTL <%= @key %>
+HTTP    POST /v1/query  Authorization: Bearer ndb_…
+        <%= { sql: WireRead.sql(@key) }.to_json %></code></pre>
+        <ul class="max-w-[65ch] list-disc space-y-1 pl-5 text-sm leading-6">
+          <li>Each read opens its own connection. The time covers the read alone, after connect, and changes from run to run. HTTP checks the token inside it.</li>
+          <li>HTTP takes a Bearer token, not a password. The page creates an API key that expires in 60 s, and revokes it after the read.</li>
+          <li>RESP is off on a default daemon. Start NodeDB with <code>NODEDB_PORT_RESP</code>, and give the app the port in <code>NODEDB_RESP_PORT</code>.</li>
+        </ul>
+      <% end %>
+      <%= link_to (@wire ? "Read again" : "Read over each protocol"), key_path(@key, wire: 1), class: "btn", data: { variant: "outline", size: "sm", turbo_prefetch: false } %>
     </section>
   </div>
 </div>

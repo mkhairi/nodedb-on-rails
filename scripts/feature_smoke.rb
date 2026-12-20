@@ -54,6 +54,7 @@ class FeatureSmoke
       section_procedures
       section_spatial_heat
       section_topics_cron
+      section_wire_protocols
     ]
   end
 
@@ -617,6 +618,22 @@ class FeatureSmoke
     record("cron.heartbeat", (beats.any? && status == "ok" ? :ok : :fail), "beats=#{beats.size} last_status=#{status.inspect}")
   ensure
     d&.drop!
+  end
+
+  # One run-unique kv_sessions key read over pgwire, native, RESP and HTTP.
+  # RESP counts only when NODEDB_RESP_PORT names a port.
+  def section_wire_protocols
+    puts
+    puts "=== Wire protocols (pgwire, native, RESP, HTTP) ==="
+    key = "smoke:wire_#{SecureRandom.hex(3)}"
+    @conn.execute("INSERT INTO kv_sessions (key, value) VALUES (#{@conn.quote(key)}, 'wire ✓')")
+    legs = WireRead.all(key).index_by(&:protocol)
+    want = WireRead.resp_port ? %w[pgwire native RESP HTTP] : %w[pgwire native HTTP]
+    bad = want.reject { |name| legs[name].error.nil? && legs[name].value == "wire ✓" }
+    resp = WireRead.resp_port ? "on" : "off"
+    record("wire.protocols", (bad.empty? ? :ok : :fail), "resp=#{resp} bad=#{bad.map { |n| "#{n}: #{legs[n].error || legs[n].value.inspect}" }.inspect}")
+  ensure
+    @conn.execute("DELETE FROM kv_sessions WHERE key = #{@conn.quote(key)}") if key
   end
 
   # Sample app uses document_strict for locations, with lat/lon floats.
