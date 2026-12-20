@@ -94,4 +94,23 @@ class ServerInfoControllerTest < ActionDispatch::IntegrationTest
       assert_select "main dd .badge", text: /pgwire/
     end
   end
+
+  test "the audit chain runs on request and shows each link, never an entry's detail" do
+    get server_info_path
+    assert_select "#audit-chain a[href='#{server_info_path(audit_chain: 1, anchor: "audit-chain")}'][data-turbo-prefetch=false]"
+    assert_select "#audit-chain table", 0
+
+    tag = "acc_#{SecureRandom.hex(3)}"
+    ActiveRecord::Base.connection.execute("CREATE COLLECTION #{tag}")
+    ActiveRecord::Base.connection.execute("DROP COLLECTION #{tag}")
+    get server_info_path(audit_chain: 1)
+    assert_select "#audit-chain[open]"
+    assert_select "#audit-chain tbody td", text: /#{tag}/
+    assert_select "#audit-chain", text: /VERIFY AUDIT CHAIN\s+VALID/
+    assert_select "#audit-chain tbody tr", minimum: 2
+    assert_select "#audit-chain tbody tr td", text: "tail", count: 1
+    assert_select "#audit-chain tbody tr td", text: "linked", minimum: 1
+    assert_select "#audit-chain tbody tr td", text: "broken", count: 0
+    assert_no_match(/sql_statement|CREATE /, css_select("#audit-chain").text)
+  end
 end

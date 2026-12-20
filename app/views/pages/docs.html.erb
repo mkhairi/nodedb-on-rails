@@ -576,6 +576,21 @@ AuditLog.as_of(1.hour.ago) # rows current at that instant</code></pre>
       </section>
     </div>
 
+    <div class="card mt-4" id="audit-chain">
+      <header><h2>Audit chain — <%= link_to "Server info", server_info_path(anchor: "audit-chain") %></h2></header>
+      <section>
+        <p>NodeDB keeps a hash-chained audit log in
+        <code>_system.audit_log</code>. Each entry stores
+        <code>prev_hash</code>, the SHA-256 of the entry before it.
+        <code>VERIFY AUDIT CHAIN</code> checks the whole chain.
+        <code>VERIFY_AUDIT_CHAIN(n, n)</code> returns the server's hash of entry
+        n as <code>last_hash</code>, and the page compares it with the
+        <code>prev_hash</code> of entry n + 1. A range with no entries also
+        reports <code>valid</code>, so a link passes only with one entry
+        checked. Only a superuser can read the log or run a check.</p>
+      </section>
+    </div>
+
     <div class="card mt-4" id="adapter">
       <header><h2>Adapter features this app leans on</h2></header>
       <section>

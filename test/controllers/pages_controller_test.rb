@@ -184,6 +184,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
       tenants_path     => [ "multi-tenancy" ],
       social_nodes_path => [ "graph algorithms" ],
       topics_path      => [ "topic", "cron" ],
+      server_info_path => [ "audit chain" ],
       metrics_path     => []
     }.each do |path, features|
       card = css_select("main a.card[href='#{path}']").first
