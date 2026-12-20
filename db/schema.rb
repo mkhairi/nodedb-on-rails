@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 22) do
+ActiveRecord::Schema[8.1].define(version: 23) do
   create_document_strict "articles" do |t|
     t.column :id, "TEXT PRIMARY KEY"
     t.column :title, "text"
@@ -127,6 +127,20 @@ ActiveRecord::Schema[8.1].define(version: 22) do
     t.column :title, "text"
     t.column :body, "text"
     t.column :terms, "SPARSEVECTOR"
+  end
+
+  create_document_strict "stock_items" do |t|
+    t.column :id, "TEXT PRIMARY KEY"
+    t.column :name, "text"
+    t.column :qty, "integer"
+  end
+
+  create_document_strict "stock_moves" do |t|
+    t.column :id, "TEXT PRIMARY KEY"
+    t.column :sku, "text"
+    t.column :old_qty, "integer"
+    t.column :new_qty, "integer"
+    t.column :moved_at, "timestamp"
   end
 
   create_document_strict "stored_files" do |t|

@@ -66,6 +66,13 @@ Rails.application.routes.draw do
   post "/typeguards/graduate", to: "typeguards#graduate", as: :graduate_typeguards
   post "/typeguards/reset",    to: "typeguards#reset",    as: :reset_typeguards
 
+  # Procedures-and-triggers demo: CALL move_stock / receive_pallets over
+  # stock_items, and the stock_audit trigger writes stock_moves.
+  get  "/procedures",         to: "procedures#index",   as: :procedures
+  post "/procedures/move",    to: "procedures#move",    as: :move_procedures
+  post "/procedures/receive", to: "procedures#receive", as: :receive_procedures
+  post "/procedures/reset",   to: "procedures#reset",   as: :reset_procedures
+
   # Row-level security demo: one shared rls_notes collection, an RLS
   # policy owner = $auth.username, a toolbar user switcher. Each demo
   # user reads only their own rows; the "app" view is the superuser.

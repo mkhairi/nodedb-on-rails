@@ -22,6 +22,10 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     # the continuous-aggregate card carries its feature badge
     assert_select ".demo-card", text: /Continuous aggregate/
     assert_select ".demo-card [data-feature]", text: "continuous aggregate"
+    # the procedures card carries its feature badges
+    assert_select ".demo-card", text: /Procedures & triggers/
+    assert_select ".demo-card [data-feature]", text: "trigger"
+    assert_select ".demo-card [data-feature]", text: "procedure"
 
     # Layout: Docs pinned in the sidebar Help group, runtime versions in
     # the page footer.

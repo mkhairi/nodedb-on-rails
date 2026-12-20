@@ -50,6 +50,7 @@ class FeatureSmoke
       section_rls
       section_typeguards
       section_valid_time
+      section_procedures
     ]
   end
 
@@ -527,6 +528,25 @@ class FeatureSmoke
     before = ValidTimeDemo.before_correction_ms
     pro = ValidTimeDemo.plans_as_of(now, before).find { |r| r["id"] == "pro" }
     record("valid_time.system_axis", (pro && pro["price"].to_i == 30 ? :ok : :fail), "pro=#{pro&.dig('price')}")
+  end
+
+  def section_procedures
+    puts
+    puts "=== Procedures + triggers ==="
+    Warehouse.reset!
+    names = Warehouse.procedures.map { |r| r["name"] }.sort
+    record("procedures.installed", (names == %w[move_stock receive_pallets] && Warehouse.triggers.any? ? :ok : :fail), "procedures=#{names.inspect}")
+
+    err = Warehouse.move!("bolts", "washers", "4")
+    moves = Warehouse.moves.map { |r| [ r["sku"], r["old_qty"].to_i, r["new_qty"].to_i ] }.sort
+    record("procedures.call_and_trigger", (err.nil? && moves == [ [ "bolts", 40, 36 ], [ "washers", 0, 4 ] ] ? :ok : :fail), "err=#{err.inspect} moves=#{moves.inspect}")
+
+    refused = Warehouse.move!("nuts", "bolts", "50")
+    nuts = Warehouse.items.find { |r| r["id"] == "nuts" }&.dig("qty").to_i
+    record("procedures.raise", (refused.to_s.include?("not enough stock") && nuts == 5 ? :ok : :fail), refused.to_s[0, 60])
+  ensure
+    # dev and test share the default database; leave the demo seeded.
+    Warehouse.reset!
   end
 
   # Sample app uses document_strict for locations, with lat/lon floats.

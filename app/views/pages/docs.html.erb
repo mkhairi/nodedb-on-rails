@@ -18,7 +18,7 @@
             %w[Setup setup], %w[Transports transports], %w[Documents documents],
             ["Full-text search", "fts"], %w[Spatial spatial], %w[Graph graph],
             %w[Timeseries timeseries], ["Continuous aggregate", "continuous-aggregate"], %w[Columnar columnar], %w[Array array], %w[Vector vector], ["Hybrid search", "hybrid"], ["Sparse search", "sparse"], ["CRDT notes", "crdt"], ["Change streams", "feed"], ["Key-value", "kv"],
-            %w[Bitemporal bitemporal], ["Valid time", "valid-time"], %w[Tenants tenants], ["Row-level security", "rls"], ["Schema graduation", "typeguards"],
+            %w[Bitemporal bitemporal], ["Valid time", "valid-time"], %w[Tenants tenants], ["Row-level security", "rls"], ["Schema graduation", "typeguards"], ["Procedures & triggers", "procedures"],
             ["Adapter features", "adapter"], ["Operating notes", "operating-notes"]
           ].each do |label, anchor| %>
             <a class="btn justify-start" data-variant="ghost" data-size="sm" href="#<%= anchor %>"><%= label %></a>
@@ -509,6 +509,23 @@ AuditLog.as_of(1.hour.ago) # rows current at that instant</code></pre>
         guarded fields into real columns, after which an unknown field is
         rejected. Reset recreates the schemaless collection so the demo
         repeats.</p>
+      </section>
+    </div>
+
+    <div class="card mt-4" id="procedures">
+      <header><h2>Procedures &amp; triggers — <%= link_to "Procedures & triggers", procedures_path %></h2></header>
+      <section>
+        <p>Two stored procedures change the stock in
+        <code>stock_items</code>. <code>move_stock</code> reads the source bin
+        with <code>SELECT ... INTO</code>, and refuses with
+        <code>RAISE EXCEPTION</code> when it holds too little. The check runs
+        before any write, so a refused move changes no bin.
+        <code>receive_pallets</code> adds stock in a <code>FOR ... LOOP</code>.
+        The <code>stock_audit</code> trigger writes a <code>stock_moves</code>
+        row for each changed row, after commit. It is <code>ASYNC</code>, the
+        default. The page waits for its rows, which arrive in about 0.1 s. Reset
+        clears the audit log, restores the stock and installs the routines
+        again.</p>
       </section>
     </div>
 
