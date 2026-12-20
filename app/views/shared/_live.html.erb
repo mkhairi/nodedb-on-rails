@@ -8,7 +8,7 @@
         class="inline-flex items-center gap-1.5 text-xs text-muted-foreground max-md:hidden">
     <i class="ti ti-broadcast" aria-hidden="true"></i>
     <% if op %>
-      <span>live select: <%= op %> <code><%= id %></code> at <%= at.strftime("%H:%M:%S") %></span>
+      <span>live select: <%= op %> <code><%= id %></code> at <%= at.utc.strftime("%H:%M:%S") %> UTC</span>
     <% else %>
       <span>live select: watching</span>
     <% end %>

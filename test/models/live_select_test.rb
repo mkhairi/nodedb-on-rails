@@ -57,6 +57,21 @@ class LiveSelectTest < ActiveSupport::TestCase
     article&.destroy
   end
 
+  test "a reconnect tells open lists to re-read" do
+    skip_if_daemon_down!
+    unless LiveSelect.pg_params
+      return assert_equal :needs_pgwire, LiveSelect.start(Article.table_name, enabled: true)
+    end
+
+    LiveSelect.retry_after = 0.01
+    LiveSelect.start(Article.table_name, enabled: true)
+    wait_until { LiveSelect.subscribed?(Article.table_name) }
+    LiveSelect.instance_variable_get(:@listeners)[Article.table_name].instance_variable_get(:@conn).finish
+    wait_until { broadcasts("live_articles").any? { |message| message.include?("RESUBSCRIBED") } }
+  ensure
+    LiveSelect.retry_after = 5
+  end
+
   private
 
   def wait_until(seconds = 5)
