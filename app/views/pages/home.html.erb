@@ -34,7 +34,7 @@
     ["Continuous aggregate", hourly_metrics_path, "ti-chart-area-line", "an hourly rollup of metrics the server keeps current: a continuous aggregate folds new rows each minute, charted beside a raw time_bucket scan", "hourly", %w[timeseries], ["continuous aggregate"]],
     ["Columnar",          page_views_path,   "ti-columns",         "web analytics: GROUP BY rollups with COUNT, SUM and AVG over a columnar collection", "columnar",  %w[columnar]],
     ["Array",             elevation_grids_path, "ti-grid-dots",    "terrain survey: ARRAY_SLICE windows and ARRAY_AGG aggregates over a 30 x 30 elevation grid, upsert by coordinates", "array",     %w[array]],
-    ["Vector search",     embeddings_path,   "ti-vector-triangle", "article catalog: SEARCH ... USING VECTOR nearest-neighbour, undeclared topic field", "vectors",   %w[document_schemaless vector fts]],
+    ["Vector search",     embeddings_path,   "ti-vector-triangle", "article catalog: SEARCH ... USING VECTOR nearest-neighbour, undeclared topic field, GraphRAG over citation edges", "vectors", %w[document_schemaless vector fts], ["graphrag"]],
     ["Sparse search",     sparse_docs_path,  "ti-list-search",     "support articles: weighted keywords in a SPARSEVECTOR column, ranked by sparse_score dot product", "sparse",    %w[document_strict sparse]],
     ["CRDT notes",        crdt_notes_path,   "ti-git-merge",       "survey field notes: a CRDT collection kept as a Loro document, single-field edits, crdt_state size", "crdt",      %w[document_schemaless crdt]],
     ["Order feed",        order_feed_path,   "ti-broadcast",       "orders in a change stream: three consumer groups, commits by hand, a crash that redelivers events", "feed",      %w[document_strict], ["change stream"]],

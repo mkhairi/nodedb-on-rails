@@ -2,4 +2,5 @@
     docs, so a click from one collection to the other also changes the list. %>
 <% sparse = controller_name == "sparse_docs" %>
 <%= render "shared/pane_link", label: "Hybrid search", path: hybrid_embeddings_path, icon: "ti-arrows-join", frame: ("_top" if sparse) %>
+<%= render "shared/pane_link", label: "GraphRAG", path: graphrag_embeddings_path, icon: "ti-affiliate", frame: ("_top" if sparse) %>
 <%= render "shared/pane_link", label: "Sparse search", path: sparse_docs_path(pane: "about"), icon: "ti-list-search", frame: ("_top" unless sparse) %>

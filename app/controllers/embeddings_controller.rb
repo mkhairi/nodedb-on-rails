@@ -73,6 +73,23 @@ class EmbeddingsController < ApplicationController
     @error = e.message
   end
 
+  # Vector seeds walk their citation edges in one GRAPH RAG FUSION
+  # statement. A second statement scores the fused ids with BM25. The
+  # defaults give a result on the first GET. A depth outside 0..2 falls
+  # back to 1.
+  def graphrag
+    @text   = params[:q].nil? ? "indexes" : params[:q].to_s
+    @vector = parse_vec(params[:vec].presence || "0.9, 0.1, 0.1")
+    depth   = Integer(params[:depth].to_s, exception: false)
+    @depth  = GraphRag::DEPTHS.include?(depth) ? depth : 1
+    return @error = VECTOR_HINT unless @vector
+
+    @fusion_sql = GraphRag.fusion_sql(vector: @vector, depth: @depth)
+    @hits       = GraphRag.search(vector: @vector, text: @text, depth: @depth)
+  rescue => e
+    @error = e.message
+  end
+
   def create
     vec = parse_vec(params[:embedding])
     @error = VECTOR_HINT unless vec
