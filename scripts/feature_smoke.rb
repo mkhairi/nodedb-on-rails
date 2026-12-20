@@ -55,6 +55,7 @@ class FeatureSmoke
       section_spatial_heat
       section_topics_cron
       section_wire_protocols
+      section_audit_chain
     ]
   end
 
@@ -634,6 +635,16 @@ class FeatureSmoke
     record("wire.protocols", (bad.empty? ? :ok : :fail), "resp=#{resp} bad=#{bad.map { |n| "#{n}: #{legs[n].error || legs[n].value.inspect}" }.inspect}")
   ensure
     @conn.execute("DELETE FROM kv_sessions WHERE key = #{@conn.quote(key)}") if key
+  end
+
+  def section_audit_chain
+    puts
+    puts "=== Audit chain (VERIFY_AUDIT_CHAIN per link) ==="
+    chain = AuditChain.read
+    links = chain[:links].to_a
+    ok = chain[:error].nil? && links.size >= 2 && chain.dig(:verify, :status) == "VALID" &&
+         links.first.status == :tail && links.drop(1).all? { |l| l.status == :linked }
+    record("audit.chain", (ok ? :ok : :fail), chain[:error] || "verify=#{chain.dig(:verify, :status)} links=#{links.map(&:status).tally}")
   end
 
   # Sample app uses document_strict for locations, with lat/lon floats.

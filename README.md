@@ -50,7 +50,7 @@ over both the pgwire and native transports.
 | `/procedures` | procedures & triggers — `CALL move_stock` checks the source bin and refuses an overdraw with `RAISE EXCEPTION`. `CALL receive_pallets` adds stock in a `FOR` loop. An `ASYNC` trigger writes a `stock_moves` audit row for each changed row. User-defined functions are left out: NodeDB stores them but no call resolves ([#130](https://github.com/mkhairi/nodedb-on-rails/issues/130)) |
 | `/pickups` | spatial heat map — 400 taxi pickups in a spatial collection with `GEOMETRY SPATIAL_INDEX`. Draw an area on the MapLibre map, or pick a preset, and `ST_Within` returns the pickups inside it through the R*-tree. The heat layer groups by `h3_latlngtocell`, and `geo_h3_to_boundary` gives each hexagon. Use case: fleet demand by area |
 | `/topics` | topics & cron — order events on a durable topic. `PUBLISH TO` appends a message, and two consumer groups read it with `SELECT * FROM TOPIC ... CONSUMER GROUP`. Each group commits its own offset with `COMMIT OFFSET`, so a message billing has handled still waits for audit. A `CREATE SCHEDULE ... CRON` job writes a heartbeat row each minute |
-| `/server_info` | connection, adapter, migrations, collections with a bar of rows each, ops `SHOW` commands |
+| `/server_info` | connection, adapter, migrations, collections with a bar of rows each, ops `SHOW` commands. On request, the newest 10 entries of the hash-chained audit log: the server recomputes each entry's hash with `VERIFY_AUDIT_CHAIN(n, n)`, and the page compares it with the next entry's `prev_hash` |
 
 Each engine page opens with a use-case panel. It states the scenario, the
 NodeDB features the page uses, and the SQL or ActiveRecord call behind each
@@ -98,7 +98,7 @@ nodedb-on-rails/
 │   ├── models/                    # one model per engine + Tenant/TenantSession pair
 │   └── views/                     # Tabler-based pages, one folder per demo
 ├── db/migrate/                    # 001-025 — engine-aware create_* helpers per collection, plus column additions and a continuous aggregate
-├── scripts/feature_smoke.rb       # 97-check end-to-end engine smoke (both transports)
+├── scripts/feature_smoke.rb       # 98-check end-to-end engine smoke (both transports)
 └── lib/tasks/test_both_transports.rake
 ```
 
@@ -160,7 +160,7 @@ NODEDB_TRANSPORT=native bundle exec rails server -p 3737 -b 127.0.0.1
 ```
 
 The native transport matches pgwire on `1cc7e23d5` (retested
-2026-12-20): `feature_smoke` passes 97/97 and the minitest suite is green
+2026-12-20): `feature_smoke` passes 98/98 and the minitest suite is green
 on both legs (`rake test:both_transports`). pgwire remains the
 documented primary transport — the hand-rolled native client will be
 replaced by NodeDB's official SDK once one ships. `/server_info` shows
@@ -357,7 +357,7 @@ when it is set, both transports use that one port. With a `Gemfile.local` presen
 Verified against upstream `main`, both transports. The first four lines
 were run on `1cc7e23d5` (2026-12-20), the last on 2026-07-05:
 
-- `scripts/feature_smoke.rb` — **97/97** over pgwire, **97/97** over native
+- `scripts/feature_smoke.rb` — **98/98** over pgwire, **98/98** over native
   (every engine end-to-end, including the tenants isolation proof)
 - `rake test:both_transports` — **391 runs, 0 failures, 0 skips** on both legs
 - `rails test:system` — **62 runs, 0 failures, 0 skips** over pgwire, headless

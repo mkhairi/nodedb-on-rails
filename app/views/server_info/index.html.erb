@@ -482,6 +482,74 @@
 </div>
 </details>
 
+<details id="audit-chain" class="group mt-6 scroll-mt-14" <%= "open" if @audit_chain %>>
+  <summary class="flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
+    <i class="ti ti-chevron-right text-muted-foreground transition-transform group-open:rotate-90"></i>
+    <h2 class="text-xl font-semibold tracking-tight">Audit chain</h2>
+    <span class="badge" data-variant="secondary">superuser</span>
+  </summary>
+<div class="card mt-2">
+  <header>
+    <h2><i class="ti ti-link mr-1"></i> Hash-chained audit log</h2>
+    <div class="card-action text-muted-foreground text-sm">the newest <%= AuditChain::WINDOW %> entries</div>
+  </header>
+  <section>
+    <p class="text-muted-foreground">
+      Each audit entry stores <code>prev_hash</code>, the SHA-256 of the entry
+      before it. The SQL surface leaves out fields the hash covers, so the app
+      cannot recompute a hash. The server recomputes entry n with
+      <code>VERIFY_AUDIT_CHAIN(n, n)</code>, and the page compares that hash
+      with the <code>prev_hash</code> stored in entry n + 1. Each check reads
+      the whole log, so it runs only on request. Only a superuser can read the
+      log or run a check.
+    </p>
+    <% if @audit_chain.nil? %>
+      <a class="btn mt-3" data-variant="outline" data-turbo-prefetch="false" href="<%= server_info_path(audit_chain: 1, anchor: "audit-chain") %>">
+        <i class="ti ti-player-play mr-1"></i> Check the newest <%= AuditChain::WINDOW %> links
+      </a>
+    <% elsif @audit_chain[:error] %>
+      <pre class="mt-3 overflow-x-auto rounded-md bg-muted p-3 text-sm text-destructive"><%= @audit_chain[:error] %></pre>
+    <% else %>
+      <% verify = @audit_chain[:verify] %>
+      <p class="mt-3">
+        <code>VERIFY AUDIT CHAIN</code>
+        <span class="badge <%= verify[:status] == "VALID" ? "text-green-700 dark:text-green-400" : "text-destructive" %>" data-variant="outline"><%= verify[:status] %></span>
+        <span class="text-muted-foreground text-sm"><%= verify[:entries] ? "#{number_with_delimiter(verify[:entries])} entries, whole chain" : verify[:message] %></span>
+      </p>
+      <div class="mt-3 overflow-x-auto">
+        <table class="table">
+          <thead>
+            <tr><th scope="col">seq</th><th scope="col">time (UTC)</th><th scope="col">event</th><th scope="col">source</th><th scope="col">object</th><th scope="col">server hash</th><th scope="col">prev_hash</th><th scope="col">link</th></tr>
+          </thead>
+          <tbody>
+            <% @audit_chain[:links].each do |link| %>
+              <tr>
+                <th scope="row" class="tabular-nums"><%= link.seq %></th>
+                <td class="tabular-nums whitespace-nowrap"><%= link.at.strftime("%H:%M:%S.%L") %></td>
+                <td><code><%= link.event %></code></td>
+                <td class="text-muted-foreground"><%= link.source %></td>
+                <td><%= link.what %></td>
+                <td><code title="<%= link.digest %>"><%= link.digest.to_s[0, 12] %></code></td>
+                <td><code title="<%= link.prev_hash %>"><%= link.prev_hash.to_s[0, 12] %></code></td>
+                <td><% variant = { linked: "text-green-700 dark:text-green-400", tail: "text-sky-700 dark:text-sky-400", broken: "text-destructive" }[link.status] %><span class="badge <%= variant %>" data-variant="outline"><%= link.status %></span></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+      <ul class="mt-3 list-disc pl-5 text-muted-foreground text-sm">
+        <li>A row is <code>linked</code> when the server hash of its entry equals the <code>prev_hash</code> of the row above it.</li>
+        <li>The top row is the <code>tail</code>: the server checks it against the live tail hash.</li>
+        <li>A DDL change names its kind and object. The page never shows an entry's detail, which can hold statement text.</li>
+      </ul>
+      <a class="btn mt-3" data-variant="outline" data-turbo-prefetch="false" href="<%= server_info_path(audit_chain: 1, anchor: "audit-chain") %>">
+        <i class="ti ti-refresh mr-1"></i> Check again
+      </a>
+    <% end %>
+  </section>
+</div>
+</details>
+
 <details class="group mt-6">
   <summary class="flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
     <i class="ti ti-chevron-right text-muted-foreground transition-transform group-open:rotate-90"></i>

@@ -105,6 +105,8 @@ class ServerInfoController < ApplicationController
     # propose timed out" while reads and writes keep working. The probe
     # is DDL, so it runs only when asked for.
     @ddl_probe = params[:ddl_probe].present? ? run_ddl_probe(conn) : nil
+    # Each audit chain check reads the whole log, so it runs only when asked for.
+    @audit_chain = params[:audit_chain].present? ? AuditChain.read : nil
   end
 
   private
