@@ -55,7 +55,10 @@ class ChartsTest < ApplicationSystemTestCase
   test "a theme switch restyles the charts" do
     visit "/metrics/gauges"
     assert_selector CHART, count: 3
-    before = find(".apexcharts-title-text", match: :first)[:fill]
+    before = page.document.synchronize do
+      evaluate_script("document.querySelector('.apexcharts-title-text')?.getAttribute('fill')").presence ||
+        raise(Capybara::ExpectationNotMet, "no chart title fill")
+    end
     assert before.present?
     find("button[aria-label='Toggle dark mode']").click
     assert_selector ".apexcharts-title-text:not([fill='#{before}'])", count: 3
