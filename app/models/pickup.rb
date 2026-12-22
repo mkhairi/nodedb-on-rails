@@ -52,6 +52,11 @@ class Pickup < ApplicationRecord
     end.each_with_index.map { |(lng, lat, zone, fare), i| [ format("pk-%03d", i + 1), lng, lat, zone, fare ] }
   end
 
+  # Seed on first visit when the collection is empty.
+  def self.ensure!
+    seed! if count.zero?
+  end
+
   # TRUNCATE, then one multi-row INSERT.
   def self.seed!
     connection.execute("TRUNCATE pickups")

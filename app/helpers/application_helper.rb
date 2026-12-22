@@ -16,6 +16,11 @@ module ApplicationHelper
     ENGINE_COLOR.fetch(engine.to_s, "secondary")
   end
 
+  def engine_color_class(engine)
+    color = engine_color(engine)
+    "text-#{color}-600" unless %w[azure secondary].include?(color)
+  end
+
   # "native" or "pgwire", read from the pool config. Opens no connection.
   def transport_label
     ActiveRecord::Base.connection_db_config.configuration_hash[:transport].to_s == "native" ? "native" : "pgwire"

@@ -68,6 +68,7 @@ class LiveSelectTest < ActiveSupport::TestCase
     wait_until { LiveSelect.subscribed?(Article.table_name) }
     LiveSelect.instance_variable_get(:@listeners)[Article.table_name].instance_variable_get(:@conn).finish
     wait_until { broadcasts("live_articles").any? { |message| message.include?("RESUBSCRIBED") } }
+    assert broadcasts("live_articles").any? { |message| message.include?("RESUBSCRIBED") }
   ensure
     LiveSelect.retry_after = 5
   end

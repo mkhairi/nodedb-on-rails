@@ -28,6 +28,8 @@ class HomeTest < ApplicationSystemTestCase
     assert_equal "none", evaluate_script("getComputedStyle(#{PATTERN}).pointerEvents")
     assert_equal "hero-drift", evaluate_script("getComputedStyle(#{PATTERN}, '::before').animationName")
     assert_equal "hero-flow", evaluate_script("getComputedStyle(#{PATTERN}.querySelector('.hero-flow path')).animationName")
+    assert_match(/#hero-grad/, evaluate_script("getComputedStyle(#{PATTERN}.querySelector('.hero-flow path')).stroke"))
+    assert_equal %w[#3B82F6 #2DD4BF], evaluate_script("Array.from(document.querySelectorAll('#hero #hero-grad stop'), s => s.getAttribute('stop-color'))")
 
     page.driver.browser.execute_cdp("Emulation.setEmulatedMedia", features: [ { name: "prefers-reduced-motion", value: "reduce" } ])
     assert_equal "none", evaluate_script("getComputedStyle(#{PATTERN}, '::before').animationName")

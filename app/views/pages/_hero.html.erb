@@ -10,6 +10,12 @@
 <section id="hero" class="relative isolate overflow-hidden rounded-xl border bg-card">
   <div class="hero-pattern" aria-hidden="true">
     <svg class="hero-net" viewBox="0 0 600 300" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <linearGradient id="hero-grad" gradientUnits="userSpaceOnUse" x1="60" y1="270" x2="540" y2="30">
+          <stop offset="0%" stop-color="#3B82F6"/>
+          <stop offset="100%" stop-color="#2DD4BF"/>
+        </linearGradient>
+      </defs>
       <g class="hero-edges"><% paths.each do |d| %><path d="<%= d %>"/><% end %></g>
       <g class="hero-flow"><% paths.each do |d| %><path d="<%= d %>"/><% end %></g>
       <g class="hero-nodes"><% nodes.each do |x, y| %><circle cx="<%= x %>" cy="<%= y %>" r="4"/><% end %></g>
@@ -93,7 +99,7 @@
       </div>
 
       <div class="card bg-card/80 backdrop-blur">
-        <header><h3 class="font-semibold"><i class="ti ti-brand-ruby mr-2 text-primary"></i>App stack</h3></header>
+        <header><h3 class="font-semibold"><i class="ti ti-diamond mr-2 text-primary"></i>App stack</h3></header>
         <section>
           <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
             <dt class="text-muted-foreground">Rails</dt>
