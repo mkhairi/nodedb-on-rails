@@ -4,8 +4,10 @@
 # The fixtures describe one imaginary product — a developer platform
 # with a knowledge base, a community forum, edge sites, a team graph,
 # host telemetry, page-view analytics, a semantic-search catalog, session
-# state, uploaded reports and an audit trail — so each engine holds data
-# belonging to the same story rather than an isolated toy row.
+# state, uploaded reports, an audit trail, effective-dated rate plans,
+# RLS notes, guarded profiles, warehouse stock, taxi pickups and a durable
+# topic — so each engine holds data belonging to the same story rather
+# than an isolated toy row.
 #
 # Idempotent: every section clears its own prior fixtures before
 # inserting. Safe to re-run.
@@ -378,6 +380,42 @@ end
 puts "==> pickups (spatial) — taxi pickups for the heat map"
 Pickup.seed!
 
+puts "==> rate_plans (valid time + bitemporal) — effective-dated pricing"
+ValidTimeDemo.reset!
+
+puts "==> rls_notes (row-level security) — per-user notes with own_rows policy"
+clear_collection(RlsNote)
+RlsUser.ensure_demo!
+
+puts "==> profiles (typeguards) — schemaless profiles ready to graduate"
+PROFILES = [
+  { "email" => "alice@example.com", "age" => "31", "role" => "admin" },
+  { "email" => "bob@example.com",   "age" => "28", "role" => "" },
+  { "email" => "carol@example.com", "age" => "35", "role" => "editor" }
+].freeze
+
+TypeguardDemo.reset!
+PROFILES.each do |attrs|
+  error = TypeguardDemo.add!(attrs)
+  raise "Failed to seed profile #{attrs['email']}: #{error}" if error
+end
+
+puts "==> stock_items (procedures & triggers) — warehouse stock + audit trigger"
+Warehouse.reset!
+
+puts "==> dispatch_events (topics & cron) — durable topic, consumer groups and heartbeat"
+dispatch = Dispatch.demo
+dispatch.ensure!
+dispatch.trim!
+if dispatch.groups.all? { |group| dispatch.pending(group).empty? }
+  [ "order.placed #1001", "order.shipped #1001" ].each do |message|
+    error = dispatch.publish!(message)
+    raise "Failed to publish #{message}: #{error}" if error
+  end
+end
+
+# Tenants are provision-only (no DROP TENANT), so they stay on-demand at /tenants.
+
 puts
 puts "Seed counts:"
 puts "  articles      : #{Article.count}"
@@ -398,6 +436,11 @@ puts "  feed_orders   : #{FeedOrder.count}"
 puts "  kv_sessions   : #{conn.execute('SELECT key FROM kv_sessions').to_a.size}"
 puts "  stored_files  : #{StoredFile.count}"
 puts "  pickups       : #{Pickup.count}"
+puts "  rate_plans    : #{ValidTimeDemo.count} (#{ValidTimeDemo.versions.size} versions)"
+puts "  rls_notes     : #{RlsNote.count} (#{RlsUser.demo.size} demo users)"
+puts "  profiles      : #{TypeguardDemo.count} (schemaless + typeguard)"
+puts "  stock_items   : #{Warehouse.count} (#{Warehouse.procedures.size} procedures, #{Warehouse.triggers.size} trigger)"
+puts "  topics        : #{dispatch.beat_count} heartbeats (#{dispatch.groups.size} consumer groups)"
 puts "  audit_logs    : #{AuditLog.count} " \
      "(#{AuditLog.versions.size} versions)"
 puts

@@ -8,6 +8,15 @@ class PickupsControllerTest < ActionDispatch::IntegrationTest
     Pickup.seed! unless Pickup.count == Pickup::TOTAL
   end
 
+  test "GET /pickups seeds the collection on first visit when it is empty" do
+    ActiveRecord::Base.connection.execute("TRUNCATE pickups")
+    assert_equal 0, Pickup.count
+    get pickups_path
+    assert_response :success
+    assert_equal Pickup::TOTAL, Pickup.count
+    assert_select "#list-pane tbody tr", minimum: 1
+  end
+
   test "GET /pickups renders the H3 cells on the map and in the list" do
     get pickups_path
     assert_response :success

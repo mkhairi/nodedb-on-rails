@@ -222,6 +222,12 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_match(/NodeDB \d+\.\d+/, response.body)
   end
 
+  test "every Tabler icon used in views exists in tabler-icons.min.css" do
+    defined = Rails.root.join("vendor/stylesheets/tabler-icons.min.css").read.scan(/\.(ti-[a-z0-9-]+):before/).flatten.to_set
+    used = Dir.glob(Rails.root.join("app/views/**/*.erb")).flat_map { |f| File.read(f).scan(/\b(ti-[a-z0-9-]+)\b/).flatten }.uniq
+    assert_empty used - defined.to_a, "Missing Tabler icon classes in views"
+  end
+
   private
 
   # Swaps the adapter's show_memory for the block's duration.

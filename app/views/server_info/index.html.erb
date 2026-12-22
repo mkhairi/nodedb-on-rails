@@ -290,7 +290,7 @@
             <tr>
               <td><code><%= c.name %></code></td>
               <td>
-                <span class="badge text-<%= engine_color(c.engine) %>-600" data-variant="outline"><%= c.engine %></span>
+                <span class="badge <%= engine_color_class(c.engine) %>" data-variant="outline"><%= c.engine %></span>
               </td>
               <td class="text-muted-foreground text-sm"><%= c.owner %></td>
               <td class="text-muted-foreground text-sm"><%= c.created_at.iso8601 %></td>

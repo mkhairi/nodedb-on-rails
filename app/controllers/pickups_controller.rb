@@ -4,6 +4,8 @@
 class PickupsController < ApplicationController
   layout "split"
 
+  before_action :ensure_demo
+
   def index
     res = params[:res].to_s.to_i # to_s: ?res[]=8 sends an array
     @res = Pickup::RESOLUTIONS.include?(res) ? res : Pickup::DEFAULT_RESOLUTION
@@ -14,6 +16,12 @@ class PickupsController < ApplicationController
   end
 
   private
+
+  def ensure_demo
+    Pickup.ensure!
+  rescue StandardError => e
+    Rails.logger.warn("PickupsController#ensure_demo: #{e.class}: #{e.message.strip}")
+  end
 
   def search_area
     @ring = Pickup.parse_area(@area)
