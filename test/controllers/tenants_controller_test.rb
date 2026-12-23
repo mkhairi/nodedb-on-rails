@@ -111,6 +111,20 @@ class TenantsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a bad or unknown pgwire port shows a message" do
+    Tenant.find_or_provision!(NAME)
+    [ nil, "abc" ].each do |port|
+      with_native_off_default_ports(pgwire_port: port) do
+        [ -> { get tenant_path(NAME) }, -> { post add_note_tenant_path(NAME), params: { body: "x" } } ].each do |request|
+          request.call
+          assert_response :service_unavailable
+          assert_split detail: /Cannot open a session as t_#{NAME}/
+          assert_select "#detail pre", text: /Set NODEDB_PGWIRE_PORT/
+        end
+      end
+    end
+  end
+
   test "rejects invalid tenant names" do
     post tenants_path, params: { name: "Bad Name; DROP" }
     assert_redirected_to tenants_path

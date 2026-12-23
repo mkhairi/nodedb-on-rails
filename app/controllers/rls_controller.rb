@@ -15,6 +15,9 @@ class RlsController < ApplicationController
   before_action :set_view
   before_action :load_notes, only: %i[index show]
 
+  # Without a connection as the demo user there are no rows to show.
+  rescue_from PG::ConnectionBad, PG::UnableToSend, with: :session_error
+
   def index
     @total = RlsNote.count
   end
@@ -37,6 +40,12 @@ class RlsController < ApplicationController
   end
 
   private
+
+  def session_error(error)
+    @session_error = error.message.strip
+    @notes = []
+    render :session_error, status: :service_unavailable
+  end
 
   # Provision the two demo users, heal the policy, and seed their notes on
   # first visit. Idempotent. A failure (daemon down) leaves @users empty,

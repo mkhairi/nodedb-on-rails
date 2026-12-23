@@ -95,4 +95,19 @@ class RlsControllerTest < ActionDispatch::IntegrationTest
     get rls_note_path("seed-rls_bob-0", as: ALICE)
     assert_response :not_found
   end
+
+  test "an unknown pgwire port shows a message, and the app view still works" do
+    RlsUser.ensure_demo!
+    with_native_off_default_ports do
+      [ -> { get rls_path(as: ALICE) }, -> { get rls_note_path("seed-rls_alice-0", as: ALICE) },
+        -> { post rls_notes_path(as: ALICE), params: { body: "x" } } ].each do |request|
+        request.call
+        assert_response :service_unavailable
+        assert_split detail: /Cannot open a session as #{ALICE}/
+        assert_select "#detail pre", text: /Set NODEDB_PGWIRE_PORT/
+      end
+      get rls_path(as: "app")
+      assert_response :success
+    end
+  end
 end

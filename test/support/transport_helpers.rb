@@ -32,22 +32,46 @@ module TransportHelpers
     skip("pgwire transport: #{reason}") if pgwire?
   end
 
-  # True only when the NodeDB pgwire port (6432) is reachable. Used
+  def app_port = ActiveRecord::Base.connection_db_config.configuration_hash[:port]
+  def pgwire_port = ((pgwire? && app_port) || ENV["NODEDB_PGWIRE_PORT"].presence || 6432).to_i
+  def native_port = ((native? && app_port) || ENV["NODEDB_NATIVE_PORT"].presence || 6433).to_i
+
+  # Runs the block as if the app ran native on a port that is not a NodeDB
+  # default, with pgwire_port in NODEDB_PGWIRE_PORT. The app's own connection
+  # stays as it is. Minitest 6 ships no stub: swap the config, then restore it.
+  def with_native_off_default_ports(pgwire_port: nil)
+    old = ENV["NODEDB_PGWIRE_PORT"]
+    ENV["NODEDB_PGWIRE_PORT"] = pgwire_port
+    WireRead.singleton_class.class_eval do
+      alias_method :app_config, :config
+      define_method(:config) { { transport: "native", host: "127.0.0.1", port: 7433 } }
+    end
+    yield
+  ensure
+    ENV["NODEDB_PGWIRE_PORT"] = old
+    WireRead.singleton_class.class_eval do
+      alias_method :config, :app_config
+      remove_method :app_config
+      private :config
+    end
+  end
+
+  # True only when the NodeDB pgwire port (default 6432) is reachable. Used
   # to skip the entire suite cleanly when the daemon isn't running.
   def nodedb_pgwire_up?
-    Socket.tcp("localhost", 6432, connect_timeout: 1) { true }
+    Socket.tcp("localhost", pgwire_port, connect_timeout: 1) { true }
   rescue StandardError
     false
   end
 
   def nodedb_native_up?
-    Socket.tcp("localhost", 6433, connect_timeout: 1) { true }
+    Socket.tcp("localhost", native_port, connect_timeout: 1) { true }
   rescue StandardError
     false
   end
 
   def skip_if_daemon_down!
-    skip("NodeDB pgwire :6432 unreachable") if pgwire? && !nodedb_pgwire_up?
-    skip("NodeDB native :6433 unreachable") if native? && !nodedb_native_up?
+    skip("NodeDB pgwire :#{pgwire_port} unreachable") if pgwire? && !nodedb_pgwire_up?
+    skip("NodeDB native :#{native_port} unreachable") if native? && !nodedb_native_up?
   end
 end

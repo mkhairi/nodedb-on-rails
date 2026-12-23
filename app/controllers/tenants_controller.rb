@@ -9,18 +9,17 @@ class TenantsController < ApplicationController
   before_action :load_list
   before_action :set_tenant, only: %i[show add_note]
 
+  # A lost connection gets its own page. It is no isolation proof.
+  rescue_from PG::ConnectionBad, PG::UnableToSend, with: :session_error
+
   def index; end
 
-  # A lost connection gets its own page. It is no isolation proof.
   def show
     session = @tenant.session
     @collections     = session.collections
     @notes           = session.notes
     @isolation_error = session.isolation_error
     @counters        = @tenant.counters
-  rescue PG::ConnectionBad, PG::UnableToSend => e
-    @session_error = e.message.strip
-    render :session_error, status: :service_unavailable
   end
 
   def create
@@ -36,6 +35,11 @@ class TenantsController < ApplicationController
   end
 
   private
+
+  def session_error(error)
+    @session_error = error.message.strip
+    render :session_error, status: :service_unavailable
+  end
 
   def load_list
     @list        = Tenant.order(:id)
