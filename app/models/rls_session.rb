@@ -56,7 +56,7 @@ class RlsSession
     NodeDB::Connection.connect(
       host:     cfg[:host] || "localhost",
       # The session stays on pgwire, also when the app runs on native.
-      port:     cfg[:transport].to_s == "native" ? 6432 : cfg[:port] || 6432,
+      port:     WireRead.pgwire_port!,
       dbname:   cfg[:database],
       user:     @user.username,
       password: @user.password

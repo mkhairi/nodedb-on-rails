@@ -2,7 +2,7 @@
 
 > ## ⚠️ ALPHA DEMO — DO NOT USE IN PRODUCTION
 >
-> Depends on `activerecord-nodedb-adapter` (**`0.1.0.alpha.28`**) and
+> Depends on `activerecord-nodedb-adapter` (**`0.1.0.alpha.29`**) and
 > `nodedb-ruby` (**`0.1.0.alpha.21`**), both **experimental and never
 > tested in production**. This app exists solely as an end-to-end smoke
 > test for the adapter stack.
@@ -77,10 +77,10 @@ Server info uses the full width under the same top bar. A view that fills
 
 | Layer    | Version |
 | -------- | ------- |
-| Ruby     | 4.0.1 (mise-managed) |
+| Ruby     | 4.0.10 (mise-managed) |
 | Rails    | 8.1.4.1 |
 | Puma     | 8.2.0 |
-| Adapter  | `activerecord-nodedb-adapter` 0.1.0.alpha.28 |
+| Adapter  | `activerecord-nodedb-adapter` 0.1.0.alpha.29 |
 | Core lib | `nodedb-ruby` 0.1.0.alpha.21 |
 | NodeDB   | **0.7.2, upstream `main` at `8cd9ba422` or newer** — local source build (`../nodedb`), pgwire `127.0.0.1:6432`, native `:6433` |
 | UI       | Basecoat 1.4.6, Tailwind CSS 4.3.5 (`tailwindcss-rails`), Tabler Icons 3.59.0, Turbo 8.0.23 and Stimulus (`importmap-rails`). Propshaft serves all of them from the app, with no CDN |
@@ -143,22 +143,23 @@ Visit <http://127.0.0.1:3737/>.
 NodeDB does not drop its built-in `default` database, so `db:reset` stops
 there. This sequence acts on the development database, which is `default`
 unless `NODEDB_DB` names another. The test environment uses the same database.
-The sequence drops every collection in it, including one that another app
-created, and builds this app's collections again. Stop at the first command
-that fails:
+The sequence drops every collection and array in it, with each materialized
+view, change stream, schedule, trigger and row policy. It also drops every
+continuous aggregate, retention policy, procedure, alert, topic and synonym
+group. That includes the objects of another app. Users, types, sequences,
+functions and the migration versions stay. The sequence then builds this app's
+objects again. Stop at the first command that fails:
 
 ```bash
-bundle exec ruby bin/rails runner 'ActiveRecord::Base.connection.execute("DROP CONTINUOUS AGGREGATE IF EXISTS metrics_hourly")'
 SKIP_TEST_DATABASE=1 bundle exec ruby bin/rails db:purge
 bundle exec ruby bin/setup
 bundle exec ruby bin/rails runner db/seeds.rb
 ```
 
-- `db:purge` keeps the continuous aggregate, and `bin/setup` then skips its
-  migration. The first command drops the aggregate, so the migration runs.
-- The seed is required here. It creates the trigger and the schedule.
-- The procedures, the topic and the users `rls_alice` and `rls_bob` stay
-  through the purge. On a new database the seed creates them too.
+- The seed is required here. It creates the trigger, the schedule, the
+  procedures and the topic.
+- The users `rls_alice` and `rls_bob` stay through the purge. On a new database
+  the seed creates them.
 - Do not use `db:schema:load`, `db:setup` or `db:prepare` here. The first two
   load `db/schema.rb`. `db:prepare` loads it into a new database, and builds
   nothing after `db:purge`, which keeps the migration versions.
@@ -175,7 +176,7 @@ defaults to **pgwire**:
 | --- | --------- | ---- | ------- |
 | _(default)_ | pgwire (libpq) | 6432 | setup, migrations, full app |
 | `NODEDB_TRANSPORT=native` | NodeDB binary, no libpq | 6433 | runtime, working engines |
-| `NODEDB_PGWIRE_PORT` | pgwire, beside native | 6432 | the Articles live list under native: the native client cannot receive `LIVE SELECT` pushes. Also the KV wire read |
+| `NODEDB_PGWIRE_PORT` | pgwire, beside native | 6432 | the Articles live list under native: the native client cannot receive `LIVE SELECT` pushes. Also the Tenants and Row-level security sessions under native, and the KV wire read. Off the default ports, those sessions need it: without it they open no connection, and the page shows an error |
 | `NODEDB_NATIVE_PORT` | native, beside pgwire | 6433 | the KV wire read |
 | `NODEDB_HTTP_PORT` | HTTP API | 6480 | the KV wire read. It creates an API key that expires in 60 s, and revokes it. With the app's daemon off the default ports, a wire leg without its env port is off |
 | `NODEDB_RESP_PORT` | RESP | none: off | the KV wire read. RESP is off on a default daemon: start NodeDB with `NODEDB_PORT_RESP` |

@@ -32,6 +32,16 @@ class WireRead
 
     def resp_port = ENV["NODEDB_RESP_PORT"].presence&.to_i
 
+    # The pgwire port for a session that stays on pgwire under either
+    # transport (RlsSession, TenantSession). An unknown port raises the error
+    # of a lost connection, before any connect, so a page shows it the same way.
+    def pgwire_port!
+      port("NODEDB_PGWIRE_PORT", 6432, "pg") or
+        raise PG::ConnectionBad, "The app's daemon is not on NodeDB's default ports. Set NODEDB_PGWIRE_PORT to its pgwire port."
+    rescue ArgumentError => e
+      raise PG::ConnectionBad, "The pgwire port is not a number: #{e.message}. Set NODEDB_PGWIRE_PORT to the daemon's pgwire port."
+    end
+
     def sql(key) = "SELECT value FROM #{TABLE} WHERE key = #{ActiveRecord::Base.connection.quote(key)}"
 
     def pgwire(key)

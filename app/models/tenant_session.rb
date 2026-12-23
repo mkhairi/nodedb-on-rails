@@ -86,7 +86,7 @@ class TenantSession
     NodeDB::Connection.connect(
       host:     cfg[:host] || "localhost",
       # The tenant session stays on pgwire, also if the app runs on native.
-      port:     cfg[:transport].to_s == "native" ? 6432 : cfg[:port] || 6432,
+      port:     WireRead.pgwire_port!,
       dbname:   cfg[:database],
       user:     @tenant.username,
       password: @tenant.password

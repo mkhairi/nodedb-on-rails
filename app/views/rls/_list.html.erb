@@ -19,7 +19,7 @@
           title: note["body"], meta: note["owner"] %>
   <% end %>
   <% if @notes.empty? %>
-    <p class="px-3 py-6 text-sm text-muted-foreground">No rows visible to this connection.</p>
+    <p class="px-3 py-6 text-sm text-muted-foreground"><%= @session_error ? "No connection, so no rows." : "No rows visible to this connection." %></p>
   <% end %>
 </div>
 <%= render "shared/query_line", sql: (@app_view ? RlsNote.newest_first.to_sql : RlsSession::NOTES_SQL), rows: @notes.size, who: (@app_view ? "app (superuser)" : @as) %>
