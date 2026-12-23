@@ -16,9 +16,9 @@
             NodeDB <%= @server[:nodedb_version] || @server[:version] %>
             <% unless @server[:version_supported].nil? %>
               <% if @server[:version_supported] %>
-                <span class="badge text-green-600" data-variant="outline" title="Adapter requires NodeDB <%= @server[:minimum_version] %> or newer">supported</span>
+                <span class="badge text-green-600" data-variant="outline" title="The app requires NodeDB <%= @server[:minimum_version] %> or newer">supported</span>
               <% else %>
-                <span class="badge text-red-600" data-variant="outline" title="Adapter requires NodeDB <%= @server[:minimum_version] %> or newer">below <%= @server[:minimum_version] %></span>
+                <span class="badge text-red-600" data-variant="outline" title="The app requires NodeDB <%= @server[:minimum_version] %> or newer">below <%= @server[:minimum_version] %></span>
               <% end %>
             <% end %>
           </div>
@@ -631,7 +631,7 @@
             <thead>
               <tr>
                 <th>Engine</th>
-                <th class="text-end" title="Reported as 0 by this NodeDB build">Allocated</th>
+                <th class="text-end">Allocated</th>
                 <th class="text-end">Limit</th>
                 <th class="text-end">Peak</th>
                 <th class="text-end">Rejections</th>
@@ -640,10 +640,9 @@
             </thead>
             <tbody>
               <% @ops_memory.each do |r| %>
-                <%# This build reports allocated_bytes (and with it
-                    utilization_percent) as 0 for every engine, so fall
-                    back to the high-water mark against the limit —
-                    otherwise every bar reads 0% even where peak is not. %>
+                <%# utilization_percent is a whole number, so a share under 1%
+                    reads 0. Fall back to the high-water mark against the
+                    limit, or that bar reads 0% even where peak is not. %>
                 <% limit = r["limit_bytes"].to_i %>
                 <% peak  = r["peak_bytes"].to_i %>
                 <% reported = r["utilization_percent"].to_f %>

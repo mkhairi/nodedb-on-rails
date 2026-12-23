@@ -5,7 +5,7 @@
     } do %>
   <section class="space-y-3" id="latency">
     <h3 class="text-sm font-medium">Load time, <%= @country || "all countries" %> <span class="font-normal text-muted-foreground">views per <%= PageView::BUCKET_MS %> ms, buckets from <%= PageView::SLOW_MS %> ms in red</span></h3>
-    <pre><code><%= [ PageView.latency_histogram_sql(country: @country), PageView.percentile_sql(0.5, country: @country), PageView.percentile_sql(0.95, country: @country) ].join("\n") %></code></pre>
+    <pre><code><%= [ PageView.latency_histogram_sql(country: @country), PageView.percentiles_sql(country: @country) ].join("\n") %></code></pre>
     <% if @histogram.empty? %>
       <p class="text-sm text-muted-foreground">No page views<%= " from #{@country}" if @country %> yet.</p>
     <% else %>
@@ -27,7 +27,7 @@
         <% end %>
       </div>
       <div class="flex justify-between font-mono text-xs text-muted-foreground"><span>0 ms</span><span><%= span %> ms</span></div>
-      <p class="text-sm text-muted-foreground">Half the views loaded faster than p50, and 95 in 100 faster than p95. Each percentile is its own query.</p>
+      <p class="text-sm text-muted-foreground">Half the views loaded faster than p50, and 95 in 100 faster than p95. One <code>SELECT</code> gives both.</p>
     <% end %>
   </section>
   <section class="space-y-3" id="countries">

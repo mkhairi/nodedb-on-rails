@@ -79,6 +79,7 @@ class DispatchTest < ActiveSupport::TestCase
   end
 
   test "the schedule writes a heartbeat row with the time it ran" do
+    assert_includes @dispatch.schedule_sql, "{ source: 'cron', ran_at: now() }"
     # A schedule fires once at creation, then each minute.
     beats = status = nil
     20.times do
@@ -94,12 +95,26 @@ class DispatchTest < ActiveSupport::TestCase
     assert_operator @dispatch.beat_count, :>=, beats.size
   end
 
-  test "trim! removes heartbeats older than an hour with a cutoff from Ruby" do
+  test "trim! removes heartbeats older than an hour with the server's clock" do
+    assert_includes @dispatch.trim_sql, "now() - INTERVAL '1 hour'"
     conn = ActiveRecord::Base.connection
     old, fresh = [ 7200, 60 ].map { |ago| (Time.now.utc - ago).iso8601(6) }
     [ old, fresh ].each { |at| conn.execute("INSERT INTO #{@dispatch.beats} (source, ran_at) VALUES ('test', #{conn.quote(at)})") }
     @dispatch.trim!
     left = ActiveRecord::Base.uncached { conn.select_values("SELECT ran_at FROM #{@dispatch.beats}") }.map(&:to_s)
     assert_equal [ fresh ], left & [ old, fresh ]
+  end
+
+  test "drop! removes everything, runs again, and raises on a refused statement" do
+    @dispatch.drop!
+    assert_not_includes @dispatch.topics, @dispatch.topic
+    # A new topic of the same name has none of the old groups.
+    ActiveRecord::Base.connection.execute(@dispatch.topic_sql)
+    assert_empty @dispatch.consumer_groups
+    assert_nil @dispatch.schedule_row
+    assert_not ActiveRecord::Base.connection.data_source_exists?(@dispatch.beats)
+    # The first drop! removes that topic. The second finds nothing.
+    assert_nothing_raised { 2.times { @dispatch.drop! } }
+    assert_raises(ActiveRecord::StatementInvalid) { @dispatch.with(topic: "two words").drop! }
   end
 end

@@ -84,15 +84,14 @@ class PageView < ApplicationRecord
     counts.empty? ? [] : (0..counts.keys.max).map { |bucket| counts[bucket] }
   end
 
-  # One query per percentile. With two approx_percentile calls on one column
-  # in one SELECT, NodeDB returns the last call's value for both.
-  def self.percentile_sql(fraction, country: nil)
-    "SELECT approx_percentile(latency_ms, #{Float(fraction)}) FROM page_views#{country_filter(country)}"
+  def self.percentiles_sql(country: nil)
+    "SELECT approx_percentile(latency_ms, 0.5), approx_percentile(latency_ms, 0.95) " \
+    "FROM page_views#{country_filter(country)}"
   end
 
-  # nil when no view matches.
-  def self.percentile(fraction, country: nil)
-    connection.select_value(percentile_sql(fraction, country: country))&.to_f
+  # p50 and p95. Both are nil when no view matches.
+  def self.percentiles(country: nil)
+    connection.select_rows(percentiles_sql(country: country)).first.map { |ms| ms&.to_f }
   end
 
   def self.country_filter(country) = country ? " WHERE country = #{connection.quote(country)}" : ""

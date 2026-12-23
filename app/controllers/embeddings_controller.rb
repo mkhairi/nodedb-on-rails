@@ -84,7 +84,7 @@ class EmbeddingsController < ApplicationController
     @depth  = GraphRag::DEPTHS.include?(depth) ? depth : 1
     return @error = VECTOR_HINT unless @vector
 
-    @fusion_sql = GraphRag.fusion_sql(vector: @vector, depth: @depth, text: @text)
+    @fusion_sql = GraphRag.fusion_sql(depth: @depth, text: @text)
     @hits       = GraphRag.search(vector: @vector, depth: @depth, text: @text)
   rescue => e
     @error = e.message

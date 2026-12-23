@@ -5,14 +5,15 @@ require "test_helper"
 class GraphRagTest < ActiveSupport::TestCase
   self.use_transactional_tests = false
 
-  test "the fusion statement takes only numbers and a depth of 0 to 2, and drops BM25 without text" do
-    sql = GraphRag.fusion_sql(vector: [ 0.9, "0.1", 1 ], depth: 1)
-    assert_match(/\AGRAPH RAG FUSION ON embeddings QUERY ARRAY\[0\.9, 0\.1, 1\.0\] /, sql)
+  test "the fusion statement binds a vector of numbers, takes a depth of 0 to 2, and drops BM25 without text" do
+    sql = GraphRag.fusion_sql(depth: 1)
+    assert_match(/\AGRAPH RAG FUSION ON embeddings QUERY \$1 VECTOR_FIELD /, sql)
+    assert_equal "[0.9, 0.1, 1.0]", GraphRag.query_param([ 0.9, "0.1", 1 ])
     assert_match(/EXPANSION_DEPTH 1 EDGE_LABEL 'cites' DIRECTION both .*MAX_VISITED \d+\z/, sql)
     assert_no_match(/BM25/, sql)
-    assert_no_match(/BM25/, GraphRag.fusion_sql(vector: [ 0.9, 0.1, 0.1 ], depth: 1, text: " "))
-    assert_raises(ArgumentError) { GraphRag.fusion_sql(vector: [ 0.9, 0.1, 0.1 ], depth: 3) }
-    assert_raises(ArgumentError) { GraphRag.fusion_sql(vector: [ "0.9); DROP", 0.1, 0.1 ], depth: 1) }
+    assert_no_match(/BM25/, GraphRag.fusion_sql(depth: 1, text: " "))
+    assert_raises(ArgumentError) { GraphRag.fusion_sql(depth: 3) }
+    assert_raises(ArgumentError) { GraphRag.query_param([ "0.9); DROP", 0.1, 0.1 ]) }
   end
 
   test "every seeded article has a citation edge" do
@@ -82,7 +83,7 @@ class GraphRagTest < ActiveSupport::TestCase
     end
 
     test "the BM25 text is quoted" do
-      assert_includes GraphRag.fusion_sql(vector: [ 0.9, 0.1, 0.1 ], depth: 1, text: "it's"), "BM25 'it''s' ON 'title' "
+      assert_includes GraphRag.fusion_sql(depth: 1, text: "it's"), "BM25 'it''s' ON 'title' "
     end
 
     test "a seeded article has hop 0 once the edges are in" do

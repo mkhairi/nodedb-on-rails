@@ -59,7 +59,7 @@ class PagesController < ApplicationController
   # The hero facts. Each probe fails on its own, so one stricter command
   # drops its fact and leaves the rest.
   def server_facts(conn)
-    version = soft { conn.select_value("SHOW server_version") }.to_s # "15.0 (NodeDB 0.7.1)"
+    version = soft { conn.select_value("SHOW server_version") }.to_s # "15.0 (NodeDB 0.7.2)"
     internal = ServerInfoController::INTERNAL_COLLECTIONS
     {
       nodedb:        version[/NodeDB\s+([\d.]+)/i, 1],
