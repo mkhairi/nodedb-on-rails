@@ -2,7 +2,12 @@
 # group per station. The schema dump holds no change stream, so a schema load
 # alone leaves it out. FeedStation.ensure! creates it again, and so does
 # db/seeds.rb.
+# Inside a transaction block NodeDB does not find the new change stream when
+# it creates the consumer groups, so this migration turns the db:migrate
+# transaction off.
 class CreateOrderFeed < ActiveRecord::Migration[8.0]
+  disable_ddl_transaction!
+
   # bin/setup skips a migration at its first "already exists" error. The checks
   # keep one existing collection from leaving the rest out.
   def up
