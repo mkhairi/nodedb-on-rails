@@ -2,7 +2,13 @@
 
 # If running the rails server then create or migrate existing database
 if [ "${@: -2:1}" == "./bin/rails" ] && [ "${@: -1:1}" == "server" ]; then
-  ./bin/rails db:prepare
+  # db:prepare does not create a missing NodeDB database.
+  ./bin/rails db:create
+  # db/schema.rb leaves out the row policy on rls_notes, so db:prepare must
+  # not load it. SCHEMA names the schema file, and no file named "none"
+  # exists. db:prepare then runs the migrations. It seeds a new database only.
+  # Production writes no schema dump. Another environment writes it to ./none.
+  SCHEMA=none ./bin/rails db:prepare
 fi
 
 exec "${@}"

@@ -2,8 +2,8 @@
 
 > ## ⚠️ ALPHA DEMO — DO NOT USE IN PRODUCTION
 >
-> Depends on `activerecord-nodedb-adapter` (**`0.1.0.alpha.26`**) and
-> `nodedb-ruby` (**`0.1.0.alpha.20`**), both **experimental and never
+> Depends on `activerecord-nodedb-adapter` (**`0.1.0.alpha.28`**) and
+> `nodedb-ruby` (**`0.1.0.alpha.21`**), both **experimental and never
 > tested in production**. This app exists solely as an end-to-end smoke
 > test for the adapter stack.
 >
@@ -80,9 +80,9 @@ Server info uses the full width under the same top bar. A view that fills
 | Ruby     | 4.0.1 (mise-managed) |
 | Rails    | 8.1.4.1 |
 | Puma     | 8.2.0 |
-| Adapter  | `activerecord-nodedb-adapter` 0.1.0.alpha.26 |
-| Core lib | `nodedb-ruby` 0.1.0.alpha.20 |
-| NodeDB   | **0.7.1, upstream `main` at `8fd197474` or newer** — local source build (`../nodedb`), pgwire `127.0.0.1:6432`, native `:6433` |
+| Adapter  | `activerecord-nodedb-adapter` 0.1.0.alpha.28 |
+| Core lib | `nodedb-ruby` 0.1.0.alpha.21 |
+| NodeDB   | **0.7.2, upstream `main` at `8cd9ba422` or newer** — local source build (`../nodedb`), pgwire `127.0.0.1:6432`, native `:6433` |
 | UI       | Basecoat 1.4.6, Tailwind CSS 4.3.5 (`tailwindcss-rails`), Tabler Icons 3.59.0, Turbo 8.0.23 and Stimulus (`importmap-rails`). Propshaft serves all of them from the app, with no CDN |
 
 ## Layout
@@ -105,7 +105,7 @@ nodedb-on-rails/
 
 ## Setup
 
-NodeDB **0.7.1, upstream `main` at `8fd197474` or newer**, must be
+NodeDB **0.7.2, upstream `main` at `8cd9ba422` or newer**, must be
 running. Until NodeDB 1.0, this app supports only the latest NodeDB
 build. NodeDB can change its on-disk format between builds, so start
 with a fresh data directory.
@@ -137,6 +137,34 @@ bundle exec rails server -p 3737 -b 127.0.0.1
 `bin/rails tailwindcss:build` after it, or restart the server.
 
 Visit <http://127.0.0.1:3737/>.
+
+### Rebuild the database
+
+NodeDB does not drop its built-in `default` database, so `db:reset` stops
+there. This sequence acts on the development database, which is `default`
+unless `NODEDB_DB` names another. The test environment uses the same database.
+The sequence drops every collection in it, including one that another app
+created, and builds this app's collections again. Stop at the first command
+that fails:
+
+```bash
+bundle exec ruby bin/rails runner 'ActiveRecord::Base.connection.execute("DROP CONTINUOUS AGGREGATE IF EXISTS metrics_hourly")'
+SKIP_TEST_DATABASE=1 bundle exec ruby bin/rails db:purge
+bundle exec ruby bin/setup
+bundle exec ruby bin/rails runner db/seeds.rb
+```
+
+- `db:purge` keeps the continuous aggregate, and `bin/setup` then skips its
+  migration. The first command drops the aggregate, so the migration runs.
+- The seed is required here. It creates the trigger and the schedule.
+- The procedures, the topic and the users `rls_alice` and `rls_bob` stay
+  through the purge. On a new database the seed creates them too.
+- Do not use `db:schema:load`, `db:setup` or `db:prepare` here. The first two
+  load `db/schema.rb`. `db:prepare` loads it into a new database, and builds
+  nothing after `db:purge`, which keeps the migration versions.
+  `db/schema.rb` leaves out the row policy on `rls_notes`, the continuous
+  aggregate, the change stream, the trigger, the procedures, the schedule and
+  the topic. Without the policy, `rls_bob` reads the notes of `rls_alice`.
 
 ### Transports: pgwire (default) vs native
 
