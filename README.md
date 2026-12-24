@@ -203,7 +203,6 @@ the active transport.
   stick on a descriptor anomaly, after which every `CREATE` / `DROP`
   fails with `metadata propose timed out`. Recovery is a fresh data
   dir plus `bin/setup` + seeds, so keep this demo on disposable data.
-  Details in the adapter's `docs/KNOWN_ISSUES.md`.
 - Dev and test environments share the bootstrapped database, named
   `default`.
 - Rapid one-off connections can hit transient
@@ -268,8 +267,11 @@ Rails app — and why.
 ### 1. `document_strict` engine instead of schemaless
 
 A bare `create_collection :articles` creates a schemaless document
-collection that **silently drops** unknown columns. Rows insert OK but
-`title` / `body` come back nil because they're not part of the schema.
+collection. NodeDB stores and returns every field, but it reports only `id`
+as a column. `Article.create!(title: ...)` then raises
+`ActiveModel::UnknownAttributeError` until the model declares the attribute.
+A `document_strict` collection declares its columns, so the model needs no
+`attribute` lines.
 
 Use the per-engine helper from `activerecord-nodedb-adapter`:
 
@@ -309,16 +311,18 @@ end
 
 `where(title: ...)`, conditional counts, grouped calculations, and
 AR's default `SELECT "articles".*` projection all behave normally.
-(No `SERIAL`/sequences upstream — text UUID PKs via `before_create`
-is the house pattern.)
+NodeDB has `SERIAL` keys and sequences. Text UUID PKs via `before_create`
+stay the house pattern. On `columnar`, `kv`, `spatial`, `timeseries` and
+`vector`, a `create` without an id raises, so the model must set the id there.
 
 ### 3. Schema migrations work via the adapter
 
 Rails normally tracks every applied migration's version in a
 `schema_migrations` table; in **development** AR's `check_pending!` hook
 runs on every request and raises `PendingMigrationError` if any
-migration in `db/migrate/` isn't recorded. NodeDB doesn't accept
-standard `CREATE TABLE`, so out of the box this hook 500s every page.
+migration in `db/migrate/` isn't recorded. The stock `postgresql` adapter
+cannot create that table on NodeDB. NodeDB accepts `CREATE TABLE`, but it
+rejects the `max_identifier_length` setting that Rails reads first.
 
 The adapter ships **NodeDB-aware** `SchemaMigration` and
 `InternalMetadata` subclasses that use
@@ -335,9 +339,10 @@ NodeDB-safe read/write shapes. Effect:
 ```bash
 mise x -- bundle exec ruby bin/setup
 # ==> Creating schema_migrations + ar_internal_metadata
-# ==> Running 001_create_articles.rb
+# ==> 001_create_articles.rb — migrate(:up)
 # ...
-# Done. Applied versions: ["001", "002", ..., "009"]
+# Done.
+#   versions:           ["001", "002", ...]
 ```
 
 After running `bin/setup`, every page in dev serves normally and
@@ -346,7 +351,7 @@ COLLECTIONS` lists it). To inspect manually:
 
 ```ruby
 ActiveRecord::Base.connection_pool.schema_migration.versions
-# => ["001", "002", ..., "009"]
+# => ["001", "002", ...]
 
 ActiveRecord::Base.connection_pool.internal_metadata[:environment]
 # => "development"
