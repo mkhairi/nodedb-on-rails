@@ -9,7 +9,7 @@ class KvSession < ApplicationRecord
   RATE_LIMIT  = 5
   RATE_WINDOW = 60 # seconds
 
-  # The read kv_get runs, shown on the key pane.
+  # A statement equal to the read kv_get runs, shown on the key pane.
   def self.kv_get_sql(key)
     "SELECT key, value FROM #{quoted_table_name} WHERE key = #{connection.quote(key)} LIMIT 1"
   end

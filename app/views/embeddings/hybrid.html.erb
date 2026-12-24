@@ -5,7 +5,7 @@
   <div class="mx-auto w-full max-w-3xl space-y-8 px-6 py-8" id="hybrid">
     <div class="space-y-3">
       <h2 class="text-2xl font-semibold tracking-tight text-balance">Article search that reads words and meaning</h2>
-      <p class="max-w-[65ch] leading-7">The words score each title with BM25, and the vector scores each article by distance. The <code>rrf_score</code> function fuses the two ranks in one query, so an article that ranks well on both tops the list. An article with no text match still appears, ranked on its vector alone. The topic is an undeclared field of the same schemaless document, so a plain <code>WHERE</code> narrows the fused list.</p>
+      <p class="max-w-[65ch] leading-7">The words score each title with BM25, and the vector scores each article by distance. The <code>rrf_score</code> function fuses the two ranks in one query, so an article that ranks well on both tops the list. An article with no text match still appears, ranked on its vector alone. The topic is a field of the same schemaless document. The collection does not declare it, and a plain <code>WHERE</code> still narrows the fused list.</p>
       <div class="flex flex-wrap gap-1">
         <% ["rrf_score", "bm25_score", "vector_distance", "CREATE FULLTEXT INDEX", "CREATE VECTOR INDEX", "schemaless collection"].each do |feature| %><span class="badge font-mono" data-variant="secondary"><%= feature %></span><% end %>
       </div>
@@ -35,12 +35,12 @@
           <thead><tr><th>#</th><th>Title</th><th class="@max-md:hidden">Topic</th><th class="text-end">Score</th><th>Signals</th></tr></thead>
           <tbody>
             <% @fused.each_with_index do |row, i| %>
-              <% ranks = { "text" => text_ids.index(row["id"]), "vector" => vector_ids.index(row["id"]) }.compact %>
+              <% ranks = { "text" => text_ids.index(row.id), "vector" => vector_ids.index(row.id) }.compact %>
               <tr>
                 <td class="text-muted-foreground"><%= i + 1 %></td>
-                <td class="whitespace-normal"><%= link_to row["title"].presence || "(untitled)", embedding_path(row["id"]), class: "underline underline-offset-4" %></td>
-                <td class="@max-md:hidden"><% if row["topic"].present? %><span class="badge" data-variant="outline"><%= row["topic"] %></span><% end %></td>
-                <td class="text-end font-mono text-xs tabular-nums"><%= score_meter(row["score"], @fused.map { |r| r["score"] }.max) %> <%= number_with_precision(row["score"], precision: 5) %></td>
+                <td class="whitespace-normal"><%= link_to row.title.presence || "(untitled)", embedding_path(row.id), class: "underline underline-offset-4" %></td>
+                <td class="@max-md:hidden"><% if row.topic.present? %><span class="badge" data-variant="outline"><%= row.topic %></span><% end %></td>
+                <td class="text-end font-mono text-xs tabular-nums"><%= score_meter(row.search_score, @fused.map(&:search_score).max) %> <%= number_with_precision(row.search_score, precision: 5) %></td>
                 <td><div class="flex flex-wrap gap-1"><% ranks.each do |signal, rank| %><span class="badge" data-variant="secondary"><%= signal %> #<%= rank + 1 %></span><% end %></div></td>
               </tr>
             <% end %>

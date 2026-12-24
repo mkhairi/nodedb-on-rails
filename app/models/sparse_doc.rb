@@ -3,16 +3,16 @@
 # integer dimension. `terms` holds the count of each vocabulary word in the
 # title and body, so a doc stores only the dimensions it uses.
 #
-# Writes are plain ActiveRecord: `terms` goes in as a literal such as
-# `{3: 1.0, 7: 2.0}`, and SELECT reads it back as the same text. Only
-# vocabulary dimensions and Ruby-formatted floats reach a sparse literal.
-#
-# `search` ranks with `sparse_score(...)`, the dot product of the two sparse
-# vectors. The score arrives as a String on pgwire and a Float on native, so
-# `search` casts it with `to_f`.
+# Writes are plain ActiveRecord: `terms` takes and returns a Hash such as
+# `{ 3 => 1.0, 7 => 2.0 }`. `nearest_sparse` ranks with `sparse_score(...)`,
+# the dot product of the two sparse vectors, in `search_score`.
 class SparseDoc < ApplicationRecord
+  include NodeDB::SparseVector
+
   self.table_name  = "sparse_docs"
   self.primary_key = "id"
+
+  sparse_vector_column :terms
 
   # Word => dimension. A word outside this list carries no weight.
   VOCABULARY = %w[
@@ -31,7 +31,7 @@ class SparseDoc < ApplicationRecord
   validates :title, presence: true, length: { maximum: TITLE_MAX }
   validates :body, length: { maximum: BODY_MAX }
 
-  before_validation { self.terms = self.class.literal(self.class.weights("#{title} #{body}")) }
+  before_validation { self.terms = self.class.weights("#{title} #{body}") }
 
   # Ten deterministic support articles. Ids start with sp_. Tests use t_sp_.
   SAMPLES = [
@@ -79,36 +79,9 @@ class SparseDoc < ApplicationRecord
       { weights: weights(words.join(" ")), ignored: words.reject { |word| VOCABULARY.key?(word) }.uniq }
     end
 
-    # A sparse literal such as `{3: 1.0, 7: 2.0}`, lowest dimension first.
-    # Integer() and Float() raise on anything else, so no text reaches it.
-    def literal(weights)
-      "{#{weights.sort.map { |dim, weight| "#{Integer(dim)}: #{Float(weight)}" }.join(', ')}}"
-    end
-
-    # { dimension => weight } read back from a stored literal.
-    def parse_literal(text)
-      text.to_s.scan(/(\d+):\s*([-+.\deE]+)/).to_h { |dim, weight| [ dim.to_i, weight.to_f ] }
-    end
-
     # The vocabulary words of a weight map, as "word x weight".
     def term_labels(weights)
       weights.sort.map { |dim, weight| "#{WORDS.fetch(dim, dim)} x #{weight.to_i == weight ? weight.to_i : weight}" }
-    end
-
-    # The query vector goes through `literal`, so only numbers reach the SQL.
-    def search_sql(weights, table: table_name, limit: SEARCH_LIMIT)
-      "SELECT id, title, sparse_score(terms, '#{literal(weights)}') AS score " \
-      "FROM #{collection_name(table)} ORDER BY score DESC LIMIT #{Integer(limit)}"
-    end
-
-    # Rows of { id:, title:, score: }, best score first, ties by id. A doc
-    # that shares no dimension with the query is not in the result. The read
-    # skips the query cache, so a repeat search after a raw write sees it.
-    def search(weights, table: table_name, limit: SEARCH_LIMIT)
-      sql = search_sql(weights, table: table, limit: limit)
-      connection.uncached { connection.select_rows(sql) }
-        .map { |id, title, score| { id: id, title: title, score: score.to_f } }
-        .sort_by { |row| [ -row[:score], row[:id].to_s ] }
     end
 
     # Every doc, read with LIST_SQL, sorted by id.
@@ -123,15 +96,6 @@ class SparseDoc < ApplicationRecord
         where(id: attrs[:id]).delete_all
         create!(attrs)
       end
-    end
-
-    private
-
-    # The name goes into the SQL text, so it is a lowercase identifier.
-    def collection_name(name)
-      raise ArgumentError, "invalid collection name: #{name.inspect}" unless name.to_s.match?(/\A[a-z][a-z0-9_]*\z/)
-
-      name
     end
   end
 end

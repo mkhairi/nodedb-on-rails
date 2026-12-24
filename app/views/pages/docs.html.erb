@@ -309,19 +309,29 @@ Embedding.search_vector(:embedding, [0.1, 0.2, 0.3], limit: 5)
         a vector index on the vector column.</p>
 <pre><code>create_fulltext_index "embeddings_title_ft", on: :embeddings, column: :title
 
-Embedding.hybrid_sql(vector: [0.2, 0.9, 0.2], text: "logging recovery", topic: "systems")
-# SELECT id, title, topic, rrf_score(vector_distance(embedding, ARRAY[0.2, 0.9, 0.2]), bm25_score(title, 'logging recovery'), 60, 60) AS score
-# FROM embeddings WHERE topic = 'systems' ORDER BY score DESC LIMIT 5</code></pre>
+class Embedding &lt; ApplicationRecord
+  include NodeDB::Vector
+  include NodeDB::FullTextSearch
+  include NodeDB::HybridSearch
+  vector_column :embedding, dim: 3
+  fts_column :title
+  attribute :title, :string
+  attribute :topic, :string
+end
+
+hits = Embedding.where(topic: "systems").hybrid_search("logging recovery", embedding: [0.2, 0.9, 0.2], limit: 5)
+hits.map { |article| [article.title, article.search_score] }</code></pre>
         <p>Use case: article search that reads words and meaning. A row that
         ranks well on both signals tops the list. A row with no text match
-        still appears, ranked on its vector alone. A <code>WHERE</code> on an
-        undeclared field such as <code>topic</code> narrows the fused list.</p>
+        still appears, ranked on its vector alone. A <code>where</code> on a
+        schemaless field such as <code>topic</code> narrows the fused list.
+        The search selects the attributes that the model declares.</p>
         <p class="text-muted-foreground text-sm mb-0">Quirks:
         <code>CREATE FULLTEXT INDEX</code> does not index rows that exist
         already, so only rows inserted after the index are text-searchable.
         <code>db/seeds.rb</code> deletes and re-inserts the samples to cover
-        them. <code>LIMIT</code> is required. Scores arrive as strings on
-        pgwire, so the model casts them with <code>to_f</code>.</p>
+        them. <code>limit:</code> is required. <code>search_score</code> is a
+        Float on both transports.</p>
       </section>
     </div>
 
@@ -362,7 +372,7 @@ GraphRag.query_param([0.9, 0.1, 0.1])  # $1: [0.9, 0.1, 0.1]</code></pre>
         only the dimensions a row uses. <code>sparse_score</code> ranks rows by
         the dot product of the stored vector and a query vector. Migration 016
         creates the collection. Writes are plain ActiveRecord, and the vector
-        goes in as a literal string.</p>
+        goes in as a Hash of dimension to weight.</p>
 <pre><code>create_document_strict :sparse_docs do |t|
   t.column :id,    "TEXT PRIMARY KEY"
   t.column :title, :text
@@ -370,23 +380,26 @@ GraphRag.query_param([0.9, 0.1, 0.1])  # $1: [0.9, 0.1, 0.1]</code></pre>
   t.column :terms, "SPARSEVECTOR"
 end
 
+class SparseDoc &lt; ApplicationRecord
+  include NodeDB::SparseVector
+  sparse_vector_column :terms
+end
+
 SparseDoc.create!(id: "sp_01", title: "Rust client quickstart", body: "...")
-# before_validation sets terms = "{0: 3.0, 6: 1.0}" from the vocabulary counts</code></pre>
+# before_validation sets terms = {0 =&gt; 3.0, 6 =&gt; 1.0} from the vocabulary counts</code></pre>
         <p>Use case: support-article search with weighted keywords. A fixed
         vocabulary maps a word to a dimension. Each doc stores the count of
         each vocabulary word in its title and body. The words a reader types
         become a query vector with weight 1.0 per occurrence, and unknown words
         are ignored.</p>
-<pre><code>SELECT id, title, sparse_score(terms, '{8: 1.0, 9: 1.0}') AS score
-FROM sparse_docs ORDER BY score DESC LIMIT 5
-SELECT * FROM sparse_docs</code></pre>
-        <p class="text-muted-foreground text-sm mb-0">Notes: the score
-        arrives as a string on pgwire and a float on native, so the model casts
-        it with <code>to_f</code>. A row that shares no
-        dimension with the query is not in the result. A query literal of
-        <code>{}</code> returns no rows, and a malformed literal raises
-        <code>invalid sparse vector literal</code>. <code>SELECT *</code> reads
-        <code>terms</code> back as text such as <code>{3: 1.0, 7: 2.0}</code>.
+<pre><code>hits = SparseDoc.nearest_sparse(:terms, {8 =&gt; 1.0, 9 =&gt; 1.0}, limit: 5)
+hits.map { |doc| [doc.title, doc.search_score] }</code></pre>
+        <p class="text-muted-foreground text-sm mb-0">Notes:
+        <code>search_score</code> is a Float on both transports. A row that
+        shares no dimension with the query is not in the result. An empty query
+        raises <code>ArgumentError</code>, and so does a value that is not a
+        sparse vector. NodeDB stores <code>terms</code> as text such as
+        <code>{3: 1.0, 7: 2.0}</code>, and the model reads it as a Hash.
         <code>UPDATE</code> and <code>DELETE</code> re-index the row.</p>
       </section>
     </div>

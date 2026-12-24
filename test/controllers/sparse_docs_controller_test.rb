@@ -20,22 +20,24 @@ class SparseDocsControllerTest < ActionDispatch::IntegrationTest
     SparseDoc.create!(id: id, title: title, body: body)
   end
 
+  # The search the page runs.
+  def search(weights, limit: SparseDoc::SEARCH_LIMIT)
+    SparseDoc.nearest_sparse(:terms, weights, limit: limit)
+  end
+
+  def literal(weights) = SparseDoc.type_for_attribute(:terms).serialize(weights)
+
   test "GET /sparse_docs lists the docs beside the use case and the default search" do
     get sparse_docs_path
     assert_split detail: /Use case/
     weights = SparseDoc.parse_query(SparseDocsController::DEFAULT_QUERY)[:weights]
-    assert_select "#search pre code", text: SparseDoc.search_sql(weights)
+    assert_select "#search pre code", text: search(weights).to_sql
     assert_select "#list-pane .query-line code", text: SparseDoc::LIST_SQL
-    assert_select "#query-vector code", text: SparseDoc.literal(weights)
+    assert_select "#query-vector code", text: literal(weights)
     assert_select "#search tbody a[href^='/sparse_docs/']"
     assert_select "#list-pane > div a[data-turbo-frame=detail]", SparseDoc.count
     assert_select "#vocabulary .badge", count: SparseDoc::VOCABULARY.size
     refute_select ".alert"
-  end
-
-  test "the search is one top-level SELECT ordered by the score" do
-    assert_equal "SELECT id, title, sparse_score(terms, '{0: 1.0}') AS score FROM sparse_docs ORDER BY score DESC LIMIT 5",
-                 SparseDoc.search_sql({ 0 => 1.0 })
   end
 
   test "a query ranks docs by dot product and lists the unknown words" do
@@ -46,8 +48,9 @@ class SparseDocsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     # backup appears twice in the query, so its weight is 2.0.
     weights = { SparseDoc::VOCABULARY["backup"] => 2.0, SparseDoc::VOCABULARY["security"] => 1.0 }
-    assert_select "#query-vector code", text: SparseDoc.literal(weights)
-    assert_includes response.body, CGI.escapeHTML(SparseDoc.search_sql(weights))
+    assert_select "#query-vector code", text: literal(weights)
+    assert_includes response.body, CGI.escapeHTML(search(weights).to_sql)
+    assert_match(/ ORDER BY sparse_score\("terms", '\{9: 2\.0, 12: 1\.0\}'\) DESC LIMIT 5\z/, search(weights).to_sql)
     # An unknown word is listed once, however often it appears.
     assert_equal 1, css_select("#ignored-words").first.text.scan("zzqword").size
 
@@ -60,10 +63,10 @@ class SparseDocsControllerTest < ActionDispatch::IntegrationTest
     assert_equal %w[18.0 18.0], bars.first(2).map { |bar| bar["max"] }
     assert_equal %w[18.0 13.0], bars.first(2).map { |bar| bar["value"] }
 
-    hits = SparseDoc.search(weights).select { |hit| @ids.include?(hit[:id]) }
-    assert_equal [ strong.id, weak.id ], hits.map { |hit| hit[:id] }
-    assert_in_delta 18.0, hits[0][:score], 1e-6
-    assert_in_delta 13.0, hits[1][:score], 1e-6
+    hits = search(weights).select { |hit| @ids.include?(hit.id) }
+    assert_equal [ strong.id, weak.id ], hits.map(&:id)
+    assert_in_delta 18.0, hits[0].search_score, 1e-6
+    assert_in_delta 13.0, hits[1].search_score, 1e-6
   end
 
   test "a blank query or one with no vocabulary word runs no search" do
@@ -72,14 +75,14 @@ class SparseDocsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#use-case pre code", count: 0
     assert_select "#search-hint"
     assert_select "#search table", count: 0
-    refute_includes response.body, "sparse_score(terms"
+    assert_select "#search pre", 0
 
     get sparse_docs_path, params: { q: "hello' OR '1'='1" }
     assert_response :success
     assert_select "#use-case pre code", count: 0
     assert_select "#search-hint"
     assert_select "#ignored-words", text: /hello/
-    refute_includes response.body, "sparse_score(terms"
+    assert_select "#search pre", 0
     refute_select ".alert"
   end
 
@@ -94,8 +97,8 @@ class SparseDocsControllerTest < ActionDispatch::IntegrationTest
     assert_split detail: /Doc added/
     assert_select "#{row(sparse_doc_path(doc))}[aria-current=page]", 1
     # The terms param is ignored: the model counts the vocabulary words.
-    assert_equal "{0: 1.0, 11: 2.0}", doc.terms
-    assert_select "#terms code", text: doc.terms
+    assert_equal({ 0 => 1.0, 11 => 2.0 }, doc.terms)
+    assert_select "#terms code", text: "{0: 1.0, 11: 2.0}"
     assert_select "#terms .badge", text: "cache x 2"
     assert_select "#detail form[data-turbo-frame=_top][data-turbo-confirm] button", text: "Delete"
 
@@ -133,27 +136,24 @@ class SparseDocsControllerTest < ActionDispatch::IntegrationTest
     doc = create_doc("t_sp_update", "graph")
     graph = { SparseDoc::VOCABULARY["graph"] => 1.0 }
     sync  = { SparseDoc::VOCABULARY["sync"] => 1.0 }
-    assert_includes SparseDoc.search(graph, limit: 50).map { |hit| hit[:id] }, doc.id
+    assert_includes search(graph, limit: 50).map(&:id), doc.id
 
     doc.update!(body: "sync sync")
-    assert_equal "{15: 2.0}", SparseDoc.find(doc.id).terms
-    refute_includes SparseDoc.search(graph, limit: 50).map { |hit| hit[:id] }, doc.id
-    assert_includes SparseDoc.search(sync, limit: 50).map { |hit| hit[:id] }, doc.id
+    assert_equal({ 15 => 2.0 }, SparseDoc.find(doc.id).terms)
+    refute_includes search(graph, limit: 50).map(&:id), doc.id
+    assert_includes search(sync, limit: 50).map(&:id), doc.id
 
     plain = create_doc("t_sp_plain", "nothing from the list")
-    assert_equal "{}", SparseDoc.find(plain.id).terms
+    assert_equal({}, SparseDoc.find(plain.id).terms)
   end
 
-  test "the model parses a query into vocabulary weights and builds a numeric literal" do
+  test "the model parses a query into vocabulary weights" do
     parsed = SparseDoc.parse_query("Rust, rust; CACHE! foo'bar rust")
     assert_equal({ 0 => 3.0, 11 => 1.0 }, parsed[:weights])
     assert_equal %w[foo bar], parsed[:ignored]
-    assert_equal "{0: 3.0, 11: 1.0}", SparseDoc.literal(parsed[:weights])
-    assert_equal({ 0 => 3.0, 11 => 1.0 }, SparseDoc.parse_literal("{0: 3.0, 11: 1.0}"))
     assert_equal [ "rust x 3", "cache x 1" ], SparseDoc.term_labels(parsed[:weights])
 
-    assert_raises(ArgumentError) { SparseDoc.literal({ "1; DROP" => 1.0 }) }
-    assert_raises(ArgumentError) { SparseDoc.search_sql({ 0 => 1.0 }, table: "x; DROP") }
+    assert_raises(ArgumentError) { search({ "1; DROP" => 1.0 }) }
 
     # The query is capped at 200 characters: 40 copies of "rust ".
     assert_equal({ 0 => 40.0 }, SparseDoc.parse_query("rust " * 100)[:weights])

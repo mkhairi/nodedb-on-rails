@@ -10,7 +10,7 @@ class FileBlob < ApplicationRecord
     kv_set(id, Base64.strict_encode64(binary))
   end
 
-  # The statement behind `read`, for display.
+  # A statement equal to the one behind `read`, for display.
   def self.read_sql(id)
     "SELECT key, value FROM #{table_name} WHERE key = #{connection.quote(id)} LIMIT 1"
   end

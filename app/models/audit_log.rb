@@ -20,8 +20,8 @@ class AuditLog < ApplicationRecord
     create!(attrs)
   end
 
-  # The statements behind AuditLog.as_of(time) and AuditLog.history(id),
-  # built here so the page prints them.
+  # Statements equal to those behind AuditLog.as_of(time) and
+  # AuditLog.history(id), built here so the page prints them.
   def self.as_of_sql(ms)
     "SELECT * FROM #{table_name} AS OF SYSTEM TIME #{Integer(ms)}"
   end

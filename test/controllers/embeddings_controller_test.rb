@@ -224,7 +224,7 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#vector-only"
     assert_split detail: /Article search that reads words and meaning/
     assert_select "#hybrid pre code", 2
-    assert_select "#detail .query-line code", text: Embedding.hybrid_sql(vector: [ 0.2, 0.9, 0.2 ], text: "logging recovery")
+    assert_select "#detail .query-line code", text: Embedding.hybrid_search("logging recovery", embedding: [ 0.2, 0.9, 0.2 ], limit: 5).to_sql
     assert_select "#list-pane [aria-current=page]", count: 1, text: "Hybrid search"
     assert_select "#detail header[data-open] a[data-split-close=esc][href=?]", embeddings_path, 1
     refute_select ".alert"
@@ -261,13 +261,13 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#fused td .badge", text: "product", minimum: 1
     assert_select "#fused td .badge", text: "systems", count: 0
     assert_select "select[name=topic] option[selected]", text: "product"
-    assert_includes response.body, CGI.escapeHTML(Embedding.hybrid_sql(vector: [ 0.2, 0.9, 0.2 ], text: "logging recovery", topic: "product"))
+    assert_select "#detail .query-line code", text: Embedding.where(topic: "product").hybrid_search("logging recovery", embedding: [ 0.2, 0.9, 0.2 ], limit: 5).to_sql
   end
 
   test "GET /embeddings/hybrid ignores a topic outside the known topics" do
     get hybrid_embeddings_path, params: { topic: "x' OR '1'='1" }
     assert_response :success
-    refute_includes response.body, "WHERE topic"
+    assert_select "#detail .query-line code", text: Embedding.hybrid_search("logging recovery", embedding: [ 0.2, 0.9, 0.2 ], limit: 5).to_sql
     refute_select ".alert"
   end
 

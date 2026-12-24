@@ -2,8 +2,8 @@
 
 > ## ⚠️ ALPHA DEMO — DO NOT USE IN PRODUCTION
 >
-> Depends on `activerecord-nodedb-adapter` (**`0.1.0.alpha.32`**) and
-> `nodedb-ruby` (**`0.1.0.alpha.22`**), both **experimental and never
+> Depends on `activerecord-nodedb-adapter` (**`0.1.0.alpha.33`**) and
+> `nodedb-ruby` (**`0.1.0.alpha.23`**), both **experimental and never
 > tested in production**. This app exists solely as an end-to-end smoke
 > test for the adapter stack.
 >
@@ -35,10 +35,10 @@ over both the pgwire and native transports.
 | `/metrics/hourly` | continuous aggregate — `metrics_hourly`, an hourly rollup of `metrics` the server folds each minute (`CREATE CONTINUOUS AGGREGATE ... WITH (refresh_interval = '1m')`). Charted per host beside the raw `time_bucket` scan, with the server state from `SHOW CONTINUOUS AGGREGATES` and a Refresh button |
 | `/page_views` | columnar engine. Use case: a web analytics rollup with `GROUP BY`, `COUNT` / `SUM` / `AVG`, `MIN` / `MAX` and a filtered scan. Each path opens its load time per country and device. The use case pane draws a load time histogram with p50 and p95, and views per country as bars that narrow the list |
 | `/elevation_grids` | array engine (`create_array`, `ARRAY_SLICE`, `ARRAY_AGG`), reads and writes in raw SQL because the adapter has no helper for them. Use case: a terrain survey grid with window reads, per-lat and per-lon aggregates and upsert by coordinates. Each lat row opens its height profile and its cells |
-| `/embeddings` | vector search (`NodeDB::Vector`). Use case: an article catalog with an undeclared `topic` field on a schemaless collection |
+| `/embeddings` | vector search (`NodeDB::Vector`). Use case: an article catalog on a schemaless collection, which does not declare the `topic` field |
 | `/embeddings/graphrag` | GraphRAG: one `GRAPH RAG FUSION` statement fuses the vector seeds, a walk along their `cites` edges, and a BM25 leg on the title |
-| `/embeddings/hybrid` | hybrid search: `bm25_score` and `vector_distance` ranks fused with `rrf_score`. Use case: article search that reads words and meaning |
-| `/sparse_docs` | sparse vector search: a `SPARSEVECTOR` column ranked by `sparse_score` dot product, plain AR writes. Use case: support-article search with weighted keywords from a fixed vocabulary |
+| `/embeddings/hybrid` | hybrid search (`NodeDB::HybridSearch`): `bm25_score` and `vector_distance` ranks fused with `rrf_score`. Use case: article search that reads words and meaning |
+| `/sparse_docs` | sparse vector search (`NodeDB::SparseVector`): a `SPARSEVECTOR` column ranked by `sparse_score` dot product, plain AR writes. Use case: support-article search with weighted keywords from a fixed vocabulary |
 | `/crdt_notes` | CRDT collection (`WITH (crdt='true')`), plain AR writes keyed by id, `crdt_state` snapshot size per note. Use case: field notes a survey crew edits, one field per write |
 | `/order_feed` | change stream with three consumer groups (`CREATE CHANGE STREAM`, `SELECT * FROM STREAM`, `COMMIT OFFSET`), raw SQL because the gems have no helper for it. Use case: one order reaches a kitchen, a courier and a billing desk, and a crash redelivers events without a second receipt. A small chart per station samples its waiting events every 2 s and on each page load. Each order opens its path through the three stations |
 | `/kv_sessions` | KV engine (`NodeDB::KV`). Use case: sessions with a TTL, a `KV_INCR` counter and `RATE_CHECK` rate limits. Each key opens its value, an overwrite form and Delete. The API budget shows one slot per call and a countdown to the reset. A burst of 10 calls draws allowed and refused squares. A key's pane reads it over pgwire, native, RESP and HTTP side by side, each on its own connection |
@@ -80,8 +80,8 @@ Server info uses the full width under the same top bar. A view that fills
 | Ruby     | 4.0.10 (mise-managed) |
 | Rails    | 8.1.4.1 |
 | Puma     | 8.2.0 |
-| Adapter  | `activerecord-nodedb-adapter` 0.1.0.alpha.32 |
-| Core lib | `nodedb-ruby` 0.1.0.alpha.22 |
+| Adapter  | `activerecord-nodedb-adapter` 0.1.0.alpha.33 |
+| Core lib | `nodedb-ruby` 0.1.0.alpha.23 |
 | NodeDB   | **0.7.2, upstream `main` at `6dc90172e` or newer** — local source build (`../nodedb`), pgwire `127.0.0.1:6432`, native `:6433` |
 | UI       | Basecoat 1.4.6, Tailwind CSS 4.3.5 (`tailwindcss-rails`), Tabler Icons 3.59.0, Turbo 8.0.23 and Stimulus (`importmap-rails`). Propshaft serves all of them from the app, with no CDN |
 
@@ -391,12 +391,12 @@ when it is set, both transports use that one port. With a `Gemfile.local` presen
 
 Verified against upstream `main`, both transports. `feature_smoke`,
 `rails test`, the system tests and the adapter suite were run on `6dc90172e`
-(2026-12-24), the CRUD walkthrough on 2026-07-05:
+(2026-12-25), the CRUD walkthrough on 2026-07-05:
 
 - `scripts/feature_smoke.rb` — **99/99** over pgwire, **99/99** over native
   (every engine end-to-end, including the tenants isolation proof)
-- `rails test` — **417 runs, 0 failures, 0 skips** on both transports
+- `rails test` — **416 runs, 0 failures, 0 skips** on both transports
 - `rails test:system` — **62 runs, 0 failures, 0 skips** over pgwire, headless
   Chrome 158
-- Adapter RSpec suite — **437 examples, 0 failures**
+- Adapter RSpec suite — **691 examples, 0 failures**
 - CRUD walkthrough — all 7 REST verbs pass against a live NodeDB build

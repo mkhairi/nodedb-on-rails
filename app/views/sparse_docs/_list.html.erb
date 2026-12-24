@@ -6,7 +6,7 @@
   <% @docs.each do |doc| %>
     <%= render "shared/row", href: sparse_doc_path(doc), current: doc.id == @doc&.id,
           icon: tag.i(class: "ti ti-file-text shrink-0 text-muted-foreground group-aria-[current=page]:text-foreground", "aria-hidden": true),
-          title: doc.title.presence || "(no title)", excerpt: doc.body, meta: doc.terms %>
+          title: doc.title.presence || "(no title)", excerpt: doc.body, meta: doc.terms_before_type_cast %>
   <% end %>
   <% if @docs.empty? %>
     <div class="space-y-3 px-3 py-6 text-sm">
