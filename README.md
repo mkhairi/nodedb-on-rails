@@ -2,7 +2,7 @@
 
 > ## ⚠️ ALPHA DEMO — DO NOT USE IN PRODUCTION
 >
-> Depends on `activerecord-nodedb-adapter` (**`0.1.0.alpha.31`**) and
+> Depends on `activerecord-nodedb-adapter` (**`0.1.0.alpha.32`**) and
 > `nodedb-ruby` (**`0.1.0.alpha.22`**), both **experimental and never
 > tested in production**. This app exists solely as an end-to-end smoke
 > test for the adapter stack.
@@ -80,7 +80,7 @@ Server info uses the full width under the same top bar. A view that fills
 | Ruby     | 4.0.10 (mise-managed) |
 | Rails    | 8.1.4.1 |
 | Puma     | 8.2.0 |
-| Adapter  | `activerecord-nodedb-adapter` 0.1.0.alpha.31 |
+| Adapter  | `activerecord-nodedb-adapter` 0.1.0.alpha.32 |
 | Core lib | `nodedb-ruby` 0.1.0.alpha.22 |
 | NodeDB   | **0.7.2, upstream `main` at `6dc90172e` or newer** — local source build (`../nodedb`), pgwire `127.0.0.1:6432`, native `:6433` |
 | UI       | Basecoat 1.4.6, Tailwind CSS 4.3.5 (`tailwindcss-rails`), Tabler Icons 3.59.0, Turbo 8.0.23 and Stimulus (`importmap-rails`). Propshaft serves all of them from the app, with no CDN |
@@ -385,14 +385,13 @@ when it is set, both transports use that one port. With a `Gemfile.local` presen
 `Gemfile.local.lock`.
 
 Verified against upstream `main`, both transports. `feature_smoke`,
-`rails test` and the adapter suite were run on `6dc90172e` (2026-12-24), the
-system tests on `c813428a0` (2026-12-24), the CRUD walkthrough on
-2026-07-05:
+`rails test`, the system tests and the adapter suite were run on `6dc90172e`
+(2026-12-24), the CRUD walkthrough on 2026-07-05:
 
 - `scripts/feature_smoke.rb` — **99/99** over pgwire, **99/99** over native
   (every engine end-to-end, including the tenants isolation proof)
 - `rails test` — **417 runs, 0 failures, 0 skips** on both transports
 - `rails test:system` — **62 runs, 0 failures, 0 skips** over pgwire, headless
   Chrome 158
-- Adapter RSpec suite — **425 examples, 0 failures**
+- Adapter RSpec suite — **437 examples, 0 failures**
 - CRUD walkthrough — all 7 REST verbs pass against a live NodeDB build
