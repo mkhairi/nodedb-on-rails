@@ -32,7 +32,8 @@
     <div class="card" id="setup">
       <header><h2>Setup</h2></header>
       <section>
-        <p>NodeDB must be running locally (pgwire <code>:6432</code>). The app
+        <p>NodeDB 0.7.2, upstream <code>main</code> at <code>c813428a0</code> or
+        newer, must be running locally (pgwire <code>:6432</code>). The app
         reads the auto-generated superuser password from
         <code>~/.local/share/nodedb/.superuser_password</code>.</p>
 <pre><code>bundle install
@@ -334,18 +335,19 @@ Embedding.hybrid_sql(vector: [0.2, 0.9, 0.2], text: "logging recovery", topic: "
         fuses the three. The articles live in the same <code>embeddings</code>
         collection as their <code>cites</code> edges, inserted with
         <code>GRAPH INSERT EDGE</code>.</p>
-<pre><code>GraphRag.fusion_sql(vector: [0.9, 0.1, 0.1], depth: 1, text: "retrieval")
-# GRAPH RAG FUSION ON embeddings QUERY ARRAY[0.9, 0.1, 0.1] VECTOR_FIELD 'embedding'
+<pre><code>GraphRag.fusion_sql(depth: 1, text: "retrieval")
+# GRAPH RAG FUSION ON embeddings QUERY $1 VECTOR_FIELD 'embedding'
 #   VECTOR_TOP_K 3 BM25 'retrieval' ON 'title' EXPANSION_DEPTH 1 EDGE_LABEL 'cites'
-#   DIRECTION both FINAL_TOP_K 8 MAX_VISITED 200</code></pre>
+#   DIRECTION both FINAL_TOP_K 8 MAX_VISITED 200
+GraphRag.query_param([0.9, 0.1, 0.1])  # $1: [0.9, 0.1, 0.1]</code></pre>
         <p>Each row returns <code>node_id</code>, <code>rrf_score</code>,
         <code>vector_rank</code>, <code>vector_distance</code> and
         <code>hop_distance</code>. No column gives the text rank. A row with
         neither a vector rank nor a hop came from the text leg alone.</p>
         <p class="text-muted-foreground text-sm mb-0">Quirks:
-        <code>docs/graph.md</code> does not list the <code>BM25</code> clause.
-        With it, <code>RRF_K</code> takes three values. <code>QUERY</code>
-        takes an <code>ARRAY[...]</code> literal, not a bound parameter.
+        with the <code>BM25</code> clause, <code>RRF_K</code> takes three
+        values. <code>QUERY</code> takes an <code>ARRAY[...]</code> literal or
+        a bound parameter.
         <code>vector_rank</code> starts at 0. A seed with no edge gets no
         <code>hop_distance</code> and no graph term. A row delete
         removes the edges into the row, so <code>db/seeds.rb</code> inserts the
@@ -614,8 +616,8 @@ AuditLog.as_of(1.hour.ago) # rows current at that instant</code></pre>
         <code>VERIFY AUDIT CHAIN</code> checks the whole chain.
         <code>VERIFY_AUDIT_CHAIN(n, n)</code> returns the server's hash of entry
         n as <code>last_hash</code>, and the page compares it with the
-        <code>prev_hash</code> of entry n + 1. A range with no entries also
-        reports <code>valid</code>, so a link passes only with one entry
+        <code>prev_hash</code> of entry n + 1. A range with no entries is
+        not <code>valid</code>. A link passes only with one entry
         checked. Only a superuser can read the log or run a check.</p>
       </section>
     </div>

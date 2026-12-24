@@ -2,7 +2,7 @@
 
 > ## ⚠️ ALPHA DEMO — DO NOT USE IN PRODUCTION
 >
-> Depends on `activerecord-nodedb-adapter` (**`0.1.0.alpha.29`**) and
+> Depends on `activerecord-nodedb-adapter` (**`0.1.0.alpha.30`**) and
 > `nodedb-ruby` (**`0.1.0.alpha.21`**), both **experimental and never
 > tested in production**. This app exists solely as an end-to-end smoke
 > test for the adapter stack.
@@ -48,7 +48,7 @@ over both the pgwire and native transports.
 | `/tenants` | multi-tenancy — tenant provisioning + per-connection isolation playground. Each listed tenant has a bar of its requests |
 | `/rls` | row-level security — one shared `rls_notes` collection, a policy `owner = $auth.username`, a toolbar user switcher. Each demo user reads only their own rows; the App view is the superuser and sees all |
 | `/typeguards` | schema graduation — a schemaless `profiles` collection with a typeguard (types, REQUIRED, CHECK, DEFAULT). Graduate runs `CONVERT COLLECTION ... TO document_strict`; Reset recreates the schemaless collection |
-| `/procedures` | procedures & triggers — `CALL move_stock` checks the source bin and refuses an overdraw with `RAISE EXCEPTION`. `CALL receive_pallets` adds stock in a `FOR` loop. An `ASYNC` trigger writes a `stock_moves` audit row for each changed row. User-defined functions are left out: NodeDB stores them but no call resolves ([#130](https://github.com/mkhairi/nodedb-on-rails/issues/130)) |
+| `/procedures` | procedures & triggers — `CALL move_stock` checks the source bin and refuses an overdraw with `RAISE EXCEPTION`. `CALL receive_pallets` adds stock in a `FOR` loop. An `ASYNC` trigger writes a `stock_moves` audit row for each changed row. |
 | `/pickups` | spatial heat map — 400 taxi pickups in a spatial collection with `GEOMETRY SPATIAL_INDEX`. Draw an area on the MapLibre map, or pick a preset, and `ST_Within` returns the pickups inside it through the R*-tree. The heat layer groups by `h3_latlngtocell`, and `geo_h3_to_boundary` gives each hexagon. Use case: fleet demand by area |
 | `/topics` | topics & cron — order events on a durable topic. `PUBLISH TO` appends a message, and two consumer groups read it with `SELECT * FROM TOPIC ... CONSUMER GROUP`. Each group commits its own offset with `COMMIT OFFSET`, so a message billing has handled still waits for audit. A `CREATE SCHEDULE ... CRON` job writes a heartbeat row each minute |
 | `/server_info` | connection, adapter, migrations, collections with a bar of rows each, ops `SHOW` commands. On request, the newest 10 entries of the hash-chained audit log: the server recomputes each entry's hash with `VERIFY_AUDIT_CHAIN(n, n)`, and the page compares it with the next entry's `prev_hash` |
@@ -80,9 +80,9 @@ Server info uses the full width under the same top bar. A view that fills
 | Ruby     | 4.0.10 (mise-managed) |
 | Rails    | 8.1.4.1 |
 | Puma     | 8.2.0 |
-| Adapter  | `activerecord-nodedb-adapter` 0.1.0.alpha.29 |
+| Adapter  | `activerecord-nodedb-adapter` 0.1.0.alpha.30 |
 | Core lib | `nodedb-ruby` 0.1.0.alpha.21 |
-| NodeDB   | **0.7.2, upstream `main` at `8cd9ba422` or newer** — local source build (`../nodedb`), pgwire `127.0.0.1:6432`, native `:6433` |
+| NodeDB   | **0.7.2, upstream `main` at `c813428a0` or newer** — local source build (`../nodedb`), pgwire `127.0.0.1:6432`, native `:6433` |
 | UI       | Basecoat 1.4.6, Tailwind CSS 4.3.5 (`tailwindcss-rails`), Tabler Icons 3.59.0, Turbo 8.0.23 and Stimulus (`importmap-rails`). Propshaft serves all of them from the app, with no CDN |
 
 ## Layout
@@ -105,7 +105,7 @@ nodedb-on-rails/
 
 ## Setup
 
-NodeDB **0.7.2, upstream `main` at `8cd9ba422` or newer**, must be
+NodeDB **0.7.2, upstream `main` at `c813428a0` or newer**, must be
 running. Until NodeDB 1.0, this app supports only the latest NodeDB
 build. NodeDB can change its on-disk format between builds, so start
 with a fresh data directory.
@@ -189,9 +189,9 @@ bundle exec ruby bin/setup
 NODEDB_TRANSPORT=native bundle exec rails server -p 3737 -b 127.0.0.1
 ```
 
-The native transport matches pgwire on `1cc7e23d5` (retested
-2026-12-20): `feature_smoke` passes 99/99 and the minitest suite is green
-on both legs (`rake test:both_transports`). pgwire remains the
+The native transport matches pgwire on `c813428a0` (retested
+2026-12-24): `feature_smoke` passes 99/99 and the minitest suite has no
+failure on both legs (`rails test`, see *Test results*). pgwire remains the
 documented primary transport — the hand-rolled native client will be
 replaced by NodeDB's official SDK once one ships. `/server_info` shows
 the active transport.
@@ -384,12 +384,16 @@ only, because the tests need a NodeDB server. Leave `NODEDB_PORT` unset:
 when it is set, both transports use that one port. With a `Gemfile.local` present, `bin/ci` tests
 `Gemfile.local.lock`.
 
-Verified against upstream `main`, both transports. The first four lines
-were run on `1cc7e23d5` (2026-12-20), the last on 2026-07-05:
+Verified against upstream `main`, both transports. The first three lines
+were run on `c813428a0` (2026-12-24), the adapter suite on `1cc7e23d5`
+(2026-12-20), the last on 2026-07-05:
 
 - `scripts/feature_smoke.rb` — **99/99** over pgwire, **99/99** over native
   (every engine end-to-end, including the tenants isolation proof)
-- `rake test:both_transports` — **408 runs, 0 failures, 0 skips** on both legs
+- `rails test` — **417 runs, 0 failures, 0 skips** on both transports.
+  A run can end with one error, `DELETE response is missing its affected
+  count`, on `/topics`: NodeDB raises it when a `DELETE` meets an `INSERT`
+  on the same collection
 - `rails test:system` — **62 runs, 0 failures, 0 skips** over pgwire, headless
   Chrome 158
 - Adapter RSpec suite — **253 examples, 0 failures**

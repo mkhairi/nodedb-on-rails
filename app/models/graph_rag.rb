@@ -1,8 +1,7 @@
 # GraphRAG over the article catalog in `embeddings`. One GRAPH RAG FUSION
 # statement fuses up to three sources by RRF: the nearest articles by
 # vector (the seeds), a walk along their `cites` edges, and BM25 on the
-# title. docs/graph.md does not list the BM25 clause. The server source
-# and the probes on f57f91b6f and 1cc7e23d5 show it.
+# title.
 class GraphRag
   LABEL = "cites".freeze
   SEEDS = 3
@@ -26,23 +25,26 @@ class GraphRag
   end
 
   class << self
-    # QUERY takes an ARRAY literal only, not a bound parameter. A blank
-    # text leaves the BM25 clause out.
-    def fusion_sql(vector:, depth:, text: nil)
+    # QUERY takes the vector as $1, see query_param. A blank text leaves the
+    # BM25 clause out.
+    def fusion_sql(depth:, text: nil)
       depth = Integer(depth)
       raise ArgumentError, "depth must be one of #{DEPTHS.join(', ')}" unless DEPTHS.include?(depth)
 
       bm25 = text.present? ? "BM25 #{connection.quote(text)} ON 'title' " : ""
-      "GRAPH RAG FUSION ON embeddings QUERY ARRAY[#{vector.map { |v| Float(v) }.join(', ')}] " \
+      "GRAPH RAG FUSION ON embeddings QUERY $1 " \
         "VECTOR_FIELD 'embedding' VECTOR_TOP_K #{SEEDS} #{bm25}EXPANSION_DEPTH #{depth} " \
         "EDGE_LABEL '#{LABEL}' DIRECTION both FINAL_TOP_K #{FINAL} MAX_VISITED #{MAX_VISITED}"
     end
+
+    # The value of $1, as text. The bracket form works on pgwire and native.
+    def query_param(vector) = "[#{vector.map { |v| Float(v) }.join(', ')}]"
 
     # The fused hits in the server's order. A second statement reads the
     # title and topic of each id.
     def search(vector:, depth:, text: nil)
       connection.uncached do
-        rows = connection.select_all(fusion_sql(vector:, depth:, text:)).to_a
+        rows = connection.select_all(fusion_sql(depth:, text:), "GraphRAG", [ query_param(vector) ]).to_a
         ids = rows.map { |row| row["node_id"].to_s }
         docs = ids.empty? ? {} : connection.select_all("SELECT id, title, topic FROM embeddings WHERE id IN (#{quoted(ids)})").index_by { |doc| doc["id"] }
         rows.map { |row| hit(row, docs[row["node_id"].to_s]) }

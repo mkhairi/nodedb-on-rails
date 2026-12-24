@@ -200,7 +200,8 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#graphrag tbody tr", minimum: 4
     assert_select "#graphrag tbody td", text: "hop 1", minimum: 1
     assert_select "#graphrag tbody td", text: "text", minimum: 1
-    assert_select "#detail .query-line code", text: GraphRag.fusion_sql(vector: [ 0.9, 0.1, 0.1 ], depth: 1, text: "retrieval")
+    assert_select "#detail .query-line code", text: GraphRag.fusion_sql(depth: 1, text: "retrieval")
+    assert_select "#graphrag pre code", text: /QUERY \$1 .*\$1 = '\[0\.9, 0\.1, 0\.1\]'/m
 
     get graphrag_embeddings_path, params: { q: "" }
     assert_select "#graphrag tbody td", text: "text", count: 0

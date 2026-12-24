@@ -28,11 +28,11 @@ class PageViewsControllerTest < ActionDispatch::IntegrationTest
     assert_operator counts[1], :>=, 2
     assert_select "#latency [data-bucket]", counts.size
     assert_select "#latency [data-bucket='1'][title=?]", "100 to under 200 ms: #{counts[1]} views"
-    [ PageView.latency_histogram_sql, PageView.percentile_sql(0.5), PageView.percentile_sql(0.95) ].each do |sql|
+    [ PageView.latency_histogram_sql, PageView.percentiles_sql ].each do |sql|
       assert_includes response.body, CGI.escapeHTML(sql)
     end
-    # One query per percentile, so the two marks differ.
-    p50, p95 = [ 0.5, 0.95 ].map { |q| PageView.percentile(q) }
+    # One SELECT holds both percentiles, and the two marks differ.
+    p50, p95 = PageView.percentiles
     assert_operator p50, :<, p95
     assert_select "#latency [data-percentile=p50]", text: /p50 #{p50.round} ms/
     assert_select "#latency [data-percentile=p95]", text: /p95 #{p95.round} ms/
@@ -47,7 +47,7 @@ class PageViewsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#latency [data-bucket]", PageView.latency_histogram(country: "ID").size
     assert_operator PageView.latency_histogram(country: "ID").sum, :<, counts.sum
     assert_select "#countries a[aria-current=page]", count: 1, text: /ID/
-    assert_nil PageView.percentile(0.5, country: "ZZ")
+    assert_equal [ nil, nil ], PageView.percentiles(country: "ZZ")
   ensure
     delete_rows(path)
   end

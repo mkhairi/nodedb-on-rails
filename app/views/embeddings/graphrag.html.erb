@@ -5,7 +5,7 @@
   <div class="mx-auto w-full max-w-3xl space-y-8 px-6 py-8" id="graphrag">
     <div class="space-y-3">
       <h2 class="text-2xl font-semibold tracking-tight text-balance">Articles found by meaning, then by citation</h2>
-      <p class="max-w-[65ch] leading-7">One <code>GRAPH RAG FUSION</code> statement fuses up to three sources by RRF. The <%= GraphRag::SEEDS %> nearest articles by vector are the seeds. A walk follows their <code>cites</code> edges up to the depth you pick. With a text, a <code>BM25</code> leg scores the titles against it. The docs do not list the <code>BM25</code> clause, but the server parses it. A second statement reads the title and topic of each id.</p>
+      <p class="max-w-[65ch] leading-7">One <code>GRAPH RAG FUSION</code> statement fuses up to three sources by RRF. The <%= GraphRag::SEEDS %> nearest articles by vector are the seeds. A walk follows their <code>cites</code> edges up to the depth you pick. With a text, a <code>BM25</code> leg scores the titles against it. A second statement reads the title and topic of each id.</p>
       <div class="flex flex-wrap gap-1">
         <% ["GRAPH RAG FUSION", "BM25 ... ON", "GRAPH INSERT EDGE", "CREATE VECTOR INDEX", "CREATE FULLTEXT INDEX"].each do |feature| %><span class="badge font-mono" data-variant="secondary"><%= feature %></span><% end %>
       </div>
@@ -54,7 +54,8 @@
       </section>
       <section class="space-y-2">
         <h3 class="text-sm font-medium">The fused statement</h3>
-        <pre class="whitespace-pre-wrap wrap-anywhere"><code><%= @fusion_sql %></code></pre>
+        <pre class="whitespace-pre-wrap wrap-anywhere"><code><%= @fusion_sql %>
+-- $1 = '<%= GraphRag.query_param(@vector) %>'</code></pre>
       </section>
     <% end %>
   </div>

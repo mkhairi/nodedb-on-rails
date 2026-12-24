@@ -10,7 +10,7 @@ class Dispatch < Data.define(:topic, :groups, :schedule, :beats)
   MAX_MESSAGE = 200
   PENDING_LIMIT = 50
   HEARTBEAT_LIMIT = 10
-  KEEP_BEATS = 3600 # seconds
+  KEEP_BEATS = "1 hour"
 
   Message = Data.define(:sequence, :partition, :offset, :text, :at)
 
@@ -18,17 +18,16 @@ class Dispatch < Data.define(:topic, :groups, :schedule, :beats)
 
   def topic_sql = "CREATE TOPIC #{topic} WITH (RETENTION = '1 hour')"
 
-  # The documented body INSERT INTO x { ran_at: now() } fails at run time
-  # with "unknown bare word: 'now'". The VALUES form runs.
   def schedule_sql
     <<~SQL.strip
       CREATE SCHEDULE #{schedule} CRON '* * * * *' AS BEGIN
-        INSERT INTO #{beats} (source, ran_at) VALUES ('cron', now());
+        INSERT INTO #{beats} { source: 'cron', ran_at: now() };
       END
     SQL
   end
 
   def read_sql(group) = "SELECT * FROM TOPIC #{topic} CONSUMER GROUP #{group} LIMIT #{PENDING_LIMIT}"
+  def trim_sql = "DELETE FROM #{beats} WHERE ran_at < now() - INTERVAL '#{KEEP_BEATS}'"
   def heartbeats_sql = "SELECT id, source, ran_at FROM #{beats} ORDER BY ran_at DESC LIMIT #{HEARTBEAT_LIMIT}"
 
   def ensure!
@@ -37,15 +36,11 @@ class Dispatch < Data.define(:topic, :groups, :schedule, :beats)
     conn.execute(schedule_sql) unless schedule_row
   end
 
-  # For tests and the smoke run: drops the schedule, the groups, the topic
-  # and the heartbeat collection.
+  # For tests and the smoke run: drops the schedule, the topic with its
+  # groups, and the heartbeat collection.
   def drop!
-    [ "DROP SCHEDULE #{schedule}", *groups.map { |group| "DROP CONSUMER GROUP #{group} ON #{topic}" },
-      "DROP TOPIC #{topic}", "DROP COLLECTION #{beats}" ].each do |sql|
-      conn.execute(sql)
-    rescue ActiveRecord::StatementInvalid
-      nil
-    end
+    [ "DROP SCHEDULE IF EXISTS #{schedule}", "DROP TOPIC IF EXISTS #{topic}",
+      "DROP COLLECTION IF EXISTS #{beats}" ].each { |sql| conn.execute(sql) }
   end
 
   def topics = read("SHOW TOPICS").map { |row| row["name"] }
@@ -75,9 +70,8 @@ class Dispatch < Data.define(:topic, :groups, :schedule, :beats)
   end
 
   # Commits the group through one pending message. The form sends only the
-  # sequence. The offset comes from the server's own row: on 1cc7e23d5 NodeDB
-  # accepts an offset past the tail, and the group then skips every later
-  # message.
+  # sequence. The offset comes from the server's own row. NodeDB refuses an
+  # offset past the tail.
   # Plain COMMIT OFFSETS acks the group's last read, which a second tab
   # moves. Returns nil, or the error to show.
   def commit!(group, sequence)
@@ -93,12 +87,8 @@ class Dispatch < Data.define(:topic, :groups, :schedule, :beats)
     server_error(e)
   end
 
-  # Removes heartbeats older than an hour. The cutoff is a literal from
-  # Ruby: in NodeDB, now() - INTERVAL '1 minute' returns NULL.
-  def trim!
-    cutoff = (Time.now.utc - KEEP_BEATS).iso8601(6)
-    conn.execute("DELETE FROM #{beats} WHERE ran_at < #{conn.quote(cutoff)}")
-  end
+  # Removes heartbeats older than KEEP_BEATS.
+  def trim! = conn.execute(trim_sql)
 
   private
 

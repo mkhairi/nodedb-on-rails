@@ -2,11 +2,11 @@
 # browsers on the "live_<collection>" Turbo stream.
 #
 # The subscription lives on its own pgwire connection, held by one thread:
-# - NodeDB sends a change only after a simple-protocol query on that session.
-#   It never pushes to an idle session, and a bound query never carries one.
-#   So the thread runs "SELECT 1" every INTERVAL and reads what queued.
-# - NodeDB does not parse CANCEL LIVE SELECT. Only DISCARD ALL or closing
-#   the connection ends the subscription.
+# - NodeDB sends a change only with the response to a query on that session,
+#   simple or extended protocol. It never pushes to an idle session. So the
+#   thread runs "SELECT 1" every INTERVAL and reads what queued.
+# - Closing the connection ends the subscription. CANCEL LIVE SELECT <id>
+#   ends one and keeps the connection, which the thread does not need.
 # - The native client cannot receive pushes. Under the native transport the
 #   listener needs NODEDB_PGWIRE_PORT.
 #

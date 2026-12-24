@@ -39,8 +39,7 @@ class AuditChain
     end
 
     # One entry's link. The server hash of the entry must be the newer
-    # entry's prev_hash. A range the server did not check reports valid
-    # with 0 entries, so a pass needs exactly 1 entry checked. The newest
+    # entry's prev_hash. A pass needs exactly 1 entry checked. The newest
     # entry read has no newer row. The server compares it with the live
     # tail hash only while it is still the newest entry in the log.
     def link_status(result, newer_prev_hash)
