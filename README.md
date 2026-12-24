@@ -2,8 +2,8 @@
 
 > ## ⚠️ ALPHA DEMO — DO NOT USE IN PRODUCTION
 >
-> Depends on `activerecord-nodedb-adapter` (**`0.1.0.alpha.32`**) and
-> `nodedb-ruby` (**`0.1.0.alpha.22`**), both **experimental and never
+> Depends on `activerecord-nodedb-adapter` (**`0.1.0.alpha.33`**) and
+> `nodedb-ruby` (**`0.1.0.alpha.23`**), both **experimental and never
 > tested in production**. This app exists solely as an end-to-end smoke
 > test for the adapter stack.
 >
@@ -80,8 +80,8 @@ Server info uses the full width under the same top bar. A view that fills
 | Ruby     | 4.0.10 (mise-managed) |
 | Rails    | 8.1.4.1 |
 | Puma     | 8.2.0 |
-| Adapter  | `activerecord-nodedb-adapter` 0.1.0.alpha.32 |
-| Core lib | `nodedb-ruby` 0.1.0.alpha.22 |
+| Adapter  | `activerecord-nodedb-adapter` 0.1.0.alpha.33 |
+| Core lib | `nodedb-ruby` 0.1.0.alpha.23 |
 | NodeDB   | **0.7.2, upstream `main` at `6dc90172e` or newer** — local source build (`../nodedb`), pgwire `127.0.0.1:6432`, native `:6433` |
 | UI       | Basecoat 1.4.6, Tailwind CSS 4.3.5 (`tailwindcss-rails`), Tabler Icons 3.59.0, Turbo 8.0.23 and Stimulus (`importmap-rails`). Propshaft serves all of them from the app, with no CDN |
 

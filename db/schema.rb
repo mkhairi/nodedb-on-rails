@@ -42,7 +42,7 @@ ActiveRecord::Schema[8.1].define(version: 25) do
 
   create_collection "embeddings"
   create_fulltext_index "embeddings_title_ft", on: "embeddings", column: "title"
-  # vector index "idx_embeddings_emb" on "embeddings" ("embedding") is not dumped: NodeDB does not report its metric. After a schema load, run:
+  # vector index "idx_embeddings_emb" on "embeddings" ("embedding") is not dumped: NodeDB reports its metric only when it holds a vector. After a schema load, run:
   #   create_vector_index "idx_embeddings_emb", on: "embeddings", column: "embedding", dim: ..., metric: ...
 
   create_document_strict "feed_orders" do |t|
