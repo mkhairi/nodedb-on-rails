@@ -63,10 +63,11 @@ class EmbeddingsController < ApplicationController
     @topic  = params[:topic] if Embedding::TOPICS.include?(params[:topic])
     return @error = VECTOR_HINT unless @vector
 
-    @fused_sql   = Embedding.hybrid_sql(vector: @vector, text: @text, topic: @topic)
+    scope        = @topic ? Embedding.where(topic: @topic) : Embedding
+    @fused       = scope.hybrid_search(@text, embedding: @vector, limit: Embedding::HYBRID_LIMIT).load
+    @fused_sql   = @fused.to_sql
     @text_sql    = Embedding.text_sql(text: @text)
     @vector_sql  = Embedding.vector_sql(vector: @vector)
-    @fused       = Embedding.hybrid(vector: @vector, text: @text, topic: @topic)
     @text_hits   = Embedding.text_ranking(text: @text)
     @vector_hits = Embedding.vector_ranking(vector: @vector)
   rescue => e
@@ -114,7 +115,7 @@ class EmbeddingsController < ApplicationController
     @points = Embedding.points
   end
 
-  # Topic is an undeclared field of the schemaless documents. The panel
+  # The schemaless collection does not declare the topic field. The panel
   # shows the example SQL until a topic is picked.
   def load_use_case
     @topic        = params[:topic].to_s.presence

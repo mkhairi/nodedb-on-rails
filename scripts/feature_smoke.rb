@@ -843,8 +843,8 @@ class FeatureSmoke
     @conn.execute("DROP COLLECTION #{coll} PURGE") rescue nil
   end
 
-  # Own temp collection, so the demo docs stay untouched. SparseDoc builds the
-  # literals and runs its ranking query against the temp collection.
+  # Own temp collection, so the demo docs stay untouched. A subclass of
+  # SparseDoc writes to the temp collection and ranks it.
   def section_sparse_search
     puts
     puts "=== Sparse search (SPARSEVECTOR + sparse_score) ==="
@@ -857,10 +857,11 @@ class FeatureSmoke
         t.column :body,  :text
         t.column :terms, "SPARSEVECTOR"
       end
+      klass = Class.new(SparseDoc) { def self.name = "SmokeSparseDoc" }
+      klass.table_name = coll
       # s1 = {0: 3.0, 11: 1.0}, s2 = {10: 1.0, 11: 2.0}, s3 = {12: 1.0}.
       { "s1" => "rust rust rust cache", "s2" => "cache cache latency", "s3" => "security" }.each do |id, text|
-        @conn.execute("INSERT INTO #{coll} (id, title, body, terms) VALUES (#{@conn.quote(id)}, " \
-                      "#{@conn.quote(text)}, '', '#{SparseDoc.literal(SparseDoc.weights(text))}')")
+        klass.create!(id: id, title: text, body: "")
       end
     rescue => e
       detail = "setup: #{e.class}: #{e.message[0, 200]}"
@@ -870,15 +871,15 @@ class FeatureSmoke
 
     # Query {0: 1.0, 11: 1.0}: s1 scores 3 + 1, s2 scores 2, s3 shares no dimension.
     query = SparseDoc.weights("rust cache")
-    hits  = SparseDoc.search(query, table: coll).map { |hit| [ hit[:id], hit[:score] ] }
+    hits  = klass.nearest_sparse(:terms, query, limit: 5).map { |doc| [ doc.id, doc.search_score ] }
     record("sparse.rank", (hits == [ [ "s1", 4.0 ], [ "s2", 2.0 ] ] ? :ok : :fail), hits.inspect)
 
     stored = @conn.select_value("SELECT terms FROM #{coll} WHERE id = 's1'")
     record("sparse.read_back", (stored == "{0: 3.0, 11: 1.0}" ? :ok : :fail), stored.inspect)
 
-    @conn.execute("UPDATE #{coll} SET terms = '#{SparseDoc.literal({ 11 => 5.0 })}' WHERE id = 's2'")
-    @conn.execute("DELETE FROM #{coll} WHERE id = 's1'")
-    hits = SparseDoc.search(query, table: coll).map { |hit| [ hit[:id], hit[:score] ] }
+    klass.find("s2").update!(title: "cache " * 5)
+    klass.find("s1").destroy!
+    hits = klass.nearest_sparse(:terms, query, limit: 5).map { |doc| [ doc.id, doc.search_score ] }
     record("sparse.reindex", (hits == [ [ "s2", 5.0 ] ] ? :ok : :fail), hits.inspect)
   ensure
     @conn.execute("DROP COLLECTION #{coll} PURGE") rescue nil

@@ -1,16 +1,23 @@
 class Embedding < ApplicationRecord
   include NodeDB::Vector
+  include NodeDB::FullTextSearch
+  include NodeDB::HybridSearch
 
   self.table_name         = "embeddings"
   self.primary_key        = "id"
   self.inheritance_column = :_type_disabled
 
   vector_column :embedding, dim: 3
+  fts_column :title
 
-  # The `embeddings` collection is schemaless, so `title` and `topic`
-  # are undeclared fields. Vector SEARCH returns them with the id, the
+  # The `embeddings` collection is schemaless, and it does not declare its
+  # `title` and `topic` fields. Vector SEARCH returns them with the id, the
   # surrogate and the distance, and a plain scan reads them too. db/seeds.rb
-  # inserts this fixed set.
+  # inserts this fixed set. `hybrid_search` selects the attributes that the
+  # model declares here.
+  attribute :title, :string
+  attribute :topic, :string
+
   # Three "topic" axes: [systems, ml, product]. Titles cluster so a
   # query vector lands on a coherent neighbourhood rather than an
   # arbitrary row — searching [0.9, 0.1, 0.1] should return the
@@ -30,8 +37,8 @@ class Embedding < ApplicationRecord
 
   TOPICS = SAMPLES.map { |s| s[:topic] }.uniq.freeze
 
-  # Shown on the index page and run as written. `topic` is an
-  # undeclared field: the collection has no schema to add it to.
+  # Shown on the index page and run as written. The collection does not
+  # declare `topic`: it has no schema to add it to.
   TOPIC_COUNTS_SQL = "SELECT topic, COUNT(*) AS n FROM embeddings GROUP BY topic ORDER BY topic".freeze
 
   def self.topic_counts
@@ -74,20 +81,12 @@ class Embedding < ApplicationRecord
     )
   end
 
-  # Hybrid search ranks `title` with BM25 and `embedding` by vector
+  # `hybrid_search` ranks `title` with BM25 and `embedding` by vector
   # distance, then fuses the two ranks with rrf_score in one query. A row
-  # with no text match still appears, ranked on its vector alone. LIMIT is
-  # required. Only rows inserted after the fulltext index exists are
-  # text-searchable.
+  # with no text match still appears, ranked on its vector alone. Only rows
+  # inserted after the fulltext index exists are text-searchable. The two
+  # rankings below show each signal alone.
   HYBRID_LIMIT = 5
-
-  def self.hybrid_sql(vector:, text:, topic: nil)
-    filter = topic ? " WHERE topic = #{connection.quote(topic)}" : ""
-    "SELECT id, title, topic, " \
-    "rrf_score(vector_distance(embedding, ARRAY[#{vector.map(&:to_f).join(', ')}]), " \
-    "bm25_score(title, #{connection.quote(text)}), 60, 60) AS score " \
-    "FROM #{table_name}#{filter} ORDER BY score DESC LIMIT #{HYBRID_LIMIT}"
-  end
 
   # The text signal alone.
   def self.text_sql(text:)
@@ -103,12 +102,7 @@ class Embedding < ApplicationRecord
   end
 
   # `score` and `distance` arrive as a String on pgwire and a Float on
-  # native, so the three readers cast them.
-  def self.hybrid(vector:, text:, topic: nil)
-    connection.select_all(hybrid_sql(vector: vector, text: text, topic: topic))
-              .map { |row| row.merge("score" => row["score"].to_f) }
-  end
-
+  # native, so the two readers cast them.
   def self.text_ranking(text:)
     connection.select_all(text_sql(text: text)).map { |row| row.merge("score" => row["score"].to_f) }
   end

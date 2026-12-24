@@ -13,9 +13,9 @@
     <% end %>
     <section class="space-y-2" id="terms">
       <h3 class="text-sm font-medium">Stored sparse vector</h3>
-      <pre class="whitespace-pre-wrap wrap-anywhere"><code><%= @doc.terms %></code></pre>
+      <pre class="whitespace-pre-wrap wrap-anywhere"><code><%= @doc.terms_before_type_cast %></code></pre>
       <div class="flex flex-wrap gap-1">
-        <% labels = SparseDoc.term_labels(SparseDoc.parse_literal(@doc.terms)) %>
+        <% labels = SparseDoc.term_labels(@doc.terms.to_h) %>
         <% labels.each do |label| %><span class="badge" data-variant="secondary"><%= label %></span><% end %>
         <% if labels.empty? %><span class="text-sm text-muted-foreground">No word of the vocabulary, so no search finds this doc.</span><% end %>
       </div>

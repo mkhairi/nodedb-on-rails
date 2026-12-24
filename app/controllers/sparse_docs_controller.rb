@@ -18,9 +18,10 @@ class SparseDocsController < ApplicationController
     return if parsed[:weights].empty?
 
     @query_terms = SparseDoc.term_labels(parsed[:weights])
-    @literal     = SparseDoc.literal(parsed[:weights])
-    @search_sql  = SparseDoc.search_sql(parsed[:weights])
-    @hits        = SparseDoc.search(parsed[:weights])
+    @literal     = SparseDoc.type_for_attribute(:terms).serialize(parsed[:weights])
+    search       = SparseDoc.nearest_sparse(:terms, parsed[:weights], limit: SparseDoc::SEARCH_LIMIT)
+    @search_sql  = search.to_sql
+    @hits        = search.sort_by { |doc| [ -doc.search_score, doc.id ] } # ties by id
   rescue => e
     @error = e.message
   end
