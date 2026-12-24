@@ -82,7 +82,7 @@ Server info uses the full width under the same top bar. A view that fills
 | Puma     | 8.2.0 |
 | Adapter  | `activerecord-nodedb-adapter` 0.1.0.alpha.31 |
 | Core lib | `nodedb-ruby` 0.1.0.alpha.22 |
-| NodeDB   | **0.7.2, upstream `main` at `c813428a0` or newer** — local source build (`../nodedb`), pgwire `127.0.0.1:6432`, native `:6433` |
+| NodeDB   | **0.7.2, upstream `main` at `6dc90172e` or newer** — local source build (`../nodedb`), pgwire `127.0.0.1:6432`, native `:6433` |
 | UI       | Basecoat 1.4.6, Tailwind CSS 4.3.5 (`tailwindcss-rails`), Tabler Icons 3.59.0, Turbo 8.0.23 and Stimulus (`importmap-rails`). Propshaft serves all of them from the app, with no CDN |
 
 ## Layout
@@ -105,7 +105,7 @@ nodedb-on-rails/
 
 ## Setup
 
-NodeDB **0.7.2, upstream `main` at `c813428a0` or newer**, must be
+NodeDB **0.7.2, upstream `main` at `6dc90172e` or newer**, must be
 running. Until NodeDB 1.0, this app supports only the latest NodeDB
 build. NodeDB can change its on-disk format between builds, so start
 with a fresh data directory.
@@ -189,7 +189,7 @@ bundle exec ruby bin/setup
 NODEDB_TRANSPORT=native bundle exec rails server -p 3737 -b 127.0.0.1
 ```
 
-The native transport matches pgwire on `c813428a0` (retested
+The native transport matches pgwire on `6dc90172e` (retested
 2026-12-24): `feature_smoke` passes 99/99 and the minitest suite has no
 failure on both legs (`rails test`, see *Test results*). pgwire remains the
 documented primary transport — the hand-rolled native client will be
@@ -384,16 +384,15 @@ only, because the tests need a NodeDB server. Leave `NODEDB_PORT` unset:
 when it is set, both transports use that one port. With a `Gemfile.local` present, `bin/ci` tests
 `Gemfile.local.lock`.
 
-Verified against upstream `main`, both transports. The first four lines
-were run on `c813428a0` (2026-12-24), the last on 2026-07-05:
+Verified against upstream `main`, both transports. `feature_smoke`,
+`rails test` and the adapter suite were run on `6dc90172e` (2026-12-24), the
+system tests on `c813428a0` (2026-12-24), the CRUD walkthrough on
+2026-07-05:
 
 - `scripts/feature_smoke.rb` — **99/99** over pgwire, **99/99** over native
   (every engine end-to-end, including the tenants isolation proof)
-- `rails test` — **417 runs, 0 failures, 0 skips** on both transports.
-  A run can end with one error, `DELETE response is missing its affected
-  count`, on `/topics`: NodeDB raises it when a `DELETE` meets an `INSERT`
-  on the same collection
+- `rails test` — **417 runs, 0 failures, 0 skips** on both transports
 - `rails test:system` — **62 runs, 0 failures, 0 skips** over pgwire, headless
   Chrome 158
-- Adapter RSpec suite — **423 examples, 0 failures**
+- Adapter RSpec suite — **425 examples, 0 failures**
 - CRUD walkthrough — all 7 REST verbs pass against a live NodeDB build

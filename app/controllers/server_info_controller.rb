@@ -2,7 +2,7 @@ class ServerInfoController < ApplicationController
   INTERNAL_COLLECTIONS = %w[schema_migrations ar_internal_metadata].freeze
   CollectionRow = Data.define(:name, :engine, :owner, :created_at, :column_count, :columns, :row_count)
 
-  # The app needs NodeDB 0.7.2 at upstream main c813428a0 or newer.
+  # The app needs NodeDB 0.7.2 at upstream main 6dc90172e or newer.
   # SHOW server_version names no commit, so this floor cannot tell two
   # 0.7.2 builds apart. Nothing enforces it at connect, so the page
   # reports it.
