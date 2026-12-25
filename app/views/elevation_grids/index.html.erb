@@ -19,7 +19,7 @@
       <% end %>
       <%= f.button "Show window", type: :submit, name: nil, class: "btn min-h-11", data: { variant: "outline" } %>
     <% end %>
-    <pre><code><%= @slice_sql %></code></pre>
+    <pre><code class="language-sql"><%= @slice_sql %></code></pre>
     <p class="text-sm text-muted-foreground">
       <%= pluralize(@cells.size, "cell") %> in this window, lat <%= @window[:lat].end %> on top, height in metres. A blank cell is not surveyed.
     </p>
@@ -39,7 +39,7 @@
       <%= link_to "By latitude", elevation_grids_path(window_params.merge(band: "lat")), class: "btn", data: { variant: (@band == "lat" ? "secondary" : "ghost"), size: "sm" } %>
       <%= link_to "By longitude", elevation_grids_path(window_params.merge(band: "lon")), class: "btn", data: { variant: (@band == "lon" ? "secondary" : "ghost"), size: "sm" } %>
     </div>
-    <pre><code><%= @band_sql %></code></pre>
+    <pre><code class="language-sql"><%= @band_sql %></code></pre>
     <div class="table-container">
       <table class="table">
         <thead><tr><th><%= band_name.capitalize %></th><th class="text-end">Cells</th><th class="text-end">Mean height (m)</th><th class="text-end">Max height (m)</th></tr></thead>
@@ -62,7 +62,7 @@
   </section>
   <section class="space-y-3" id="count">
     <h3 class="text-sm font-medium">Cells stored</h3>
-    <pre><code><%= @count_sql %></code></pre>
+    <pre><code class="language-sql"><%= @count_sql %></code></pre>
     <p><%= number_with_delimiter(@total) %> of <%= ElevationGrid::SIZE**2 %> cells hold a height.</p>
   </section>
 <% end %>

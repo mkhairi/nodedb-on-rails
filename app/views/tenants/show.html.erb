@@ -10,7 +10,7 @@
     </div>
     <section class="space-y-2">
       <h3 class="text-sm font-medium">Isolation proof <span class="font-normal text-muted-foreground">the app's own connection can read this collection</span></h3>
-      <pre><code><%= TenantSession::ISOLATION_SQL %></code></pre>
+      <pre><code class="language-sql"><%= TenantSession::ISOLATION_SQL %></code></pre>
       <% if @isolation_error %>
         <div class="alert">
           <i class="ti ti-shield-check"></i>
@@ -42,7 +42,7 @@
     </section>
     <section class="space-y-2">
       <h3 class="text-sm font-medium">Collections of this tenant</h3>
-      <pre><code>SHOW COLLECTIONS</code></pre>
+      <pre><code class="language-sql">SHOW COLLECTIONS</code></pre>
       <table class="table">
         <thead><tr><th>name</th><th>owner</th></tr></thead>
         <tbody>
@@ -54,7 +54,7 @@
     <% if @counters %>
       <section class="space-y-2">
         <h3 class="text-sm font-medium">Counters <span class="font-normal text-muted-foreground">read over the app's own connection</span></h3>
-        <pre><code>SHOW TENANT <%= @tenant.id %></code></pre>
+        <pre><code class="language-sql">SHOW TENANT <%= @tenant.id %></code></pre>
         <dl class="grid grid-cols-[auto_1fr] gap-x-8 gap-y-1 text-sm">
           <% @counters.each do |key, value| %><dt class="text-muted-foreground"><%= key %></dt><dd class="font-mono"><%= value %></dd><% end %>
         </dl>

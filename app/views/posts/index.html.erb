@@ -5,11 +5,11 @@
     } do %>
   <section class="space-y-2">
     <h3 class="text-sm font-medium">Ranked search <span class="font-normal text-muted-foreground"><%= @filter[:q] ? "drives the list" : "example terms" %></span></h3>
-    <pre><code><%= @search_sql %></code></pre>
+    <pre><code class="language-sql"><%= @search_sql %></code></pre>
   </section>
   <section class="space-y-2">
     <h3 class="text-sm font-medium">Topic facets</h3>
-    <pre><code><%= Post::TOPIC_FACETS_SQL %></code></pre>
+    <pre><code class="language-sql"><%= Post::TOPIC_FACETS_SQL %></code></pre>
     <table class="table">
       <thead><tr><th>topic</th><th class="text-end">n</th></tr></thead>
       <tbody>

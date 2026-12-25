@@ -27,7 +27,7 @@ over both the pgwire and native transports.
 
 | Page | Engine / surface |
 | ---- | ---------------- |
-| `/articles` | document_strict CRUD. Use case: a knowledge base with an editorial workflow (status counts, workflow filter, `ALTER COLLECTION ADD COLUMN`, `DESCRIBE`) |
+| `/articles` | document_strict CRUD. Use case: a knowledge base with an editorial workflow (status counts, workflow filter, column `DEFAULT`, `DESCRIBE`) |
 | `/posts` | full-text search (`NodeDB::FullTextSearch`). Use case: forum search with `bm25_score()` ranking, fuzzy matching and topic facets |
 | `/locations` (+ map) | Use case: route a user to the nearest edge site. Nearest-N and radius search with `ST_Distance` over `ST_Point(lon, lat)` |
 | `/social_nodes` | graph — edges, traversal, PageRank (`NodeDB::Graph`). Use case: a team follow graph with `GRAPH PATH` and a `MATCH` pattern for mutual follows. The 3D graph lights the path between two people, and `?color=community` colours it by `GRAPH ALGO LOUVAIN` community. `GRAPH ALGO WCC` counts the connected components |

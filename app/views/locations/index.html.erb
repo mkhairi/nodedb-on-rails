@@ -22,7 +22,7 @@
       </div>
       <%= f.button "Find nearest", type: :submit, name: nil, class: "btn", data: { variant: "outline" } %>
     <% end %>
-    <pre><code><%= @nearest_sql %></code></pre>
+    <pre><code class="language-sql"><%= @nearest_sql %></code></pre>
     <%= render "nearest", rows: @nearest %>
   </section>
 <% end %>

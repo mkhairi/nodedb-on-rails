@@ -35,7 +35,7 @@
 
   <section class="space-y-2">
     <h3 class="text-sm font-medium">The topic <span class="font-normal text-muted-foreground">the statements behind the forms</span></h3>
-    <pre><code><%= @dispatch.topic_sql %>
+    <pre><code class="language-sql"><%= @dispatch.topic_sql %>
 CREATE CONSUMER GROUP billing ON <%= @dispatch.topic %>
 <%= @dispatch.read_sql("billing") %>
 COMMIT OFFSET PARTITION 0 AT &lt;offset&gt; ON <%= @dispatch.topic %> CONSUMER GROUP billing</code></pre>
@@ -56,7 +56,7 @@ COMMIT OFFSET PARTITION 0 AT &lt;offset&gt; ON <%= @dispatch.topic %> CONSUMER G
     <% else %>
       <p class="text-sm text-muted-foreground">No schedule. The page creates it when the daemon is up.</p>
     <% end %>
-    <pre><code><%= @dispatch.schedule_sql %></code></pre>
+    <pre><code class="language-sql"><%= @dispatch.schedule_sql %></code></pre>
     <ul class="max-w-[65ch] list-disc space-y-1 pl-5 text-sm leading-6">
       <li>The cron expression takes five fields: minute, hour, day of month, month, day of week. A schedule runs once when it is created, then on each match.</li>
       <li>The page removes heartbeats older than an hour.</li>

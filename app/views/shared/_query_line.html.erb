@@ -5,9 +5,9 @@
   <summary class="flex h-8 cursor-pointer list-none items-center gap-2 px-3 hover:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground pointer-coarse:h-11 [&::-webkit-details-marker]:hidden">
     <i class="ti ti-terminal-2 text-muted-foreground" aria-hidden="true"></i>
     <% if local_assigns[:who] %><span class="shrink-0 text-muted-foreground"><%= who %></span><% end %>
-    <span class="truncate group-open:hidden"><%= sql.sub(/\ASELECT ("\w+"\.\* FROM "\w+" |.+? FROM \S+ (?=WHERE))/, "… ") %></span>
+    <span class="language-sql truncate group-open:hidden"><%= sql.sub(/\ASELECT ("\w+"\.\* FROM "\w+" |.+? FROM \S+ (?=WHERE))/, "… ") %></span>
     <span class="hidden group-open:inline">Query behind this pane</span>
     <span class="ml-auto shrink-0 tabular-nums"><%= pluralize(rows, "row") %></span>
   </summary>
-  <pre class="m-2 mt-0 max-h-48 overflow-y-auto whitespace-pre-wrap wrap-anywhere"><code><%= sql %></code></pre>
+  <pre class="m-2 mt-0 max-h-48 overflow-y-auto whitespace-pre-wrap wrap-anywhere"><code class="language-sql"><%= sql %></code></pre>
 </details>

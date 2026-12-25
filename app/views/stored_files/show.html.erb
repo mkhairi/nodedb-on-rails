@@ -40,7 +40,7 @@
     </section>
     <section class="space-y-2">
       <h3 class="text-sm font-medium">Body <span class="font-normal text-muted-foreground">one Base64 value in <code>file_blobs</code>, with the same id as its key</span></h3>
-      <pre class="whitespace-pre-wrap wrap-anywhere"><code><%= FileBlob.read_sql(@file.id) %></code></pre>
+      <pre class="whitespace-pre-wrap wrap-anywhere"><code class="language-sql"><%= FileBlob.read_sql(@file.id) %></code></pre>
     </section>
   </div>
 </div>

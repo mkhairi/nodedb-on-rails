@@ -28,7 +28,7 @@
 
   <section class="space-y-2" id="moves">
     <h3 class="text-sm font-medium">Audit log <span class="font-normal text-muted-foreground">rows the stock_audit trigger wrote</span></h3>
-    <pre><code><%= Warehouse::MOVES_SQL %></code></pre>
+    <pre><code class="language-sql"><%= Warehouse::MOVES_SQL %></code></pre>
     <table class="table">
       <thead><tr><th>sku</th><th>change</th><th class="@max-md:hidden">moved at (UTC)</th></tr></thead>
       <tbody>
@@ -46,9 +46,9 @@
 
   <section class="space-y-2">
     <h3 class="text-sm font-medium">The routines <span class="font-normal text-muted-foreground">the DDL this demo installs</span></h3>
-    <pre><code><%= Warehouse::TRIGGER_SQL %></code></pre>
-    <pre><code><%= Warehouse::MOVE_SQL %></code></pre>
-    <pre><code><%= Warehouse::RECEIVE_SQL %></code></pre>
+    <pre><code class="language-sql"><%= Warehouse::TRIGGER_SQL %></code></pre>
+    <pre><code class="language-sql"><%= Warehouse::MOVE_SQL %></code></pre>
+    <pre><code class="language-sql"><%= Warehouse::RECEIVE_SQL %></code></pre>
   </section>
 
   <section class="space-y-2">

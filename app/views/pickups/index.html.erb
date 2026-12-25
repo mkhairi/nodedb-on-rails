@@ -44,7 +44,7 @@
     <% end %>
     <% if @found %>
       <p id="area-summary" class="text-sm"><strong><%= pluralize(@found[:count], "pickup") %></strong> inside the area, <span class="font-mono tabular-nums"><%= number_to_currency(@found[:fares]) %></span> in fares.</p>
-      <pre><code><%= Pickup.summary_sql(@ring) %></code></pre>
+      <pre><code class="language-sql"><%= Pickup.summary_sql(@ring) %></code></pre>
       <p class="text-sm text-muted-foreground">The plan reads the R*-tree on <code>geom</code>:</p>
       <pre id="area-plan"><code><%= @plan.truncate(160) %></code></pre>
     <% end %>
@@ -63,7 +63,7 @@
 
   <section class="space-y-2">
     <h3 class="text-sm font-medium">The collection <span class="font-normal text-muted-foreground">db/migrate/024, create_spatial</span></h3>
-    <pre><code><%= Pickup::DDL %></code></pre>
+    <pre><code class="language-sql"><%= Pickup::DDL %></code></pre>
   </section>
 
   <section class="space-y-2">

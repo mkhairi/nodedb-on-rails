@@ -68,9 +68,9 @@
           </tbody>
         </table>
         <% end %>
-        <pre><code><%= SocialNode.communities_sql %></code></pre>
+        <pre><code class="language-sql"><%= SocialNode.communities_sql %></code></pre>
         <p class="max-w-[65ch] text-sm text-muted-foreground">Louvain groups the people by their follows and ignores the direction of a follow. On the seed data, resolution 0.5 finds three teams. People without follows get no community. Components, in the stats above, counts the groups that no follow joins in either direction. WCC finds the groups with follows, and each person without follows adds one:</p>
-        <pre><code><%= SocialNode.components_sql %></code></pre>
+        <pre><code class="language-sql"><%= SocialNode.components_sql %></code></pre>
       </section>
     <% end %>
     <% if @ranks.any? %>

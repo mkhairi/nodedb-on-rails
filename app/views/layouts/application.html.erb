@@ -45,7 +45,7 @@
     <%= stylesheet_link_tag "basecoat.cdn.min", "tabler-icons.min", "tailwind", "data-turbo-track": "reload" %>
     <%= javascript_importmap_tags %>
   </head>
-  <body data-controller="sidebar" data-action="basecoat:initialized@document->sidebar#sync:capture storage@window->sidebar#stored">
+  <body data-controller="sidebar highlight" data-action="basecoat:initialized@document->sidebar#sync:capture storage@window->sidebar#stored turbo:frame-load->highlight#color turbo:before-morph-element->highlight#keep turbo:morph-element->highlight#recolor">
     <aside id="sidebar" class="sidebar" data-side="left">
       <nav aria-label="Sidebar navigation">
         <header>

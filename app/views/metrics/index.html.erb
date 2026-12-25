@@ -5,7 +5,7 @@
     } do %>
   <section class="space-y-3" id="host-summary">
     <h3 class="text-sm font-medium">Fleet, last 48 hours</h3>
-    <pre><code><%= @summary_sql %></code></pre>
+    <pre><code class="language-sql"><%= @summary_sql %></code></pre>
     <div class="table-container">
       <table class="table">
         <thead><tr><th>Host</th><th class="text-end">Min</th><th class="text-end">Avg</th><th class="text-end">Max</th><th class="text-end">Points</th></tr></thead>
@@ -31,7 +31,7 @@
       <h3 class="mr-auto text-sm font-medium">Rollup per <%= @bucket %></h3>
       <%= render "buckets", path: ->(bucket) { metrics_path(bucket: bucket, pane: params[:pane].presence_in(%w[about])) } %>
     </div>
-    <pre><code><%= @rollup_sql %></code></pre>
+    <pre><code class="language-sql"><%= @rollup_sql %></code></pre>
     <%= render "rollup", rows: @rollup, hosts: true %>
   </section>
 <% end %>

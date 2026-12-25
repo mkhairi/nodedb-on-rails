@@ -45,4 +45,13 @@ class SourcesTest < ActionDispatch::IntegrationTest
     assert_predicate blocks, :any?
     blocks.each { |code| assert_includes pins, code["class"].to_s.sub("language-", "highlight-"), code.text }
   end
+
+  test "every code block in the views names its language, or is known to be no code" do
+    plain = %w[sparse_docs/show audit_logs/show pickups/index stored_files/show tenants/session_error rls/session_error
+               embeddings/show kv_sessions/show]
+    bare = Dir.glob("**/*.erb", base: Rails.root.join("app/views")).select do |path|
+      Rails.root.join("app/views", path).read.match?(/<pre[^>]*><code>/)
+    end
+    assert_equal plain.sort, bare.map { |path| path.delete_suffix(".html.erb") }.sort
+  end
 end
