@@ -95,7 +95,7 @@ Article.status_counts  # SELECT status, COUNT(*) ... GROUP BY status</code></pre
   fts_column :body
 end
 
-Post.fts_search("machine learning", limit: 20)
+Post.fts_search("machine learning", limit: 20) # records, best match first
 Post.fts_search("nural networks", fuzzy: true)</code></pre>
         <p>Use case: forum search. One statement returns the posts with
         <code>bm25_score()</code>, best match first, and a topic predicate
@@ -505,7 +505,7 @@ end
 
 AuditLog.versions          # full trail, each row + _ts_system
 AuditLog.history("l-42")   # one record's versions
-AuditLog.as_of(1.hour.ago) # rows current at that instant</code></pre>
+AuditLog.as_of(1.hour.ago) # read-only records at that instant</code></pre>
         <p>Use case: a deploy trail that keeps its corrections. The page
         shows every version of a corrected entry and the whole log as it
         stood at any of those commits.</p>

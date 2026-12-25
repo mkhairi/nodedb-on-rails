@@ -3,7 +3,8 @@
 # Reads and writes are plain ActiveRecord on current upstream —
 # transactional INSERT/DELETE persist on bitemporal collections, so
 # create!/update!/destroy version normally. Time-travel reads come
-# from the NodeDB::Bitemporal concern (versions / history / as_of).
+# from the NodeDB::Bitemporal concern. `versions` and `history` return rows,
+# and `as_of` returns read-only records.
 class AuditLog < ApplicationRecord
   include NodeDB::Bitemporal
 
@@ -20,7 +21,7 @@ class AuditLog < ApplicationRecord
     create!(attrs)
   end
 
-  # Statements equal to those behind AuditLog.as_of(time) and
+  # Statements that read the same rows as AuditLog.as_of(time) and
   # AuditLog.history(id), built here so the page prints them.
   def self.as_of_sql(ms)
     "SELECT * FROM #{table_name} AS OF SYSTEM TIME #{Integer(ms)}"

@@ -171,4 +171,6 @@ ActiveRecord::Schema[8.1].define(version: 25) do
     t.column :created_at, "text"
   end
 
+  # row policy "own_rows" on "rls_notes" is not dumped: NodeDB does not report its predicate.
+  # A schema load leaves the rows of "rls_notes" open until the app creates the policy again.
 end
