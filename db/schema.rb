@@ -28,7 +28,7 @@ ActiveRecord::Schema[8.1].define(version: 25) do
     t.column :recorded_at, "text"
   end
 
-  create_collection "crdt_notes" do |t|
+  create_collection "crdt_notes", engine_options: {crdt: true} do |t|
     t.column :id, "TEXT PRIMARY KEY"
     t.column :title, "text"
     t.column :body, "text"
