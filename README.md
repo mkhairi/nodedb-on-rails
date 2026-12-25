@@ -98,7 +98,7 @@ nodedb-on-rails/
 │   │                              # elevation_grids, embeddings, sparse_docs, crdt_notes, order_feeds, kv_sessions, audit_logs, tenants, server_info
 │   ├── models/                    # one model per engine + Tenant/TenantSession pair
 │   └── views/                     # Tabler-based pages, one folder per demo
-├── db/migrate/                    # 001-025 — engine-aware create_* helpers per collection, plus column additions and a continuous aggregate
+├── db/migrate/                    # 001-025 with gaps — engine-aware create_* helpers, one file per demo
 ├── scripts/feature_smoke.rb       # 99-check end-to-end engine smoke (both transports)
 └── lib/tasks/test_both_transports.rake
 ```

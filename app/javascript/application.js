@@ -13,3 +13,8 @@ document.addEventListener("turbo:before-render", (event) => {
   // new body comes from a cached page.
   event.detail.newBody.querySelectorAll("#toaster > .toast").forEach((toast) => toast.remove())
 })
+
+// A cached page keeps the open attribute of a dialog, but not its modal state.
+document.addEventListener("turbo:before-cache", () => {
+  document.querySelectorAll("dialog[open]").forEach((dialog) => dialog.close())
+})

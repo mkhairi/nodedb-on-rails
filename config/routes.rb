@@ -11,6 +11,9 @@ Rails.application.routes.draw do
   root "pages#home"
   get "/docs", to: "pages#docs", as: :docs
 
+  # The migrations, models and controller of a demo page, as code.
+  get "/source/:demo", to: "sources#show", as: :source
+
   get "/server_info", to: "server_info#index", as: :server_info
 
   resources :articles do

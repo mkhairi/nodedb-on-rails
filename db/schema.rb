@@ -16,7 +16,7 @@ ActiveRecord::Schema[8.1].define(version: 25) do
     t.column :title, "text"
     t.column :body, "text"
     t.column :status, "TEXT DEFAULT 'draft'"
-    t.column :section, "TEXT"
+    t.column :section, "text"
   end
 
   create_document_strict "audit_logs", bitemporal: true do |t|
@@ -107,7 +107,7 @@ ActiveRecord::Schema[8.1].define(version: 25) do
     t.column :id, "TEXT PRIMARY KEY"
     t.column :title, "text"
     t.column :body, "text"
-    t.column :topic, "TEXT"
+    t.column :topic, "text"
   end
   create_fulltext_index "posts_body_ft", on: "posts", column: "body"
 

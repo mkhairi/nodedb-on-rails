@@ -91,18 +91,6 @@ class FeatureSmoke
     rescue => e
       puts "  setup #{const}: #{e.message[0, 120]}"
     end
-    migrate_columns
-  end
-
-  # Column migrations: the collection exists already, so check the column.
-  def migrate_columns
-    [ [ "011_add_workflow_to_articles.rb", "AddWorkflowToArticles" ],
-     [ "012_add_topic_to_posts.rb",       "AddTopicToPosts" ] ].each do |file, const|
-      load Rails.root.join("db/migrate/#{file}")
-      Object.const_get(const).new.migrate(:up)
-    rescue => e
-      puts "  setup #{const}: #{e.message[0, 120]}"
-    end
     [ Article, Post ].each(&:reset_column_information)
   end
 

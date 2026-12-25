@@ -177,6 +177,21 @@ code {
 pre code {
   font-size: inherit;
 }
+/* highlight.js colors for the Code dialog and the docs. The classes exist only at run
+   time, so these are plain rules. */
+.hljs-comment { color: #59636e; }
+.hljs-keyword { color: #b71f2a; }
+.hljs-string, .hljs-regexp { color: #0a3069; }
+.hljs-symbol, .hljs-number, .hljs-literal, .hljs-built_in { color: #0550ae; }
+.hljs-title { color: #6639ba; }
+.hljs-variable, .hljs-params { color: #8a3300; }
+.hljs-subst { color: var(--foreground); }
+html.dark .hljs-comment { color: #9ba3ad; }
+html.dark .hljs-keyword { color: #ff8b83; }
+html.dark :is(.hljs-string, .hljs-regexp) { color: #a5d6ff; }
+html.dark :is(.hljs-symbol, .hljs-number, .hljs-literal, .hljs-built_in) { color: #79c0ff; }
+html.dark .hljs-title { color: #d2a8ff; }
+html.dark :is(.hljs-variable, .hljs-params) { color: #ffa657; }
 /* The use-case SQL is one long line per query: wrap it. */
 #use-case pre {
   white-space: pre-wrap;
