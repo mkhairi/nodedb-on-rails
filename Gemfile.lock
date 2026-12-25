@@ -1,15 +1,15 @@
 GIT
   remote: https://github.com/mkhairi/activerecord-nodedb-adapter.git
-  revision: f117974831ea46dcbbe029997cc5314d6c7e2014
+  revision: 80bd4c9e5696586e4f47d42f576e2457a887c88b
   branch: main
   specs:
-    activerecord-nodedb-adapter (0.1.0.alpha.33)
+    activerecord-nodedb-adapter (0.1.0.alpha.34)
       activerecord (>= 8.1, < 8.2.a)
       nodedb-ruby (>= 0.1.0.alpha.23)
 
 GIT
   remote: https://github.com/mkhairi/nodedb-ruby.git
-  revision: 83a41bc375a74ea34c72e40fc05644da28372cec
+  revision: 28d16507faea07f0a6ac99cccd2809cdf2c91c39
   branch: main
   specs:
     nodedb-ruby (0.1.0.alpha.23)
@@ -474,7 +474,7 @@ CHECKSUMS
   activejob (8.1.4.1) sha256=82c4c9311ea1016d5f7f134a0c5f9b6527cad5a6237f5f3f60aa17984ef36229
   activemodel (8.1.4.1) sha256=063caf105372fbc98b2d789e4be23de63ac5c043f7d9330f04e2caddb7012805
   activerecord (8.1.4.1) sha256=bd65599ca0b5d210937f835d42c7aff69d271741c75aab022730be6cbce67e87
-  activerecord-nodedb-adapter (0.1.0.alpha.33)
+  activerecord-nodedb-adapter (0.1.0.alpha.34)
   activestorage (8.1.4.1) sha256=0f4e2f114f3584723a80a2c089aacc6170e765a0b2c385c9782e26ed78f05c66
   activesupport (8.1.4.1) sha256=16ac4f341ca65c85a1fcdb8ac73f68891aae9e3c4a6f9c3a27daed8b00017ed7
   addressable (2.10.0) sha256=5e13b9c001adf01dd65ad6e0d2a91d2bc07885c0ff2b83f48cbcd95e08d9de62
