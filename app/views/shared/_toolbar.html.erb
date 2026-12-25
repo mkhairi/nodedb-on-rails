@@ -25,7 +25,7 @@
   </div>
 </header>
 <% if SourcesController::DEMOS.key?(controller_name) %>
-  <dialog id="source-dialog" class="dialog" aria-labelledby="source-title" onpointerdown="if (event.target === this) this.close()">
+  <dialog id="source-dialog" class="dialog" aria-labelledby="source-title" onpointerdown="if (event.target === this && event.button === 0) this.close()">
     <div class="sm:max-w-5xl">
       <header>
         <h2 id="source-title">Code: <%= title %></h2>

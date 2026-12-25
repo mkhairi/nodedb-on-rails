@@ -24,6 +24,7 @@ class SourceDialogTest < ApplicationSystemTestCase
     requests = count_requests("/source") do
       click_button "Code"
       assert_selector "#source-dialog span.hljs-keyword"
+      sleep 0.5 # a second load starts by now
     end
     assert_equal 0, requests
     assert_no_browser_errors
@@ -47,7 +48,7 @@ class SourceDialogTest < ApplicationSystemTestCase
   test "a press outside closes the dialog, but text selected past its edge does not" do
     visit "/pickups"
     click_button "Code"
-    code = find("#source-dialog code", match: :first)
+    code = find("#source-dialog code span", match: :first)
     mouse = page.driver.browser.action
     mouse.click_and_hold(code.native).move_to_location(5, 5).release.perform
     assert_selector "#source-dialog[open]"

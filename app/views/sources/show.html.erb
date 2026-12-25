@@ -15,7 +15,7 @@
             <% if kind == "Controller" %><span>Actions: <span class="font-mono"><%= @actions.join(", ") %></span></span><% end %>
             <a href="https://github.com/mkhairi/nodedb-on-rails/blob/main/<%= path %>" target="_blank" rel="noopener" class="ml-auto underline">On GitHub (main)</a>
           </div>
-          <pre tabindex="0" aria-label="<%= path %>"><code class="language-ruby"><%= body %></code></pre>
+          <pre tabindex="0" role="region" aria-label="<%= path %>"><code class="language-ruby"><%= body %></code></pre>
         </div>
       <% end %>
     <% end %>
