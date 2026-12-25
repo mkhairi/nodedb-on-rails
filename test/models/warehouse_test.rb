@@ -35,6 +35,12 @@ class WarehouseTest < ActiveSupport::TestCase
     assert_empty Warehouse.moves
   end
 
+  test "the refusal drops the RAISE wrapper of older and newer servers" do
+    [ "bad request: raised exception: not enough stock", "raised exception: not enough stock" ].each do |message|
+      assert_equal "not enough stock", Warehouse.send(:server_error, ActiveRecord::StatementInvalid.new(message))
+    end
+  end
+
   test "move_stock allows the exact stock, leaving the bin empty" do
     assert_nil Warehouse.move!("nuts", "bolts", "5")
     assert_equal 0, Warehouse.items.find { |row| row["id"] == "nuts" }["qty"].to_i
