@@ -161,6 +161,22 @@ bundle exec ruby bin/rails runner db/seeds.rb
   procedures and the topic.
 - The users `rls_alice` and `rls_bob` stay through the purge. On a new database
   the seed creates them.
+- Tenants and their users stay through the purge, but `tenant_registry`, which
+  holds their passwords, does not. The Tenants demo then cannot open an old
+  tenant, and its name stays taken. `SHOW TENANTS` lists the names. Give each
+  tenant a new password and a new row:
+
+  ```bash
+  bundle exec ruby bin/rails runner - <<'RUBY'
+  %w[test_tenant].each do |name| # the names to restore
+    tenant = Tenant.new(id: name, username: "t_#{name}", password: SecureRandom.alphanumeric(16), created_at: Time.current.iso8601)
+    tenant.validate!
+    Tenant.connection.execute("ALTER USER #{tenant.username} SET PASSWORD #{Tenant.connection.quote(tenant.password)}")
+    tenant.save!
+  end
+  RUBY
+  ```
+
 - Do not use `db:schema:load`, `db:setup` or `db:prepare` here. The first two
   load `db/schema.rb`. `db:prepare` loads it into a new database, and builds
   nothing after `db:purge`, which keeps the migration versions.
