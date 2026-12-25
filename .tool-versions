@@ -1,0 +1,7 @@
+ruby 4.0.10
+nodejs 24.13.0
+# yarn 1.22.22
+
+#corepack enable
+#corepack use yarn@4.12.0
+#yarn set version 4.12.0

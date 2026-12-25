@@ -9,7 +9,7 @@
 </p>
 
 <%# The top bar is sticky: the menu and each section stop below it. %>
-<div class="mt-4 grid gap-4 lg:grid-cols-12">
+<div class="mt-4 grid gap-4 lg:grid-cols-12" data-controller="highlight">
   <div class="lg:col-span-3">
     <div class="card lg:sticky lg:top-16 lg:max-h-[calc(100dvh-5rem)] lg:overflow-y-auto" data-size="sm">
       <section>
@@ -36,7 +36,7 @@
         newer, must be running locally (pgwire <code>:6432</code>). The app
         reads the auto-generated superuser password from
         <code>~/.local/share/nodedb/.superuser_password</code>.</p>
-<pre><code>bundle install
+<pre><code class="language-bash">bundle install
 bundle exec ruby bin/setup                     # tracking collections + migrations
 bundle exec ruby bin/rails runner db/seeds.rb  # seed every engine
 bundle exec rails server -p 3737 -b 127.0.0.1</code></pre>
@@ -53,7 +53,7 @@ bundle exec rails server -p 3737 -b 127.0.0.1</code></pre>
         NodeDB's native binary protocol with
         <code>NODEDB_TRANSPORT=native</code> (port 6433, no libpq). Both are at
         full result-shape parity — the whole suite runs green on each.</p>
-<pre><code>NODEDB_TRANSPORT=native bundle exec rails server -p 3737 -b 127.0.0.1</code></pre>
+<pre><code class="language-bash">NODEDB_TRANSPORT=native bundle exec rails server -p 3737 -b 127.0.0.1</code></pre>
       </section>
     </div>
 
@@ -64,22 +64,21 @@ bundle exec rails server -p 3737 -b 127.0.0.1</code></pre>
         plain ActiveRecord. AR's table-qualified SQL runs as sent, so
         hash-conditions, counts, and grouped calculations work. No sequences upstream —
         text UUID primary keys via <code>before_create</code>.</p>
-<pre><code>create_document_strict :articles do |t|
+<pre><code class="language-ruby">create_document_strict :articles do |t|
   t.column :id,    "TEXT PRIMARY KEY"
   t.column :title, :text
   t.column :body,  :text
+  t.column :status,  "TEXT DEFAULT 'draft'"
+  t.column :section, :text
 end
 
 class Article &lt; ApplicationRecord
   validates :title, presence: true
   before_create { self.id ||= SecureRandom.uuid }
 end</code></pre>
-        <p>Use case: a knowledge base with an editorial workflow. Migration
-        011 adds <code>status</code> and <code>section</code> with raw NodeDB
-        DDL, and the page counts and filters on them.</p>
-<pre><code>ALTER COLLECTION articles ADD COLUMN status TEXT DEFAULT 'draft'
-
-Article.workflow(status: "review", section: "deploy")
+        <p>Use case: a knowledge base with an editorial workflow. The page
+        counts and filters on <code>status</code> and <code>section</code>.</p>
+<pre><code class="language-ruby">Article.workflow(status: "review", section: "deploy")
 Article.status_counts  # SELECT status, COUNT(*) ... GROUP BY status</code></pre>
       </section>
     </div>
@@ -91,7 +90,7 @@ Article.status_counts  # SELECT status, COUNT(*) ... GROUP BY status</code></pre
         per searchable column (<code>create_fts</code> emits both). The
         <code>NodeDB::FullTextSearch</code> concern exposes ranked and fuzzy
         queries.</p>
-<pre><code>class Post &lt; ApplicationRecord
+<pre><code class="language-ruby">class Post &lt; ApplicationRecord
   include NodeDB::FullTextSearch
   fts_column :body
 end
@@ -102,7 +101,7 @@ Post.fts_search("nural networks", fuzzy: true)</code></pre>
         <code>bm25_score()</code>, best match first, and a topic predicate
         sits next to <code>text_match()</code>. Topic facets are a
         <code>GROUP BY</code>.</p>
-<pre><code>Post.ranked_search("database index", topic: "databases")
+<pre><code class="language-ruby">Post.ranked_search("database index", topic: "databases")
 Post.topic_facets</code></pre>
       </section>
     </div>
@@ -115,7 +114,7 @@ Post.topic_facets</code></pre>
         <code>document_strict</code> collection. <code>ST_Distance</code> over
         <code>ST_Point(lon, lat)</code> returns geodesic metres, so the
         nearest-site ranking and the radius filter both run in NodeDB.</p>
-<pre><code>SELECT id, name, ST_Distance(ST_Point(lon, lat), ST_Point(106.8456, -6.2088)) AS dist_m
+<pre><code class="language-sql">SELECT id, name, ST_Distance(ST_Point(lon, lat), ST_Point(106.8456, -6.2088)) AS dist_m
 FROM locations ORDER BY dist_m LIMIT 3</code></pre>
       </section>
     </div>
@@ -126,13 +125,13 @@ FROM locations ORDER BY dist_m LIMIT 3</code></pre>
         <p>The <code>NodeDB::Graph</code> concern wraps edge inserts,
         traversal, and PageRank. Collection names go into graph DDL bare —
         quoted identifiers create edge-store keys scoped lookups miss.</p>
-<pre><code>SocialNode.graph_insert_edge(from: "alice", to: "bob", type: "follows")
+<pre><code class="language-ruby">SocialNode.graph_insert_edge(from: "alice", to: "bob", type: "follows")
 SocialNode.graph_traverse(from: "alice", depth: 2)
 SocialNode.graph_algo(:pagerank)</code></pre>
         <p>Use case: a team follow graph. <code>GRAPH PATH</code> finds the
         shortest chain of follows between two people, and a
         <code>MATCH</code> pattern finds who both of them follow.</p>
-<pre><code>SocialNode.shortest_path("alice", "lena")   # GRAPH PATH IN social_nodes ...
+<pre><code class="language-ruby">SocialNode.shortest_path("alice", "lena")   # GRAPH PATH IN social_nodes ...
 SocialNode.mutual_follows("alice", "bob")   # MATCH (a)-[:follows]-&gt;(m)&lt;-[:follows]-(b) IN social_nodes ...</code></pre>
         <p>Graph algorithms: <code>GRAPH ALGO LOUVAIN</code> groups the
         people into communities, and the 3D graph colours each community with
@@ -141,7 +140,7 @@ SocialNode.mutual_follows("alice", "bob")   # MATCH (a)-[:follows]-&gt;(m)&lt;-[
         connected components. Neither algorithm returns a row for a person
         without follows, so the model counts each of those as a component of
         its own.</p>
-<pre><code>SocialNode.communities      # GRAPH ALGO LOUVAIN ON social_nodes RESOLUTION 0.5
+<pre><code class="language-ruby">SocialNode.communities      # GRAPH ALGO LOUVAIN ON social_nodes RESOLUTION 0.5
 SocialNode.component_count  # GRAPH ALGO WCC ON social_nodes</code></pre>
         <p class="text-muted-foreground text-sm mb-0"><code>MATCH</code> without
         <code>IN collection</code> reads the edges of every collection, so the
@@ -158,7 +157,7 @@ SocialNode.component_count  # GRAPH ALGO WCC ON social_nodes</code></pre>
         <code>sys-cpu</code>, <code>get_process_mem</code>,
         <code>sys-filesystem</code>) and range-reads the last 10 minutes back
         into ApexCharts.</p>
-<pre><code>create_timeseries :metrics do |t|
+<pre><code class="language-ruby">create_timeseries :metrics do |t|
   t.column :ts,    "TIMESTAMP TIME_KEY"
   t.column :host,  :text
   t.column :value, :float
@@ -168,7 +167,7 @@ Metric.since(1.hour.ago).where(host: "sys.cpu_load")</code></pre>
         <p>Use case: host monitoring. The page downsamples 48 hours of fleet
         samples into buckets with the low, the average and the peak per
         host.</p>
-<pre><code>Metric.rollup_sql(bucket: "6 hours", since: 48.hours.ago)
+<pre><code class="language-ruby">Metric.rollup_sql(bucket: "6 hours", since: 48.hours.ago)
 # SELECT time_bucket('6 hours', timestamp) AS bucket, host, MIN(value), MAX(value), AVG(value) ...</code></pre>
         <p class="text-muted-foreground text-sm mb-0">Quirks: every written column
         must be declared; <code>DELETE</code> is rejected, so clear with
@@ -181,21 +180,20 @@ Metric.since(1.hour.ago).where(host: "sys.cpu_load")</code></pre>
     <div class="card mt-4" id="continuous-aggregate">
       <header><h2>Continuous aggregate — <%= link_to "Hourly aggregate", hourly_metrics_path %></h2></header>
       <section>
-        <p>Migration 022 creates <code>metrics_hourly</code>, a rollup the
+        <p>Migration 003 also creates <code>metrics_hourly</code>, a rollup the
         server keeps current. Each minute it folds the new rows of
         <code>metrics</code> into per-bucket state, so a read never scans the
         raw rows. The pane charts it per host beside the raw
         <code>time_bucket</code> scan, and the two lines match once the fold
         reaches the newest rows.</p>
-<pre><code>CREATE CONTINUOUS AGGREGATE metrics_hourly ON metrics BUCKET '1h'
+<pre><code class="language-sql">CREATE CONTINUOUS AGGREGATE metrics_hourly ON metrics BUCKET '1h'
 AGGREGATE MIN(value) AS min_v, MAX(value) AS max_v, AVG(value) AS avg_v, COUNT(*) AS n
-GROUP BY host WITH (refresh_interval = '1m')
-
-Metric.refresh_hourly!  # REFRESH CONTINUOUS AGGREGATE: fold now
+GROUP BY host WITH (refresh_interval = '1m')</code></pre>
+<pre class="mt-2"><code class="language-ruby">Metric.refresh_hourly!  # REFRESH CONTINUOUS AGGREGATE: fold now
 Metric.hourly_state     # its row from SHOW CONTINUOUS AGGREGATES</code></pre>
         <p class="text-muted-foreground text-sm mb-0">Quirks: there is no
-        <code>IF NOT EXISTS</code>, so <code>bin/setup</code> skips a rerun on
-        the "already exists" error. <code>SHOW COLLECTIONS</code> omits the
+        <code>IF NOT EXISTS</code>, and <code>bin/setup</code> skips the whole
+        migration when <code>metrics</code> exists. <code>SHOW COLLECTIONS</code> omits the
         aggregate, so <code>db/schema.rb</code> does not dump it.
         <code>TRUNCATE metrics</code> empties it too.</p>
       </section>
@@ -207,7 +205,7 @@ Metric.hourly_state     # its row from SHOW CONTINUOUS AGGREGATES</code></pre>
         <p>Columnar collections store each column apart, so an aggregate reads
         only the columns it names. Models are plain ActiveRecord. Every INSERT
         must carry <code>id</code>, so the app sets a UUID.</p>
-<pre><code>create_columnar :page_views do |t|
+<pre><code class="language-ruby">create_columnar :page_views do |t|
   t.column :id,         "TEXT PRIMARY KEY"
   t.column :path,       :text
   t.column :country,    :text
@@ -225,7 +223,7 @@ PageView.create!(id: SecureRandom.uuid, path: "/pricing", country: "MY",
         <p>Use case: a web analytics rollup. The page asks aggregate questions
         over one row per page view. It groups by country and device, then by
         path. A filtered scan counts the slow views.</p>
-<pre><code>PageView.by_country_device
+<pre><code class="language-ruby">PageView.by_country_device
 # SELECT country, device, COUNT(*), AVG(latency_ms), SUM(bytes) FROM page_views GROUP BY country, device
 PageView.path_stats(country: "MY")
 # SELECT path, COUNT(*), MIN(latency_ms), AVG(latency_ms), MAX(latency_ms) FROM page_views WHERE country = 'MY' GROUP BY path</code></pre>
@@ -247,12 +245,11 @@ PageView.path_stats(country: "MY")
         a box. Migration 015 creates the array with the adapter helper
         <code>create_array</code>, which sends the <code>CREATE ARRAY</code>
         statement below.</p>
-<pre><code>create_array :elevation,
+<pre><code class="language-ruby">create_array :elevation,
   dims: { lon: 0..29, lat: 0..29 },
   attrs: { height: :float64, label: :string },
-  tile_extents: [10, 10], cell_order: :hilbert
-
-CREATE ARRAY elevation
+  tile_extents: [10, 10], cell_order: :hilbert</code></pre>
+<pre class="mt-2"><code class="language-sql">CREATE ARRAY elevation
   DIMS (lon INT64 [0..29], lat INT64 [0..29])
   ATTRS (height FLOAT64, label STRING)
   TILE_EXTENTS (10, 10) CELL_ORDER HILBERT</code></pre>
@@ -260,7 +257,7 @@ CREATE ARRAY elevation
         and records a height and a label per cell. The page reads a window,
         averages the height per lat or lon, and counts the cells. A cell
         nobody surveyed stays blank.</p>
-<pre><code>SELECT * FROM ARRAY_SLICE('elevation', '{lon: [0, 10], lat: [0, 29]}', ['height', 'label'], 1000)
+<pre><code class="language-sql">SELECT * FROM ARRAY_SLICE('elevation', '{lon: [0, 10], lat: [0, 29]}', ['height', 'label'], 1000)
 SELECT * FROM ARRAY_AGG('elevation', 'height', 'mean', 'lat', '{lon: [0, 10], lat: [0, 29]}')
 SELECT * FROM ARRAY_AGG('elevation', 'height', 'count')
 INSERT INTO ARRAY elevation COORDS (1, 2) VALUES (10.5, 'ridge'), COORDS (1, 3) VALUES (20.0, 'slope')
@@ -282,7 +279,7 @@ SELECT ARRAY_FLUSH('elevation')</code></pre>
     <div class="card mt-4" id="vector">
       <header><h2>Vector —<%= link_to "Embeddings", embeddings_path %></h2></header>
       <section>
-<pre><code>class Embedding &lt; ApplicationRecord
+<pre><code class="language-ruby">class Embedding &lt; ApplicationRecord
   include NodeDB::Vector
   vector_column :embedding, dim: 3
 end
@@ -307,7 +304,7 @@ Embedding.search_vector(:embedding, [0.1, 0.2, 0.3], limit: 5)
         <code>rrf_score</code> combines the two ranks with reciprocal rank
         fusion. The collection needs a fulltext index on the text column and
         a vector index on the vector column.</p>
-<pre><code>create_fulltext_index "embeddings_title_ft", on: :embeddings, column: :title
+<pre><code class="language-ruby">create_fulltext_index "embeddings_title_ft", on: :embeddings, column: :title
 
 class Embedding &lt; ApplicationRecord
   include NodeDB::Vector
@@ -345,7 +342,7 @@ hits.map { |article| [article.title, article.search_score] }</code></pre>
         fuses the three. The articles live in the same <code>embeddings</code>
         collection as their <code>cites</code> edges, inserted with
         <code>GRAPH INSERT EDGE</code>.</p>
-<pre><code>GraphRag.fusion_sql(depth: 1, text: "retrieval")
+<pre><code class="language-ruby">GraphRag.fusion_sql(depth: 1, text: "retrieval")
 # GRAPH RAG FUSION ON embeddings QUERY $1 VECTOR_FIELD 'embedding'
 #   VECTOR_TOP_K 3 BM25 'retrieval' ON 'title' EXPANSION_DEPTH 1 EDGE_LABEL 'cites'
 #   DIRECTION both FINAL_TOP_K 8 MAX_VISITED 200
@@ -373,7 +370,7 @@ GraphRag.query_param([0.9, 0.1, 0.1])  # $1: [0.9, 0.1, 0.1]</code></pre>
         the dot product of the stored vector and a query vector. Migration 016
         creates the collection. Writes are plain ActiveRecord, and the vector
         goes in as a Hash of dimension to weight.</p>
-<pre><code>create_document_strict :sparse_docs do |t|
+<pre><code class="language-ruby">create_document_strict :sparse_docs do |t|
   t.column :id,    "TEXT PRIMARY KEY"
   t.column :title, :text
   t.column :body,  :text
@@ -392,7 +389,7 @@ SparseDoc.create!(id: "sp_01", title: "Rust client quickstart", body: "...")
         each vocabulary word in its title and body. The words a reader types
         become a query vector with weight 1.0 per occurrence, and unknown words
         are ignored.</p>
-<pre><code>hits = SparseDoc.nearest_sparse(:terms, {8 =&gt; 1.0, 9 =&gt; 1.0}, limit: 5)
+<pre><code class="language-ruby">hits = SparseDoc.nearest_sparse(:terms, {8 =&gt; 1.0, 9 =&gt; 1.0}, limit: 5)
 hits.map { |doc| [doc.title, doc.search_score] }</code></pre>
         <p class="text-muted-foreground text-sm mb-0">Notes:
         <code>search_score</code> is a Float on both transports. A row that
@@ -412,7 +409,7 @@ hits.map { |doc| [doc.title, doc.search_score] }</code></pre>
         state. Writes are plain ActiveRecord, each keyed by id, and
         an update sends only the column that changed. Migration 017 creates
         the collection.</p>
-<pre><code>create_collection :crdt_notes, engine_options: { crdt: "true" } do |t|
+<pre><code class="language-ruby">create_collection :crdt_notes, engine_options: { crdt: "true" } do |t|
   t.column :id,    "TEXT PRIMARY KEY"
   t.column :title, :text
   t.column :body,  :text
@@ -423,7 +420,7 @@ CrdtNote.find("cn_01").update!(title: "North ridge camp, moved")
         <p>Use case: field notes a survey crew edits from several devices.
         Each edit changes one field of one note, and the page reports the size
         of that note's CRDT state before and after the write.</p>
-<pre><code>SELECT * FROM crdt_notes
+<pre><code class="language-sql">SELECT * FROM crdt_notes
 SELECT crdt_state('crdt_notes', 'cn_01')</code></pre>
         <p class="text-muted-foreground text-sm mb-0">Notes:
         <code>crdt_state</code> returns the Loro snapshot of one row as hex, and
@@ -443,7 +440,7 @@ SELECT crdt_state('crdt_notes', 'cn_01')</code></pre>
         consumer group reads the stream with its own position, so each group
         receives every event. Migration 018 creates the two collections, and
         <code>FeedStation.ensure!</code> creates the stream and the groups.</p>
-<pre><code>CREATE CHANGE STREAM feed_events ON feed_orders
+<pre><code class="language-sql">CREATE CHANGE STREAM feed_events ON feed_orders
 CREATE CONSUMER GROUP kitchen ON feed_events
 
 SELECT * FROM STREAM feed_events CONSUMER GROUP kitchen LIMIT 10
@@ -453,7 +450,7 @@ COMMIT OFFSET PARTITION 197 AT 0:6:2 ON feed_events CONSUMER GROUP kitchen</code
         then commits its position. Delivery is at least once: a crash between
         the two sends the same events again. The receipt id holds the station
         and the event, so a redelivery counts up on the same row.</p>
-<pre><code>FeedReceipt.upsert_all(rows, unique_by: :id,
+<pre><code class="language-ruby">FeedReceipt.upsert_all(rows, unique_by: :id,
   on_duplicate: Arel.sql("deliveries = deliveries + 1, handled_at = EXCLUDED.handled_at"))</code></pre>
         <p class="text-muted-foreground text-sm mb-0">Notes: a read does not
         move the position, only a commit does. A commit acknowledges the event
@@ -469,7 +466,7 @@ COMMIT OFFSET PARTITION 197 AT 0:6:2 ON feed_events CONSUMER GROUP kitchen</code
     <div class="card mt-4" id="kv">
       <header><h2>Key-value — <%= link_to "KV Store", kv_sessions_path %></h2></header>
       <section>
-<pre><code>class KvSession &lt; ApplicationRecord
+<pre><code class="language-ruby">class KvSession &lt; ApplicationRecord
   include NodeDB::KV
   self.primary_key = :key
 end
@@ -480,7 +477,7 @@ KvSession.kv_get("sess_abc")</code></pre>
         a TTL expires on its own. <code>KV_INCR</code> is an atomic counter,
         and <code>RATE_CHECK</code> spends one call from a per-user
         budget.</p>
-<pre><code>KvSession.incr!("counter:docs_page_views")  # SELECT KV_INCR('kv_sessions', ...)
+<pre><code class="language-ruby">KvSession.incr!("counter:docs_page_views")  # SELECT KV_INCR('kv_sessions', ...)
 KvSession.rate_check!("u42")                # SELECT RATE_CHECK('api_calls', 'u42', 5, 60)</code></pre>
         <p class="text-muted-foreground text-sm mb-0">These statements change
         state on every call. The model runs them through
@@ -502,7 +499,7 @@ KvSession.rate_check!("u42")                # SELECT RATE_CHECK('api_calls', 'u4
         <p>BITEMPORAL collections retain every committed version. Reads and
         writes are plain ActiveRecord; time travel comes from the
         <code>NodeDB::Bitemporal</code> concern.</p>
-<pre><code>class AuditLog &lt; ApplicationRecord
+<pre><code class="language-ruby">class AuditLog &lt; ApplicationRecord
   include NodeDB::Bitemporal
 end
 

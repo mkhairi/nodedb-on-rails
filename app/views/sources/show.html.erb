@@ -1,0 +1,23 @@
+<% content_for :toolbar do %>
+  <%= render layout: "shared/toolbar", locals: { icon: "ti-code", title: "Code", engine: @demo } do %><% end %>
+<% end %>
+<%= turbo_frame_tag "source" do %>
+  <div class="space-y-2" data-controller="highlight">
+    <% @files.each_with_index do |(kind, path, body), i| %>
+      <%= tag.details class: "group rounded-md border", open: i.zero? do %>
+        <summary class="flex cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-foreground pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">
+          <i class="ti ti-chevron-right group-open:rotate-90" aria-hidden="true"></i>
+          <span class="text-sm font-medium"><%= kind %></span>
+          <span class="font-mono text-xs text-muted-foreground wrap-anywhere"><%= path %></span>
+        </summary>
+        <div class="space-y-2 px-3 pb-3">
+          <div class="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
+            <% if kind == "Controller" %><span>Actions: <span class="font-mono"><%= @actions.join(", ") %></span></span><% end %>
+            <a href="https://github.com/mkhairi/nodedb-on-rails/blob/main/<%= path %>" target="_blank" rel="noopener" class="ml-auto underline">On GitHub (main)</a>
+          </div>
+          <pre tabindex="0" role="region" aria-label="<%= path %>"><code class="language-ruby"><%= body %></code></pre>
+        </div>
+      <% end %>
+    <% end %>
+  </div>
+<% end %>

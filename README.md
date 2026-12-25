@@ -52,6 +52,7 @@ over both the pgwire and native transports.
 | `/pickups` | spatial heat map — 400 taxi pickups in a spatial collection with `GEOMETRY SPATIAL_INDEX`. Draw an area on the MapLibre map, or pick a preset, and `ST_Within` returns the pickups inside it through the R*-tree. The heat layer groups by `h3_latlngtocell`, and `geo_h3_to_boundary` gives each hexagon. Use case: fleet demand by area |
 | `/topics` | topics & cron — order events on a durable topic. `PUBLISH TO` appends a message, and two consumer groups read it with `SELECT * FROM TOPIC ... CONSUMER GROUP`. Each group commits its own offset with `COMMIT OFFSET`, so a message billing has handled still waits for audit. A `CREATE SCHEDULE ... CRON` job writes a heartbeat row each minute |
 | `/server_info` | connection, adapter, migrations, collections with a bar of rows each, ops `SHOW` commands. On request, the newest 10 entries of the hash-chained audit log: the server recomputes each entry's hash with `VERIFY_AUDIT_CHAIN(n, n)`, and the page compares it with the next entry's `prev_hash` |
+| `/source/:demo` | the migration, models and controller of a demo page, read from disk. The Code button of each demo opens the same files in a dialog |
 
 Each engine page opens with a use-case panel. It states the scenario, the
 NodeDB features the page uses, and the SQL or ActiveRecord call behind each
@@ -83,7 +84,7 @@ Server info uses the full width under the same top bar. A view that fills
 | Adapter  | `activerecord-nodedb-adapter` 0.1.0.alpha.33 |
 | Core lib | `nodedb-ruby` 0.1.0.alpha.23 |
 | NodeDB   | **0.7.2, upstream `main` at `6dc90172e` or newer** — local source build (`../nodedb`), pgwire `127.0.0.1:6432`, native `:6433` |
-| UI       | Basecoat 1.4.6, Tailwind CSS 4.3.5 (`tailwindcss-rails`), Tabler Icons 3.59.0, Turbo 8.0.23 and Stimulus (`importmap-rails`). Propshaft serves all of them from the app, with no CDN |
+| UI       | Basecoat 1.4.6, Tailwind CSS 4.3.5 (`tailwindcss-rails`), Tabler Icons 3.59.0, highlight.js 11.13.0, Turbo 8.0.23 and Stimulus (`importmap-rails`). Propshaft serves all of them from the app, with no CDN |
 
 ## Layout
 
@@ -98,7 +99,7 @@ nodedb-on-rails/
 │   │                              # elevation_grids, embeddings, sparse_docs, crdt_notes, order_feeds, kv_sessions, audit_logs, tenants, server_info
 │   ├── models/                    # one model per engine + Tenant/TenantSession pair
 │   └── views/                     # Tabler-based pages, one folder per demo
-├── db/migrate/                    # 001-025 — engine-aware create_* helpers per collection, plus column additions and a continuous aggregate
+├── db/migrate/                    # 001-025 with gaps — engine-aware create_* helpers, one file per demo
 ├── scripts/feature_smoke.rb       # 99-check end-to-end engine smoke (both transports)
 └── lib/tasks/test_both_transports.rake
 ```

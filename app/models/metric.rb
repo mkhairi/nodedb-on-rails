@@ -42,12 +42,12 @@ class Metric < ApplicationRecord
     "COUNT(*) AS n FROM metrics WHERE #{fleet_filter(since)} GROUP BY host ORDER BY host"
   end
 
-  # The continuous aggregate db/migrate/022 creates. The server folds new rows
+  # The continuous aggregate db/migrate/003 creates. The server folds new rows
   # into it each minute. The output names match rollup_sql, so the same views
   # and charts read both.
   HOURLY = "metrics_hourly".freeze
-  # db/migrate/022 runs this text. After a change, drop the aggregate and
-  # rerun bin/setup.
+  # db/migrate/003 runs this text. After a change, drop the aggregate and
+  # execute this text: bin/setup skips 003 when metrics exists.
   HOURLY_DDL = <<~SQL.strip.freeze
     CREATE CONTINUOUS AGGREGATE #{HOURLY} ON metrics BUCKET '1h'
     AGGREGATE MIN(value) AS min_v, MAX(value) AS max_v, AVG(value) AS avg_v, COUNT(*) AS n

@@ -15,6 +15,27 @@
         <i class="ti ti-bulb"></i><span class="max-sm:sr-only">Use case</span>
       <% end %>
     <% end %>
+    <% if SourcesController::DEMOS.key?(controller_name) %>
+      <button type="button" class="btn pointer-coarse:h-11 print:hidden" data-variant="ghost" data-size="sm"
+              aria-haspopup="dialog" onclick="document.getElementById('source-dialog').showModal()">
+        <i class="ti ti-code"></i><span class="max-sm:sr-only">Code</span>
+      </button>
+    <% end %>
     <%= yield %>
   </div>
 </header>
+<% if SourcesController::DEMOS.key?(controller_name) %>
+  <dialog id="source-dialog" class="dialog" aria-labelledby="source-title" onpointerdown="if (event.target === this && event.button === 0) this.close()">
+    <div class="sm:max-w-5xl">
+      <header>
+        <h2 id="source-title">Code: <%= title %></h2>
+        <p>The Rails files behind this page. <%= link_to "Open as a page", source_path(controller_name), target: "_blank" %></p>
+      </header>
+      <section class="min-h-0 overflow-y-auto">
+        <%# Lazy: the frame loads when the dialog first shows. %>
+        <%= turbo_frame_tag "source", src: source_path(controller_name), loading: "lazy" do %>Loading the code…<% end %>
+      </section>
+      <button type="button" aria-label="Close" onclick="this.closest('dialog').close()"><i class="ti ti-x" aria-hidden="true"></i></button>
+    </div>
+  </dialog>
+<% end %>

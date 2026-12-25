@@ -4,6 +4,9 @@ class CreateArticles < ActiveRecord::Migration[8.0]
       t.column :id,    "TEXT PRIMARY KEY"
       t.column :title, :text
       t.column :body,  :text
+      # Editorial workflow: an article starts as a draft.
+      t.column :status,  "TEXT DEFAULT 'draft'"
+      t.column :section, :text
     end
   end
 
