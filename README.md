@@ -2,7 +2,7 @@
 
 > ## ⚠️ ALPHA DEMO — DO NOT USE IN PRODUCTION
 >
-> Depends on `activerecord-nodedb-adapter` (**`0.1.0.alpha.34`**) and
+> Depends on `activerecord-nodedb-adapter` (**`0.1.0.alpha.35`**) and
 > `nodedb-ruby` (**`0.1.0.alpha.23`**), both **experimental and never
 > tested in production**. This app exists solely as an end-to-end smoke
 > test for the adapter stack.
@@ -81,7 +81,7 @@ Server info uses the full width under the same top bar. A view that fills
 | Ruby     | 4.0.10 (mise-managed) |
 | Rails    | 8.1.4.1 |
 | Puma     | 8.2.0 |
-| Adapter  | `activerecord-nodedb-adapter` 0.1.0.alpha.34 |
+| Adapter  | `activerecord-nodedb-adapter` 0.1.0.alpha.35 |
 | Core lib | `nodedb-ruby` 0.1.0.alpha.23 |
 | NodeDB   | **0.7.2, upstream `main` at `6dc90172e` or newer** — local source build (`../nodedb`), pgwire `127.0.0.1:6432`, native `:6433` |
 | UI       | Basecoat 1.4.6, Tailwind CSS 4.3.5 (`tailwindcss-rails`), Tabler Icons 3.59.0, highlight.js 11.13.0, Turbo 8.0.23 and Stimulus (`importmap-rails`). Propshaft serves all of them from the app, with no CDN |
@@ -207,7 +207,7 @@ NODEDB_TRANSPORT=native bundle exec rails server -p 3737 -b 127.0.0.1
 ```
 
 The native transport matches pgwire on `9d7f4d910` (retested
-2026-12-25): `feature_smoke` passes 99/99 and the minitest suite has no
+2026-12-26): `feature_smoke` passes 99/99 and the minitest suite has no
 failure on both legs (`rails test`, see *Test results*). pgwire remains the
 documented primary transport — the hand-rolled native client will be
 replaced by NodeDB's official SDK once one ships. `/server_info` shows
@@ -408,12 +408,12 @@ when it is set, both transports use that one port. With a `Gemfile.local` presen
 
 Verified against upstream `main`, both transports. `feature_smoke`,
 `rails test`, the system tests and the adapter suite were run on `9d7f4d910`
-(2026-12-25), the CRUD walkthrough on 2026-07-05:
+(2026-12-26), the CRUD walkthrough on 2026-07-05:
 
 - `scripts/feature_smoke.rb` — **99/99** over pgwire, **99/99** over native
   (every engine end-to-end, including the tenants isolation proof)
 - `rails test` — **444 runs, 0 failures, 0 skips** on both transports
 - `rails test:system` — **70 runs, 0 failures, 0 skips** over pgwire, headless
   Chrome 158
-- Adapter RSpec suite — **721 examples, 0 failures**
+- Adapter RSpec suite — **1196 examples, 0 failures**
 - CRUD walkthrough — all 7 REST verbs pass against a live NodeDB build

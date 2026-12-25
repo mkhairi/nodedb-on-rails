@@ -74,7 +74,7 @@ class EnginesSmokeTest < ActionDispatch::IntegrationTest
     skip "no FTS rows expected without seeded posts" if Post.count.zero?
 
     rows = Post.fts_search("rails", limit: 5)
-    assert rows.is_a?(Array)
+    assert_kind_of ActiveRecord::Relation, rows.load
   end
 
   test "kv set + get + delete" do
