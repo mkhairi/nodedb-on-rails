@@ -6,12 +6,12 @@
     } do %>
   <section class="space-y-3" id="sessions">
     <h3 class="text-sm font-medium">Session with a TTL</h3>
-    <pre><code>INSERT INTO kv_sessions (key, value, ttl) VALUES ('session:u42', '...', 900) ON CONFLICT (key) DO UPDATE SET value = '...'</code></pre>
+    <pre><code class="language-sql">INSERT INTO kv_sessions (key, value, ttl) VALUES ('session:u42', '...', 900) ON CONFLICT (key) DO UPDATE SET value = '...'</code></pre>
     <p class="text-sm text-muted-foreground">NodeDB drops the key when the TTL runs out. A write without a TTL clears the TTL. The list holds <%= pluralize(@prefixes.fetch("session", 0), "session key") %>.</p>
   </section>
   <section class="space-y-3" id="counter">
     <h3 class="text-sm font-medium">Count a page view</h3>
-    <pre><code><%= KvSession.incr_sql(KvSession::COUNTER_KEY) %></code></pre>
+    <pre><code class="language-sql"><%= KvSession.incr_sql(KvSession::COUNTER_KEY) %></code></pre>
     <div class="flex flex-wrap items-center justify-between gap-4">
       <div>
         <div class="text-3xl font-semibold tabular-nums"><%= number_with_delimiter(@counter) %></div>
@@ -22,7 +22,7 @@
   </section>
   <section class="space-y-3" id="rate-limit">
     <h3 class="text-sm font-medium">API budget of <code><%= @rate_user %></code></h3>
-    <pre><code><%= KvSession.rate_remaining_sql(@rate_user) %></code></pre>
+    <pre><code class="language-sql"><%= KvSession.rate_remaining_sql(@rate_user) %></code></pre>
     <div class="flex flex-wrap items-center justify-between gap-4">
       <div class="w-full space-y-2">
         <div class="text-3xl font-semibold tabular-nums"><%= @rate["remaining"] %> <span class="text-base font-normal text-muted-foreground">of <%= @rate["max_count"] %> calls left</span></div>
@@ -46,7 +46,7 @@
         </div>
       </div>
     </div>
-    <pre><code><%= KvSession.rate_check_sql(@rate_user) %></code></pre>
+    <pre><code class="language-sql"><%= KvSession.rate_check_sql(@rate_user) %></code></pre>
     <p class="text-sm text-muted-foreground">Each call spends one from the budget. A call past the limit is refused until the window resets.</p>
     <div class="flex justify-end gap-2">
       <%= button_to "Call the API", rate_check_kv_sessions_path, params: { user: @rate_user, **about }, form: { data: { turbo_frame: "_top" } }, class: "btn", data: { variant: "outline" } %>

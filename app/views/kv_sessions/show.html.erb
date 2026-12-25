@@ -17,7 +17,7 @@
     <% if @value.match?(/\A-?\d+\z/) %>
       <section class="space-y-3" id="counter-step">
         <h3 class="text-sm font-medium">Step the number</h3>
-        <pre><code><%= KvSession.incr_sql(@key, -1) %>
+        <pre><code class="language-sql"><%= KvSession.incr_sql(@key, -1) %>
 <%= KvSession.incr_sql(@key) %></code></pre>
         <div class="flex gap-2">
           <% [ [ "-1", "ti-minus" ], [ "1", "ti-plus" ] ].each do |by, icon| %>

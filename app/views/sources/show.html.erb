@@ -2,7 +2,7 @@
   <%= render layout: "shared/toolbar", locals: { icon: "ti-code", title: "Code", engine: @demo } do %><% end %>
 <% end %>
 <%= turbo_frame_tag "source" do %>
-  <div class="space-y-2" data-controller="highlight">
+  <div class="space-y-2">
     <% @files.each_with_index do |(kind, path, body), i| %>
       <%= tag.details class: "group rounded-md border", open: i.zero? do %>
         <summary class="flex cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-foreground pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">

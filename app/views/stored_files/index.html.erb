@@ -5,7 +5,7 @@
     } do %>
   <section class="space-y-2" id="usage">
     <h3 class="text-sm font-medium">Storage per content type</h3>
-    <pre><code><%= StoredFile::USAGE_SQL %></code></pre>
+    <pre><code class="language-sql"><%= StoredFile::USAGE_SQL %></code></pre>
     <table class="table">
       <thead><tr><th>type</th><th class="text-end">files</th><th class="text-end">size</th></tr></thead>
       <tbody>
@@ -22,6 +22,6 @@
   </section>
   <section class="space-y-2">
     <h3 class="text-sm font-medium">Read one body <span class="font-normal text-muted-foreground">by key, from the KV engine</span></h3>
-    <pre><code><%= FileBlob.read_sql(@files.first&.id || "<file id>") %></code></pre>
+    <pre><code class="language-sql"><%= FileBlob.read_sql(@files.first&.id || "<file id>") %></code></pre>
   </section>
 <% end %>

@@ -26,7 +26,7 @@
           <%= body ? text_area_tag(:value, @note.body, class: "textarea min-h-24 w-full", **attrs) : text_field_tag(:value, @note.title, class: "input w-full", **attrs) %>
           <%= f.button "Save", type: :submit, name: nil, class: "btn pointer-coarse:h-11 @max-md:w-full", "aria-label": "Save the #{field}", data: { variant: "outline" } %>
         </div>
-        <pre class="whitespace-pre-wrap wrap-anywhere"><code><%= CrdtNote.update_sql(@note.id, field, @note.attribute_in_database(field).to_s.truncate(80)) %></code></pre>
+        <pre class="whitespace-pre-wrap wrap-anywhere"><code class="language-sql"><%= CrdtNote.update_sql(@note.id, field, @note.attribute_in_database(field).to_s.truncate(80)) %></code></pre>
       <% end %>
     <% end %>
     <p class="text-sm text-muted-foreground">Each Save sends one <code>UPDATE</code> like the one under its field. A value that did not change sends nothing. A longer value grows the state, and a much shorter one can shrink it.</p>

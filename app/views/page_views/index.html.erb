@@ -5,7 +5,7 @@
     } do %>
   <section class="space-y-3" id="latency">
     <h3 class="text-sm font-medium">Load time, <%= @country || "all countries" %> <span class="font-normal text-muted-foreground">views per <%= PageView::BUCKET_MS %> ms, buckets from <%= PageView::SLOW_MS %> ms in red</span></h3>
-    <pre><code><%= [ PageView.latency_histogram_sql(country: @country), PageView.percentiles_sql(country: @country) ].join("\n") %></code></pre>
+    <pre><code class="language-sql"><%= [ PageView.latency_histogram_sql(country: @country), PageView.percentiles_sql(country: @country) ].join("\n") %></code></pre>
     <% if @histogram.empty? %>
       <p class="text-sm text-muted-foreground">No page views<%= " from #{@country}" if @country %> yet.</p>
     <% else %>
@@ -49,7 +49,7 @@
   </section>
   <section class="space-y-3" id="by-country">
     <h3 class="text-sm font-medium">Views, load time and bytes per country and device</h3>
-    <pre><code><%= PageView::BY_COUNTRY_DEVICE_SQL %></code></pre>
+    <pre><code class="language-sql"><%= PageView::BY_COUNTRY_DEVICE_SQL %></code></pre>
     <div class="table-container">
       <table class="table">
         <thead><tr><th>Country</th><th>Device</th><th class="text-end">Views</th><th class="text-end">Avg (ms)</th><th class="text-end">Bytes</th></tr></thead>
@@ -72,7 +72,7 @@
   </section>
   <section class="space-y-3" id="slow">
     <h3 class="text-sm font-medium">Slow views, a filtered scan</h3>
-    <pre><code><%= PageView::SLOW_SQL %></code></pre>
+    <pre><code class="language-sql"><%= PageView::SLOW_SQL %></code></pre>
     <p><%= pluralize(number_with_delimiter(@slow_views), "view") %> took longer than <%= PageView::SLOW_MS %> ms.</p>
   </section>
 <% end %>

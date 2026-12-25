@@ -5,13 +5,13 @@
     } do %>
   <section class="space-y-2">
     <h3 class="text-sm font-medium">Provision a tenant <span class="font-normal text-muted-foreground">over the app's own connection</span></h3>
-    <pre><code>CREATE TENANT acme_corp
+    <pre><code class="language-sql">CREATE TENANT acme_corp
 CREATE USER t_acme_corp PASSWORD '&lt;generated&gt;' TENANT acme_corp
 GRANT tenant_admin TO t_acme_corp</code></pre>
   </section>
   <section class="space-y-2">
     <h3 class="text-sm font-medium">Request counts in the list</h3>
-    <pre><code>SHOW TENANTS</code></pre>
+    <pre><code class="language-sql">SHOW TENANTS</code></pre>
   </section>
   <section class="space-y-2">
     <h3 class="text-sm font-medium">How this demo works</h3>

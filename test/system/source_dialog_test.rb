@@ -10,7 +10,7 @@ class SourceDialogTest < ApplicationSystemTestCase
 
     sleep 0.5 # a frame that is not lazy loads by now
     assert_no_selector "#source pre", visible: :all
-    assert_equal 0, evaluate_script("performance.getEntriesByType('resource').filter((entry) => /highlight(-ruby)?\\.min/.test(entry.name)).length")
+    assert_equal 0, evaluate_script("performance.getEntriesByType('resource').filter((entry) => /highlight-ruby/.test(entry.name)).length")
 
     click_button "Code"
     assert_selector "#source-dialog summary", count: 4
@@ -64,6 +64,58 @@ class SourceDialogTest < ApplicationSystemTestCase
     page.go_back
     assert_current_path "/docs"
     assert_docs_colored
+    assert_no_browser_errors
+  end
+
+  test "every demo colors its SQL, and a query plan stays plain" do
+    paths = %w[/articles /posts /locations /social_nodes /metrics /page_views /elevation_grids /embeddings /sparse_docs
+               /crdt_notes /order_feed /kv_sessions /stored_files /audit_logs /valid_time /tenants /rls /typeguards
+               /procedures /pickups /topics]
+    paths.each do |path|
+      visit path
+      assert_selector "#use-case code.language-sql span.hljs-keyword", minimum: 1
+      assert_selector ".query-line .language-sql[data-highlighted]", minimum: 1
+      assert_no_selector "[class*=language-]:not([data-highlighted])", visible: :all
+    end
+    visit "/pickups?area=#{Pickup.area_param(Pickup::AREAS.values.first)}"
+    assert_selector "#use-case span.hljs-keyword", minimum: 1
+    assert_no_selector "#area-plan span"
+    assert_no_browser_errors(ignore: /openfreemap/)
+  end
+
+  test "Use case brings its colors into the pane beside the list" do
+    visit "/articles"
+    row = first("#list-pane a[data-turbo-frame=detail]")
+    path = URI(row[:href]).path
+    row.click
+    assert_current_path path
+    click_link "Use case"
+    assert_selector "#use-case code.language-sql span.hljs-keyword", minimum: 1
+    assert_no_browser_errors
+  end
+
+  # The feed morphs its rows and their query line every 2 s.
+  test "a live update keeps the colors, and colors changed SQL" do
+    visit "/order_feed"
+    assert_selector "#orders .query-line span.hljs-keyword", minimum: 1
+    morph = ->(sql) { <<~JS }
+      (() => {
+        const copy = document.querySelector("#orders").cloneNode(true)
+        copy.querySelectorAll(".query-line .language-sql").forEach((code) => {
+          code.className = code.className.replace(" hljs", "")
+          code.removeAttribute("data-highlighted")
+          code.textContent = #{sql.to_json} || code.textContent
+        })
+        window.firstToken = document.querySelector("#orders .query-line .hljs-keyword")
+        Turbo.renderStreamMessage(`<turbo-stream action="update" method="morph" target="orders"><template>${copy.innerHTML}</template></turbo-stream>`)
+      })()
+    JS
+    execute_script(morph.(nil))
+    sleep 0.5
+    assert evaluate_script("window.firstToken.isConnected"), "the same SQL was colored again"
+
+    execute_script(morph.("SELECT 42 AS changed"))
+    assert_selector "#orders .query-line .language-sql span.hljs-number", text: "42"
     assert_no_browser_errors
   end
 

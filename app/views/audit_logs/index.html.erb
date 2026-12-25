@@ -6,12 +6,12 @@
   <% if @example %>
     <section class="space-y-3" id="trail-example">
       <h3 class="text-sm font-medium">Every version of one entry</h3>
-      <pre><code><%= AuditLog.history_sql(@example["id"]) %></code></pre>
+      <pre><code class="language-sql"><%= AuditLog.history_sql(@example["id"]) %></code></pre>
       <%= link_to "Open #{@example["actor"]} · #{@example["action"]}", audit_log_path(@example["id"], @filter), class: "btn pointer-coarse:h-11", data: { variant: "outline", size: "sm" } %>
     </section>
     <section class="space-y-3" id="as-of-example">
       <h3 class="text-sm font-medium">The log as it stood at one commit <span class="font-normal text-muted-foreground">before the correction</span></h3>
-      <pre><code><%= AuditLog.as_of_sql(@example["_ts_system"]) %></code></pre>
+      <pre><code class="language-sql"><%= AuditLog.as_of_sql(@example["_ts_system"]) %></code></pre>
       <%= link_to "List as of this commit", audit_logs_path(as_of: @example["_ts_system"]), class: "btn pointer-coarse:h-11", data: { turbo_frame: "_top", variant: "outline", size: "sm" } %>
     </section>
   <% else %>
@@ -20,7 +20,7 @@
   <% if (timeline = commit_timeline(@lanes, as_of: @as_of)) %>
   <section class="space-y-3" id="timeline">
     <h3 class="text-sm font-medium">Every commit of the listed entries <span class="font-normal text-muted-foreground">oldest left and top</span></h3>
-    <pre><code><%= AuditLog.versions_sql %></code></pre>
+    <pre><code class="language-sql"><%= AuditLog.versions_sql %></code></pre>
     <%= timeline %>
     <p class="text-sm text-muted-foreground">One column per commit, evenly spaced. A dot is a correction, a red line a delete. Click a column for the list as of that commit, or a bar for that version.</p>
   </section>

@@ -53,7 +53,7 @@
           ["vector-only", "Vector alone", @vector_sql, @vector_hits, "distance", "No vectors yet."]].each do |id, heading, sql, hits, column, empty| %>
         <section class="space-y-2" id="<%= id %>">
           <h3 class="text-sm font-medium"><%= heading %></h3>
-          <pre class="whitespace-pre-wrap wrap-anywhere"><code><%= sql %></code></pre>
+          <pre class="whitespace-pre-wrap wrap-anywhere"><code class="language-sql"><%= sql %></code></pre>
           <table class="table">
             <thead><tr><th>#</th><th>Title</th><th class="text-end"><%= column.capitalize %></th></tr></thead>
             <tbody>

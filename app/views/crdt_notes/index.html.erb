@@ -11,7 +11,7 @@
   ].each do |heading, note, sql| %>
     <section class="space-y-2">
       <h3 class="text-sm font-medium"><%= heading %> <span class="font-normal text-muted-foreground"><%= note %></span></h3>
-      <pre><code><%= sql %></code></pre>
+      <pre><code class="language-sql"><%= sql %></code></pre>
     </section>
   <% end %>
 <% end %>

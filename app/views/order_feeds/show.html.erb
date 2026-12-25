@@ -6,19 +6,19 @@
     } do %>
   <section class="space-y-3">
     <h3 class="text-sm font-medium">The stream and one consumer group</h3>
-    <pre><code><%= "CREATE CHANGE STREAM #{FeedStation.stream} ON #{FeedOrder.table_name}\nCREATE CONSUMER GROUP kitchen ON #{FeedStation.stream}" %></code></pre>
+    <pre><code class="language-sql"><%= "CREATE CHANGE STREAM #{FeedStation.stream} ON #{FeedOrder.table_name}\nCREATE CONSUMER GROUP kitchen ON #{FeedStation.stream}" %></code></pre>
   </section>
   <section class="space-y-3">
     <h3 class="text-sm font-medium">Read the next batch. A read does not move the position</h3>
-    <pre><code><%= kitchen.queue_sql(FeedStation::BATCH) %></code></pre>
+    <pre><code class="language-sql"><%= kitchen.queue_sql(FeedStation::BATCH) %></code></pre>
   </section>
   <section class="space-y-3">
     <h3 class="text-sm font-medium">Save the receipts</h3>
-    <pre><code><%= "INSERT INTO #{FeedReceipt.table_name} (id, station, order_id, event_type, deliveries, handled_at)\nVALUES ('kitchen:0:6:2:o-7f3a11bc', 'kitchen', 'o-7f3a11bc', 'INSERT', 1, '2026-12-16 08:00:00')\nON CONFLICT (id) DO UPDATE SET deliveries = deliveries + 1, handled_at = EXCLUDED.handled_at" %></code></pre>
+    <pre><code class="language-sql"><%= "INSERT INTO #{FeedReceipt.table_name} (id, station, order_id, event_type, deliveries, handled_at)\nVALUES ('kitchen:0:6:2:o-7f3a11bc', 'kitchen', 'o-7f3a11bc', 'INSERT', 1, '2026-12-16 08:00:00')\nON CONFLICT (id) DO UPDATE SET deliveries = deliveries + 1, handled_at = EXCLUDED.handled_at" %></code></pre>
   </section>
   <section class="space-y-3">
     <h3 class="text-sm font-medium">Commit the last event of the batch</h3>
-    <pre><code><%= kitchen.commit_sql("partition" => "197", "offset" => "0:6:2") %></code></pre>
+    <pre><code class="language-sql"><%= kitchen.commit_sql("partition" => "197", "offset" => "0:6:2") %></code></pre>
     <p class="text-sm text-muted-foreground">Each station below shows the next events of its queue and the receipts it saved.</p>
   </section>
   <% if @error %>

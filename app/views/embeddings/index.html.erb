@@ -37,12 +37,12 @@
     <% if @error %>
       <div class="alert" role="alert" data-variant="destructive"><i class="ti ti-alert-circle"></i><h2><%= @error %></h2></div>
     <% end %>
-    <pre><code><%= Embedding.nearest_sql(@vector || EmbeddingsController::EXAMPLE) %></code></pre>
+    <pre><code class="language-sql"><%= Embedding.nearest_sql(@vector || EmbeddingsController::EXAMPLE) %></code></pre>
     <% if @vector && !@error %><%= render "neighbours", rows: @results %><% end %>
   </section>
   <section class="space-y-3" id="by-topic">
     <h3 class="text-sm font-medium">Browse by topic</h3>
-    <pre><code><%= Embedding::TOPIC_COUNTS_SQL %></code></pre>
+    <pre><code class="language-sql"><%= Embedding::TOPIC_COUNTS_SQL %></code></pre>
     <div class="flex flex-wrap gap-2">
       <% @topic_counts.each do |topic, count| %>
         <%= link_to embeddings_path({ topic: topic, pane: params[:pane] }.compact), class: "btn pointer-coarse:h-11", "aria-current": ("true" if @topic == topic), data: { variant: (@topic == topic ? "secondary" : "outline"), size: "sm" } do %>
@@ -51,7 +51,7 @@
       <% end %>
       <% if @topic_counts.empty? %><span class="text-sm text-muted-foreground">No topics yet.</span><% end %>
     </div>
-    <pre><code><%= @by_topic_sql %></code></pre>
+    <pre><code class="language-sql"><%= @by_topic_sql %></code></pre>
     <% if @topic %>
       <table class="table">
         <thead><tr><th>Title</th><th>Id</th></tr></thead>

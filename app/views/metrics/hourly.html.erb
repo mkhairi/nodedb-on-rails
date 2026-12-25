@@ -11,7 +11,7 @@
         into per-bucket state, and a read never scans the raw rows. Record a point: the raw scan shows it at once,
         the aggregate at the next fold, or now with Refresh.
       </p>
-      <pre><code><%= Metric::HOURLY_DDL %></code></pre>
+      <pre><code class="language-sql"><%= Metric::HOURLY_DDL %></code></pre>
     </section>
     <section class="space-y-3" id="aggregate-state">
       <div class="flex flex-wrap items-center gap-2">
@@ -20,7 +20,7 @@
           <i class="ti ti-refresh" aria-hidden="true"></i>Refresh now
         <% end %>
       </div>
-      <pre><code>SHOW CONTINUOUS AGGREGATES</code></pre>
+      <pre><code class="language-sql">SHOW CONTINUOUS AGGREGATES</code></pre>
       <% if @state %>
         <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
           <dt class="text-muted-foreground">Refresh policy</dt>
@@ -56,7 +56,7 @@
         </div>
       <% end %>
       <p class="text-sm text-muted-foreground">The line is the average of each hour. The band runs from its low to its peak.</p>
-      <pre><code><%= @trend_sql %></code></pre>
+      <pre><code class="language-sql"><%= @trend_sql %></code></pre>
     </section>
   </div>
 </div>
