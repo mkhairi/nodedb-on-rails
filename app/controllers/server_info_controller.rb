@@ -85,10 +85,10 @@ class ServerInfoController < ApplicationController
     @ops_memory  = safe_show_array(conn, :show_memory)
     @ops_roles   = safe_show_array(conn, :show_roles)
     @ops_tenant  = safe_show_tenant(conn, 0)
+    @ops_tenants = safe_show_array(conn, :show_tenants)
 
-    # Bare SHOW TENANTS / SHOW USERS need a superuser session and have no
-    # adapter helper yet — raw execute, failing closed like the rest.
-    @ops_tenants = safe_rows(conn, "SHOW TENANTS")
+    # SHOW USERS needs a superuser session and has no adapter helper
+    # yet — raw execute, failing closed like the rest.
     @ops_users   = safe_rows(conn, "SHOW USERS")
     @ops_graph   = safe_show_array(conn, :graph_stats).map do |g|
       g.merge("labels" => parse_labels(g["labels"]))
