@@ -1,6 +1,6 @@
 GIT
   remote: https://github.com/mkhairi/activerecord-nodedb-adapter.git
-  revision: 1277f1ba701570b3597702539a8b95a9e278f111
+  revision: 7d9c48b19f31f8da9eb2e10063d0f836fbca1379
   branch: main
   specs:
     activerecord-nodedb-adapter (0.1.0.alpha.36)

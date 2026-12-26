@@ -37,6 +37,13 @@ class ServerInfoControllerTest < ActionDispatch::IntegrationTest
     assert_match(/default/, response.body)
   end
 
+  # A failed call is rescued to an empty list, so the page still renders.
+  test "GET /server_info lists the default tenant in the SHOW TENANTS card" do
+    get server_info_path
+    card = css_select(".card").find { |node| node.at_css("> header h2")&.text == "SHOW TENANTS" }
+    assert_includes card.css("tbody td:first-child code").map(&:text), "0"
+  end
+
   test "GET /server_info renders no empty-ops banner on either transport" do
     get server_info_path
     refute_match(/STATS \/ METRICS \/ MEMORY \/ ROLES are empty/, response.body)

@@ -54,8 +54,7 @@ class TenantsController < ApplicationController
 
   # SHOW TENANTS rows keyed by name; fails closed on stricter builds.
   def safe_counters
-    ActiveRecord::Base.connection.execute("SHOW TENANTS").to_a
-                      .index_by { |r| r["name"] }
+    ActiveRecord::Base.connection.show_tenants.index_by { |r| r["name"] }
   rescue StandardError
     {}
   end
