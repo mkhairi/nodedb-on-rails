@@ -96,7 +96,10 @@ class MetricsControllerTest < ActionDispatch::IntegrationTest
 
   test "a recorded point opens its host pane" do
     value = format("%.6f", rand)
-    post metrics_path, params: { host: "db-01", value: value }
+    assert_difference -> { Metric.where(host: "db-01").count }, 1 do
+      post metrics_path, params: { host: "db-01", value: value }
+    end
+    assert_in_delta value.to_f, Metric.where(host: "db-01").order(timestamp: :desc).first.value.to_f, 1e-9
     assert_redirected_to metric_path("db-01")
     follow_redirect!
     assert_select "#recent tbody tr:first-child", text: /#{Regexp.escape(value.to_f.to_s)}/

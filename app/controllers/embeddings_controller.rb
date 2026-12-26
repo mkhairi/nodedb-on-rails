@@ -66,10 +66,12 @@ class EmbeddingsController < ApplicationController
     scope        = @topic ? Embedding.where(topic: @topic) : Embedding
     @fused       = scope.hybrid_search(@text, embedding: @vector, limit: Embedding::HYBRID_LIMIT).load
     @fused_sql   = @fused.to_sql
-    @text_sql    = Embedding.text_sql(text: @text)
-    @vector_sql  = Embedding.vector_sql(vector: @vector)
-    @text_hits   = Embedding.text_ranking(text: @text)
-    @vector_hits = Embedding.vector_ranking(vector: @vector)
+    by_text      = Embedding.select(:id, :title).fts_search(@text, limit: Embedding::HYBRID_LIMIT)
+    by_vector    = Embedding.select(:id, :title).nearest_vector(@vector, limit: Embedding::HYBRID_LIMIT)
+    @text_sql    = by_text.to_sql
+    @vector_sql  = by_vector.to_sql
+    @text_hits   = by_text.load
+    @vector_hits = by_vector.load
   rescue => e
     @error = e.message
   end
@@ -97,11 +99,11 @@ class EmbeddingsController < ApplicationController
     return render(:new, status: :unprocessable_entity) if @error
 
     id = "user_#{SecureRandom.hex(4)}"
-    Embedding.insert_vector(
-      id:    id,
-      title: params[:title].presence || "untitled",
-      topic: params[:topic].presence,
-      vec:   vec
+    Embedding.create!(
+      id:        id,
+      title:     params[:title].presence || "untitled",
+      topic:     params[:topic].presence,
+      embedding: vec
     )
     redirect_to embedding_path(id), notice: "Article added."
   rescue => e

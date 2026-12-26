@@ -21,17 +21,6 @@ conn = ActiveRecord::Base.connection
 # so clear one primary key at a time. Clearing the whole collection
 # rather than just this file's ids keeps a re-seed from stacking new
 # fixtures on top of an older generation's.
-# The audit trail seeds once and then skips, because each delete leaves a
-# tombstone version in its history. Start from a fresh data directory to
-# re-seed it.
-def already_seeded?(conn, collection, predicate = nil)
-  sql = "SELECT id FROM #{collection}"
-  sql += " WHERE #{predicate}" if predicate
-  conn.execute(sql).to_a.any?
-rescue StandardError
-  false
-end
-
 def clear_collection(model)
   model.pluck(:id).each { |id| model.where(id: id).delete_all }
 end
@@ -202,9 +191,7 @@ PEOPLE.each { |id, name| SocialNode.create!(id: id, name: name) }
 FOLLOWS.each { |from, to| SocialNode.graph_insert_edge(from: from, to: to, type: "follows") }
 
 puts "==> metrics (timeseries) — 48h of host telemetry"
-# The TIME_KEY column is `timestamp`, and INSERT takes epoch milliseconds.
-# Raw autocommit INSERTs on purpose: AR's transaction-wrapped insert
-# into a timeseries collection trips NodeDB's MVCC.
+# The TIME_KEY column is `timestamp`.
 HOSTS = {
   "web-01" => { base: 0.35, swing: 0.30, noise: 0.05 },
   "web-02" => { base: 0.30, swing: 0.28, noise: 0.05 },
@@ -230,8 +217,8 @@ end
 # TRUNCATE, because DELETE is rejected on a timeseries collection.
 conn.execute("TRUNCATE metrics")
 metric_rows.each_slice(50) do |slice|
-  values = slice.map { |at, host, value| "(#{at}, #{conn.quote(host)}, #{value})" }.join(", ")
-  conn.execute("INSERT INTO metrics (timestamp, host, value) VALUES #{values}")
+  # `at` is a whole number of seconds in ms, so the division is exact.
+  Metric.insert_all!(slice.map { |at, host, value| { timestamp: Time.at(at / 1000).utc, host: host, value: value } })
 end
 # TRUNCATE emptied the continuous aggregate too. Fold the new rows now,
 # not at the next periodic refresh.
@@ -278,8 +265,8 @@ ElevationGrid.seed!
 
 puts "==> embeddings (vector engine, dim 3) — semantic catalog"
 Embedding::SAMPLES.each do |s|
-  conn.execute("DELETE FROM embeddings WHERE id = #{conn.quote(s[:id])}") rescue nil
-  Embedding.insert_vector(id: s[:id], title: s[:title], topic: s[:topic], vec: s[:vec])
+  Embedding.where(id: s[:id]).delete_all
+  Embedding.create!(id: s[:id], title: s[:title], topic: s[:topic], embedding: s[:vec])
 end
 # A row delete removes the edges into the row, so the citations go in after the rows.
 GraphRag.ensure_edges!
@@ -358,7 +345,10 @@ TRAIL = [
   [ "kenji", "flag.disable",  "legacy_export",      '{"rollout_pct":0}' ]
 ].freeze
 
-if already_seeded?(conn, "audit_logs", "actor = 'alice'")
+# The trail seeds once and then skips, because each delete leaves a
+# tombstone version in its history. Start from a fresh data directory to
+# re-seed it.
+if AuditLog.exists?(actor: "alice")
   puts "    skipped — already seeded (each delete would leave a tombstone version behind)"
 else
   trail_start = Time.current.utc - (3 * TRAIL.size).hours
@@ -423,7 +413,7 @@ puts "  posts         : #{Post.count}"
 puts "  locations     : #{Location.count}"
 puts "  social_nodes  : #{SocialNode.count} " \
      "(#{FOLLOWS.size} follow edges)"
-puts "  metrics       : #{conn.select_value('SELECT count(*) FROM metrics')} " \
+puts "  metrics       : #{Metric.count} " \
      "(#{metric_rows.size} seeded across #{HOSTS.size} hosts)"
 puts "  page_views    : #{PageView.count} " \
      "(#{page_view_rows.size} seeded across #{PAGES.size} paths)"
@@ -433,7 +423,7 @@ puts "  embeddings    : #{Embedding::SAMPLES.size} seeded across #{Embedding::TO
 puts "  sparse_docs   : #{SparseDoc.count} (#{SparseDoc::SAMPLES.size} seeded)"
 puts "  crdt_notes    : #{CrdtNote.count} (#{CrdtNote::SAMPLES.size} seeded)"
 puts "  feed_orders   : #{FeedOrder.count}"
-puts "  kv_sessions   : #{conn.execute('SELECT key FROM kv_sessions').to_a.size}"
+puts "  kv_sessions   : #{KvSession.count}"
 puts "  stored_files  : #{StoredFile.count}"
 puts "  pickups       : #{Pickup.count}"
 puts "  rate_plans    : #{ValidTimeDemo.count} (#{ValidTimeDemo.versions.size} versions)"

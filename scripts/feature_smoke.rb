@@ -424,7 +424,7 @@ class FeatureSmoke
     trail = AuditLog.trail(entry.id)
     record("bitemporal.trail", (trail.map { |v| v["context"] } == [ "{}", '{"corrected":true}' ] ? :ok : :fail),
            "versions=#{trail.size}")
-    seen = trail.map { |v| AuditLog.rows_as_of(v["_ts_system"].to_i).find { |row| row["id"] == entry.id }&.fetch("context") }
+    seen = trail.map { |v| AuditLog.as_of(v["_ts_system"].to_i).find_by(id: entry.id)&.context }
     record("bitemporal.as_of", (seen == [ "{}", '{"corrected":true}' ] ? :ok : :fail), seen.inspect)
   ensure
     # Removes the current rows. Earlier versions stay in the history.
@@ -706,12 +706,12 @@ class FeatureSmoke
     record("fts.insert", :ok)
 
     begin
-      rows = Post.ranked_search("neural networks")
-      scores = rows.map { |r| r["score"].to_f }
+      rows = Post.fts_search("neural networks").to_a
+      scores = rows.map(&:search_score)
       record("fts.ranked", (scores.any? && scores.first.positive? && scores == scores.sort.reverse ? :ok : :fail),
              "rows=#{rows.size} top=#{scores.first}")
-      rows = Post.ranked_search("neural networks", topic: "smoke_ml")
-      record("fts.topic_filter", (rows.map { |r| r["title"] } == [ "fts_post_a" ] ? :ok : :fail), "rows=#{rows.size}")
+      rows = Post.where(topic: "smoke_ml").fts_search("neural networks").to_a
+      record("fts.topic_filter", (rows.map(&:title) == [ "fts_post_a" ] ? :ok : :fail), "rows=#{rows.size}")
       facets = Post.topic_facets
       record("fts.topic_facets", (facets["smoke_ml"] == 1 && facets["smoke_rails"] == 1 ? :ok : :fail), facets.inspect[0, 80])
     rescue => e

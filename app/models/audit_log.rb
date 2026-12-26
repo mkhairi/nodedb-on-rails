@@ -21,23 +21,14 @@ class AuditLog < ApplicationRecord
     create!(attrs)
   end
 
-  # Statements that read the same rows as AuditLog.as_of(time) and
+  # Statements that read the same rows as AuditLog.versions and
   # AuditLog.history(id), built here so the page prints them.
-  def self.as_of_sql(ms)
-    "SELECT * FROM #{table_name} AS OF SYSTEM TIME #{Integer(ms)}"
-  end
-
   def self.versions_sql
     "SELECT * FROM #{table_name} AS OF SYSTEM TIME NULL"
   end
 
   def self.history_sql(id)
     "SELECT * FROM #{table_name} AS OF SYSTEM TIME NULL WHERE #{primary_key} = #{connection.quote(id)}"
-  end
-
-  # Rows as they stood at a system time, oldest entry first.
-  def self.rows_as_of(ms)
-    connection.select_all(as_of_sql(ms)).to_a.sort_by { |row| row["recorded_at"].to_s }
   end
 
   # Every committed version of one entry, oldest first, tombstones hidden.

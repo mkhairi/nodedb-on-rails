@@ -15,6 +15,8 @@ class RlsUser < ApplicationRecord
   # unquoted, so the fixed set is also the injection guard.
   DEMO = { "alice" => "rls_alice", "bob" => "rls_bob" }.freeze
 
+  # The page shows this statement. ensure_policy! sends it with IF NOT EXISTS
+  # and quoted names.
   POLICY_SQL = "CREATE RLS POLICY own_rows ON rls_notes " \
                "FOR ALL USING (owner = $auth.username)".freeze
 
@@ -42,16 +44,11 @@ class RlsUser < ApplicationRecord
   end
 
   # The policy lives in migration 019, but a schema-load path creates the
-  # collection without it (the schema dump omits RLS policies). Recreate
-  # it here if absent, so no session ever runs against an unguarded
-  # collection.
+  # collection without it (the schema dump omits RLS policies). Create it
+  # here if absent, so no session ever runs against an unguarded
+  # collection. An error raises.
   def self.ensure_policy!
-    present = connection.execute("SHOW RLS POLICIES").to_a
-      .any? { |row| row["name"] == "own_rows" && row["collection"] == "rls_notes" }
-    connection.execute(POLICY_SQL) unless present
-  rescue ActiveRecord::StatementInvalid
-    # A build without SHOW RLS POLICIES: rely on the migration's policy.
-    nil
+    connection.create_rls_policy("own_rows", on: "rls_notes", using: "owner = $auth.username", if_not_exists: true)
   end
 
   # Only ever called when no registry row exists, so a leftover server

@@ -49,8 +49,9 @@ class AuditLogsController < ApplicationController
   def load_list
     @as_of    = params[:as_of].to_s[/\A\d{1,13}\z/]&.to_i
     @filter   = { as_of: @as_of }.compact
-    @list_sql = @as_of ? "#{AuditLog.as_of_sql(@as_of)} ORDER BY recorded_at DESC" : AuditLog.order(recorded_at: :desc).to_sql
-    @logs     = AuditLog.find_by_sql(@list_sql)
+    logs      = (@as_of ? AuditLog.as_of(@as_of) : AuditLog.all).order(recorded_at: :desc)
+    @list_sql = logs.to_sql
+    @logs     = logs.load
     history   = AuditLog.versions(include_tombstones: true)
     @history  = history.group_by { |v| v["id"] }
     @versions = NodeDB::Bitemporal.version_rows(history, include_tombstones: false).group_by { |v| v["id"] }

@@ -14,8 +14,9 @@
       <section class="space-y-2" id="match">
         <h3 class="text-sm font-medium">Match for “<%= @filter[:q] %>”</h3>
         <p class="text-sm">
-          <%= @rank + 1 %> of <%= @posts.size %><% if @fuzzy %>, by a fuzzy search, which returns no score.
-          <% else %>, <span class="font-mono"><%= post_score(@posts[@rank]) %></span>. The marks show the exact words. The index also matches other forms of a word.<% end %>
+          <%= @rank + 1 %> of <%= @posts.size %>, <span class="font-mono"><%= post_score(@posts[@rank]) %></span>.
+          <% if @fuzzy %>A fuzzy search marks no words.
+          <% else %>The marks show the exact words. The index also matches other forms of a word.<% end %>
         </p>
       </section>
     <% end %>

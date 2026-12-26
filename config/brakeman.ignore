@@ -95,29 +95,6 @@
     {
       "warning_type": "SQL Injection",
       "warning_code": 0,
-      "fingerprint": "72c3f75f7bbe7c05fb0feba031e0a35507d7cfe585d93f9e79f2548d697b9471",
-      "check_name": "SQL",
-      "message": "Possible SQL injection",
-      "file": "app/models/embedding.rb",
-      "line": 72,
-      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
-      "code": "[Format Error]",
-      "render_path": null,
-      "location": {
-        "type": "method",
-        "class": "Embedding",
-        "method": "Embedding.insert_vector"
-      },
-      "user_input": "topic_column",
-      "confidence": "Medium",
-      "cwe_id": [
-        89
-      ],
-      "note": "id, title and topic go through connection.quote. Vector parts go through to_f."
-    },
-    {
-      "warning_type": "SQL Injection",
-      "warning_code": 0,
       "fingerprint": "7d61c494e789a375676126a4c603bd206a7d9ba141ef6beab509d7c8d10aa7e8",
       "check_name": "SQL",
       "message": "Possible SQL injection",
@@ -162,29 +139,6 @@
       "note": "Tenant validates the name against NAME_RE before any DDL runs, and the username is t_ plus that name. The password goes through connection.quote. Pinned by test/models/sql_guards_test.rb."
     },
     {
-      "warning_type": "SQL Injection",
-      "warning_code": 0,
-      "fingerprint": "955550a6ef77ac3394cf337504e65c29eb046d0a96a1b203b8cc0d46ddc241e4",
-      "check_name": "SQL",
-      "message": "Possible SQL injection",
-      "file": "app/controllers/audit_logs_controller.rb",
-      "line": 51,
-      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
-      "code": "AuditLog.find_by_sql((\"#{AuditLog.as_of_sql(params[:as_of].to_s[/\\A\\d{1,13}\\z/].to_i)} ORDER BY recorded_at DESC\" or AuditLog.order(:recorded_at => :desc).to_sql))",
-      "render_path": null,
-      "location": {
-        "type": "method",
-        "class": "AuditLogsController",
-        "method": "load_list"
-      },
-      "user_input": "AuditLog.as_of_sql(params[:as_of].to_s[/\\A\\d{1,13}\\z/].to_i)",
-      "confidence": "High",
-      "cwe_id": [
-        89
-      ],
-      "note": "as_of is digits only (/\\A\\d{1,13}\\z/), then to_i, and AuditLog.as_of_sql interpolates Integer(ms). Pinned by test/models/sql_guards_test.rb and audit_logs_controller_test.rb."
-    },
-    {
       "warning_type": "Cross-Site Scripting",
       "warning_code": 4,
       "fingerprint": "9a000e11b31a3dca795698e8c0cf5845be7480cd639122fb4fb47039c159fa06",
@@ -227,29 +181,6 @@
         79
       ],
       "note": "@filter is params.permit of fixed filter keys in ArticlesController and PostsController, and digits-only as_of in AuditLogsController. No url_for option key (host, protocol, script_name, only_path) comes from the request, so the href is a path. Brakeman reports this line once for all three controllers. Pinned by the Close link test in articles_controller_test.rb, posts_controller_test.rb and audit_logs_controller_test.rb."
-    },
-    {
-      "warning_type": "SQL Injection",
-      "warning_code": 0,
-      "fingerprint": "a341e19f6279cdfb03c5cf21e2e50c14a9ed412d59b3069e2559f808fed4ecda",
-      "check_name": "SQL",
-      "message": "Possible SQL injection",
-      "file": "app/models/system_sampler.rb",
-      "line": 26,
-      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
-      "code": "ActiveRecord::Base.connection.execute(\"INSERT INTO metrics (timestamp, host, value) VALUES (#{ActiveRecord::Base.connection.quote(Time.now.utc.iso8601)}, #{ActiveRecord::Base.connection.quote(name)}, #{gauge.call})\")",
-      "render_path": null,
-      "location": {
-        "type": "method",
-        "class": "SystemSampler",
-        "method": "SystemSampler.sample!"
-      },
-      "user_input": "gauge.call",
-      "confidence": "Medium",
-      "cwe_id": [
-        89
-      ],
-      "note": "The time and series name go through connection.quote. The value is a number the app reads from the host."
     },
     {
       "warning_type": "SQL Injection",
@@ -388,29 +319,6 @@
         89
       ],
       "note": "WireRead.http interpolates the database user from the app's own database config, not from a request. The statement is sent as text."
-    },
-    {
-      "warning_type": "SQL Injection",
-      "warning_code": 0,
-      "fingerprint": "86513a63aa299b6d158809499d8a6e605dfc4c332014520ed55cc448fb737af2",
-      "check_name": "SQL",
-      "message": "Possible SQL injection",
-      "file": "app/models/graph_rag.rb",
-      "line": 49,
-      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
-      "code": "connection.select_all(\"SELECT id, title, topic FROM embeddings WHERE id IN (#{quoted(connection.select_all(fusion_sql(:depth => depth, :text => text), \"GraphRAG\", [query_param(vector)]).to_a.map do\n row[\"node_id\"].to_s\n end)})\")",
-      "render_path": null,
-      "location": {
-        "type": "method",
-        "class": "GraphRag",
-        "method": "self.search"
-      },
-      "user_input": "quoted(connection.select_all(fusion_sql(:depth => depth, :text => text), \"GraphRAG\", [query_param(vector)]).to_a.map do\n row[\"node_id\"].to_s\n end)",
-      "confidence": "Medium",
-      "cwe_id": [
-        89
-      ],
-      "note": "GraphRag.search quotes every node id with connection.quote before the IN list. The ids come from the server's GRAPH RAG FUSION reply, not from a request."
     }
   ],
   "brakeman_version": "8.1.1"

@@ -27,6 +27,12 @@ class MetricTest < ActiveSupport::TestCase
     end
   end
 
+  test "SystemSampler.sample! stores one row per gauge" do
+    assert_difference -> { Metric.where(host: SystemSampler::SERIES.keys).count }, 3 do
+      SystemSampler.sample!
+    end
+  end
+
   test "the server lists metrics_hourly with a periodic refresh" do
     state = Metric.hourly_state
     assert state, "SHOW CONTINUOUS AGGREGATES has no metrics_hourly"

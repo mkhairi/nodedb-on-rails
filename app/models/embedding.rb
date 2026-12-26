@@ -2,6 +2,7 @@ class Embedding < ApplicationRecord
   include NodeDB::Vector
   include NodeDB::FullTextSearch
   include NodeDB::HybridSearch
+  include NodeDB::Graph
 
   self.table_name         = "embeddings"
   self.primary_key        = "id"
@@ -17,6 +18,7 @@ class Embedding < ApplicationRecord
   # model declares here.
   attribute :title, :string
   attribute :topic, :string
+  attribute :embedding, :vector
 
   # Three "topic" axes: [systems, ml, product]. Titles cluster so a
   # query vector lands on a coherent neighbourhood rather than an
@@ -70,44 +72,11 @@ class Embedding < ApplicationRecord
     list.map(&:to_f)
   end
 
-  # Insert one row via a raw ARRAY[...] literal (the form NodeDB's
-  # schemaless collection + vector index accept).
-  def self.insert_vector(id:, title:, vec:, topic: nil)
-    conn = connection
-    topic_column, topic_value = topic.present? ? [ ", topic", ", #{conn.quote(topic)}" ] : [ "", "" ]
-    conn.execute(
-      "INSERT INTO #{table_name} (id, title#{topic_column}, embedding) VALUES (" \
-      "#{conn.quote(id)}, #{conn.quote(title)}#{topic_value}, ARRAY[#{vec.map(&:to_f).join(', ')}])"
-    )
-  end
-
   # `hybrid_search` ranks `title` with BM25 and `embedding` by vector
   # distance, then fuses the two ranks with rrf_score in one query. A row
   # with no text match still appears, ranked on its vector alone. Only rows
-  # inserted after the fulltext index exists are text-searchable. The two
-  # rankings below show each signal alone.
+  # inserted after the fulltext index exists are text-searchable. The hybrid
+  # page also runs `fts_search` and `nearest_vector` to show each signal
+  # alone.
   HYBRID_LIMIT = 5
-
-  # The text signal alone.
-  def self.text_sql(text:)
-    quoted = connection.quote(text)
-    "SELECT id, title, bm25_score(title, #{quoted}) AS score FROM #{table_name} " \
-    "WHERE text_match(title, #{quoted}) ORDER BY score DESC LIMIT #{HYBRID_LIMIT}"
-  end
-
-  # The vector signal alone, nearest first.
-  def self.vector_sql(vector:)
-    "SELECT id, title, vector_distance(embedding, ARRAY[#{vector.map(&:to_f).join(', ')}]) AS distance " \
-    "FROM #{table_name} ORDER BY distance LIMIT #{HYBRID_LIMIT}"
-  end
-
-  # `score` and `distance` arrive as a String on pgwire and a Float on
-  # native, so the two readers cast them.
-  def self.text_ranking(text:)
-    connection.select_all(text_sql(text: text)).map { |row| row.merge("score" => row["score"].to_f) }
-  end
-
-  def self.vector_ranking(vector:)
-    connection.select_all(vector_sql(vector: vector)).map { |row| row.merge("distance" => row["distance"].to_f) }
-  end
 end

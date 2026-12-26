@@ -2,11 +2,6 @@
 # timeseries collection — the write half of the realtime chart demo.
 # The `host` column doubles as the series name (sys.* prefix keeps the
 # system series apart from manually recorded metrics).
-#
-# Raw INSERTs on purpose: AR's transaction-wrapped insert into a
-# timeseries collection trips NodeDB's MVCC ("could not serialize
-# access due to concurrent update"); direct autocommit statements are
-# the working pattern (same as db/seeds.rb).
 class SystemSampler
   SERIES = {
     "sys.cpu_load" => -> { Sys::CPU.load_avg[0].to_f },
@@ -18,14 +13,8 @@ class SystemSampler
   }.freeze
 
   def self.sample!
-    conn = ActiveRecord::Base.connection
-    now  = Time.now.utc.iso8601
-    SERIES.each do |name, gauge|
-      conn.execute(
-        "INSERT INTO metrics (timestamp, host, value) VALUES (" \
-        "#{conn.quote(now)}, #{conn.quote(name)}, #{gauge.call})"
-      )
-    end
+    now = Time.now.utc
+    Metric.insert_all!(SERIES.map { |name, gauge| { timestamp: now, host: name, value: gauge.call } })
   end
 
   # Last `window` of each sys.* series as ApexCharts-ready
