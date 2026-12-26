@@ -11,7 +11,7 @@
     </section>
     <section class="space-y-3" id="as-of-example">
       <h3 class="text-sm font-medium">The log as it stood at one commit <span class="font-normal text-muted-foreground">before the correction</span></h3>
-      <pre><code class="language-sql"><%= AuditLog.as_of_sql(@example["_ts_system"]) %></code></pre>
+      <pre><code class="language-sql"><%= AuditLog.as_of(Integer(@example["_ts_system"])).to_sql %></code></pre>
       <%= link_to "List as of this commit", audit_logs_path(as_of: @example["_ts_system"]), class: "btn pointer-coarse:h-11", data: { turbo_frame: "_top", variant: "outline", size: "sm" } %>
     </section>
   <% else %>

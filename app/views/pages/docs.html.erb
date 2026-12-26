@@ -101,7 +101,7 @@ Post.fts_search("nural networks", fuzzy: true)</code></pre>
         <code>bm25_score()</code>, best match first, and a topic predicate
         sits next to <code>text_match()</code>. Topic facets are a
         <code>GROUP BY</code>.</p>
-<pre><code class="language-ruby">Post.ranked_search("database index", topic: "databases")
+<pre><code class="language-ruby">Post.where(topic: "databases").fts_search("database index")
 Post.topic_facets</code></pre>
       </section>
     </div>
@@ -171,9 +171,9 @@ Metric.since(1.hour.ago).where(host: "sys.cpu_load")</code></pre>
 # SELECT time_bucket('6 hours', timestamp) AS bucket, host, MIN(value), MAX(value), AVG(value) ...</code></pre>
         <p class="text-muted-foreground text-sm mb-0">Quirks: every written column
         must be declared; <code>DELETE</code> is rejected, so clear with
-        <code>TRUNCATE</code> or a retention policy; AR's transaction-wrapped
-        INSERT trips MVCC on timeseries collections, so writes are raw
-        autocommit statements.</p>
+        <code>TRUNCATE</code> or a retention policy; <code>insert_all</code>
+        without the bang is refused, so write with <code>create!</code> or
+        <code>insert_all!</code>.</p>
       </section>
     </div>
 

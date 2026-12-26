@@ -44,9 +44,9 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     with_posts({ title: "strong", body: "MARK MARK MARK" },
                { title: "weak", body: "MARK appears once in a much longer body about other things entirely" },
                { title: "other", body: "MARK in another topic", topic: "elsewhere" }) do |marker, strong, weak, other|
-      rows = Post.ranked_search(marker)
-      assert_equal [ strong.id, weak.id, other.id ].sort, rows.map { |r| r["id"] }.sort
-      scores = rows.map { |r| r["score"].to_f }
+      rows = Post.fts_search(marker).to_a
+      assert_equal [ strong.id, weak.id, other.id ].sort, rows.map(&:id).sort
+      scores = rows.map(&:search_score)
       assert_equal scores.sort.reverse, scores
       assert_operator scores.first, :>, 0
 
@@ -60,7 +60,7 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
       strong_bar, weak_bar = [ strong, weak ].map { |post| css_select("#{row(post_path(post, filter))} meter[aria-hidden=true][min='0']").first }
       assert_equal strong_bar["max"], strong_bar["value"]
       assert_operator weak_bar["value"].to_f, :<, weak_bar["max"].to_f
-      assert_select "#list-pane .query-line code", text: Post.ranked_search_sql(marker, topic: "t_#{marker}")
+      assert_select "#list-pane .query-line code", text: Post.where(topic: "t_#{marker}").fts_search(marker).to_sql
       assert_select "#list-pane .query-line summary", text: /2 rows/
     end
   end
@@ -83,13 +83,19 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "a fuzzy search forgives a typo and shows no score" do
-    with_posts({ title: "fuzzy", body: "MARKxyzw is in the body" }) do |marker, one|
+  test "a fuzzy search forgives a typo and ranks the hits by score" do
+    with_posts({ title: "fuzzy", body: "MARKxyzw MARKxyzw MARKxyzw" },
+               { title: "faint", body: "MARKxyzw appears once in a much longer body about other things entirely" }) do |marker, one, faint|
+      rows = Post.fts_search("#{marker}xyzv", fuzzy: true).to_a
+      assert_equal [ one.id, faint.id ], rows.map(&:id)
+      assert rows.all? { |post| post.search_score.positive? }, rows.map(&:search_score).inspect
+      assert_operator rows.first.search_score, :>, rows.last.search_score
+
       get search_posts_path, params: { q: "#{marker}xyzv", fuzzy: "1" }
       assert_response :success
-      assert_select row(post_path(one)), text: /fuzzy/
+      assert_select row(post_path(one)), text: /fuzzy \d+\.\d{3}/
       assert_select "#list-pane", text: /bm25 \d/, count: 0
-      assert_select "#list-pane meter", 0
+      assert_select "#list-pane meter", 2
 
       get posts_path, params: { q: "#{marker}xyzv" }
       assert_select row(post_path(one)), 0

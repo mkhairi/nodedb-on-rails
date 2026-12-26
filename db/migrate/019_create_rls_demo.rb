@@ -22,11 +22,11 @@ class CreateRlsDemo < ActiveRecord::Migration[8.0]
       t.text :created_at
     end
 
-    execute "CREATE RLS POLICY own_rows ON rls_notes FOR ALL USING (owner = $auth.username)"
+    create_rls_policy "own_rows", on: "rls_notes", using: "owner = $auth.username"
   end
 
   def down
-    execute "DROP RLS POLICY own_rows ON rls_notes"
+    drop_rls_policy "own_rows", on: "rls_notes"
     drop_collection :rls_user_registry, if_exists: true
     drop_collection :rls_notes, if_exists: true
   end

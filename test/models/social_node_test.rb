@@ -46,6 +46,20 @@ class SocialNodeTest < ActiveSupport::TestCase
     assert_equal "GRAPH ALGO WCC ON social_nodes", SocialNode.components_sql
   end
 
+  test "path_sql is the statement graph_path runs" do
+    statements = []
+    record = ->(*, payload) { statements << payload[:sql] }
+    ActiveSupport::Notifications.subscribed(record, "sql.active_record") do
+      SocialNode.shortest_path("alice", "lena", max_depth: 4)
+    end
+    assert_equal [ SocialNode.path_sql("alice", "lena", max_depth: 4) ], statements.grep(/\AGRAPH PATH/)
+  end
+
+  test "shortest_path between unknown ids is empty" do
+    a, b = Array.new(2) { "ghost_#{SecureRandom.hex(3)}" }
+    assert_equal [], SocialNode.shortest_path(a, b)
+  end
+
   private
 
   # Yields the ids of n triangles, each joined to nothing else.

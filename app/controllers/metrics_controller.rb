@@ -64,14 +64,7 @@ class MetricsController < ApplicationController
     errors << "Value must be a number from 0 to 1. Example: 0.42." unless value&.between?(0, 1)
     return redirect_to(new_metric_path, alert: errors.join(" ")) if errors.any?
 
-    # Raw INSERT: AR's wrapped insert into a timeseries collection trips
-    # NodeDB's MVCC ("could not serialize access due to concurrent
-    # update"); a direct statement is the pattern used by db/seeds.rb.
-    conn = ActiveRecord::Base.connection
-    conn.execute(
-      "INSERT INTO metrics (timestamp, host, value) VALUES (" \
-      "#{conn.quote(Time.now.utc.iso8601)}, #{conn.quote(host)}, #{conn.quote(value)})"
-    )
+    Metric.create!(timestamp: Time.now.utc, host: host, value: value)
     redirect_to metric_path(host), notice: "Recorded #{value} on #{host}."
   rescue => e
     redirect_to new_metric_path, alert: "Insert failed: #{e.message}"

@@ -55,18 +55,16 @@ class SocialNode < ApplicationRecord
     rows.map { |row| row["component_id"].to_s }.uniq.size + (people.uniq - rows.map { |row| row["node_id"] }).size
   end
 
-  # Shortest chain of follows from one person to another. NodeDB returns
-  # one row whose `result` is a JSON array of node ids, empty when no
-  # path fits inside MAX_DEPTH.
+  # The statement behind shortest_path.
   def self.path_sql(from, to, max_depth: 6)
     "GRAPH PATH IN #{table_name} FROM #{connection.quote(from)} TO #{connection.quote(to)} " \
     "MAX_DEPTH #{max_depth.to_i} LABEL 'follows'"
   end
 
+  # Shortest chain of follows from one person to another, as node ids. Empty
+  # when no path fits inside max_depth.
   def self.shortest_path(from, to, max_depth: 6)
-    rows = NodeDB::Graph.silence_libpq_noise { connection.select_all(path_sql(from, to, max_depth: max_depth)) }
-    payload = rows.first&.fetch("result", nil) || []
-    payload.is_a?(String) ? JSON.parse(payload) : payload
+    graph_path(from: from, to: to, type: "follows", max_depth: max_depth)
   end
 
   # Every follow edge as [from, to], for the 3D graph. The IN clause keeps

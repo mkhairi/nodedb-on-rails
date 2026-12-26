@@ -49,10 +49,13 @@ class PostsController < ApplicationController
     @fuzzy  = @filter[:fuzzy] == "1"
     @filter.delete(:fuzzy) unless @fuzzy
     @facets = Post.topic_facets
+    scope  = @filter[:topic] ? Post.where(topic: @filter[:topic]) : Post.all
+    search = scope.fts_search(@filter[:q] || "database index", fuzzy: @fuzzy, limit: 20)
     # The use case shows the search SQL even before the first search.
-    @search_sql = Post.ranked_search_sql(@filter[:q] || "database index", topic: @filter[:topic], fuzzy: @fuzzy)
-    @list_sql   = @filter[:q] ? @search_sql : Post.where(@filter.slice(:topic)).order(:title).to_sql
-    @posts      = Post.find_by_sql(@list_sql)
+    @search_sql = search.to_sql
+    list        = @filter[:q] ? search : scope.order(:title)
+    @list_sql   = list.to_sql
+    @posts      = list.load
   end
 
   def set_post

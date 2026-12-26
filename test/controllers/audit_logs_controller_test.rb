@@ -92,7 +92,7 @@ class AuditLogsControllerTest < ActionDispatch::IntegrationTest
     id      = example.delete_prefix("#{audit_logs_path}/")
     first   = AuditLog.trail(id).first["_ts_system"]
     assert_select "#trail-example pre", text: AuditLog.history_sql(id)
-    assert_select "#as-of-example pre", text: AuditLog.as_of_sql(first)
+    assert_select "#as-of-example pre", text: AuditLog.as_of(Integer(first)).to_sql
     assert_select "#as-of-example a[data-turbo-frame=_top][href=?]", audit_logs_path(as_of: first), 1
   end
 
@@ -135,7 +135,7 @@ class AuditLogsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#list-pane a[aria-current=page][href=?]", audit_log_path(log, as_of: last_ms - 1), 1
     assert_select "#detail a[aria-label=Close][href=?]", audit_logs_path(as_of: last_ms - 1), 1
     assert_select row(audit_log_path(later)), 0
-    assert_select "#list-pane .query-line code", text: "#{AuditLog.as_of_sql(last_ms - 1)} ORDER BY recorded_at DESC"
+    assert_select "#list-pane .query-line code", text: AuditLog.as_of(last_ms - 1).order(recorded_at: :desc).to_sql
 
     get audit_log_path(log, as_of: last_ms)
     assert_select "#context pre", text: "after"

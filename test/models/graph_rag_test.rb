@@ -92,6 +92,6 @@ class GraphRagTest < ActiveSupport::TestCase
       assert_equal 0, top&.hop
     end
 
-    def insert(key, title, vec) = Embedding.insert_vector(id: @ids[key], title:, vec:)
+    def insert(key, title, vec) = Embedding.create!(id: @ids[key], title:, embedding: vec)
   end
 end

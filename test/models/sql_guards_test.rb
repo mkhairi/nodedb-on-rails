@@ -26,8 +26,4 @@ class SqlGuardsTest < ActiveSupport::TestCase
     error = assert_raises(ActiveRecord::RecordInvalid) { Tenant.provision!("bad name") }
     assert_match(/must be 3-30 chars/, error.message)
   end
-
-  test "AuditLog.as_of_sql takes an integer only" do
-    assert_raises(ArgumentError) { AuditLog.as_of_sql("1 OR 1=1") }
-  end
 end

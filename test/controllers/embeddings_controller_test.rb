@@ -6,7 +6,7 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
   # An article of the test, removed at the end.
   def with_article(title: "t_emb_#{SecureRandom.hex(4)}", topic: nil, vec: [ -40.0, -40.0, -40.0 ])
     id = "t_emb_#{SecureRandom.hex(4)}"
-    Embedding.insert_vector(id: id, title: title, topic: topic, vec: vec)
+    Embedding.create!(id: id, title: title, topic: topic, embedding: vec)
     yield id, title
   ensure
     conn = ActiveRecord::Base.connection
@@ -81,8 +81,8 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
     conn  = ActiveRecord::Base.connection
     topic = "t_#{SecureRandom.hex(4)}"
     ids   = %w[a b].map { |k| "emb_#{topic}_#{k}" }
-    ids.each { |id| Embedding.insert_vector(id: id, title: "title #{id}", topic: topic, vec: [ 0.1, 0.2, 0.3 ]) }
-    Embedding.insert_vector(id: "emb_#{topic}_none", title: "no topic", vec: [ 0.1, 0.2, 0.3 ])
+    ids.each { |id| Embedding.create!(id: id, title: "title #{id}", topic: topic, embedding: [ 0.1, 0.2, 0.3 ]) }
+    Embedding.create!(id: "emb_#{topic}_none", title: "no topic", embedding: [ 0.1, 0.2, 0.3 ])
 
     assert_equal 2, Embedding.topic_counts[topic]
     assert_equal ids, conn.select_all(Embedding.by_topic_sql(topic)).map { |row| row["id"] }
@@ -110,6 +110,18 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
     rows.to_a.each { |row| ActiveRecord::Base.connection.execute("DELETE FROM embeddings WHERE id = '#{row['id']}'") rescue nil }
   end
 
+  test "a posted article without a topic is saved with its vector" do
+    title = "t_emb_#{SecureRandom.hex(4)}"
+    post embeddings_path, params: { title: title, embedding: "0.1, 0.2, 0.3" }
+    point = Embedding.points.find { |p| p[:title] == title }
+    assert point, "no row titled #{title}"
+    assert_equal [ 0.1, 0.2, 0.3 ], point[:vec]
+    assert_nil point[:topic]
+    assert_redirected_to embedding_path(point[:id])
+  ensure
+    Embedding.where(id: point[:id]).delete_all if point
+  end
+
   test "the form keeps the list and the typed text on a bad vector" do
     total = Embedding.points.size
     get new_embedding_path
@@ -127,7 +139,7 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
     id    = "emb_title_#{SecureRandom.hex(4)}"
     title = "title of #{id}"
     # No seed vector points this way, so this row is the nearest by cosine.
-    Embedding.insert_vector(id: id, title: title, vec: [ -40.0, -40.0, -40.0 ])
+    Embedding.create!(id: id, title: title, embedding: [ -40.0, -40.0, -40.0 ])
 
     # Same direction, other length: cosine distance 0, squared L2 4563.
     get search_embeddings_path, params: { q: "-1, -1, -1" }
@@ -235,7 +247,7 @@ class EmbeddingsControllerTest < ActionDispatch::IntegrationTest
     id    = "test_hyb_#{SecureRandom.hex(4)}"
     title = "zebrafish logging quorum"
     # The fulltext index exists, so a row inserted now is text-searchable.
-    Embedding.insert_vector(id: id, title: title, topic: "systems", vec: [ 0.9, 0.1, 0.1 ])
+    Embedding.create!(id: id, title: title, topic: "systems", embedding: [ 0.9, 0.1, 0.1 ])
 
     get hybrid_embeddings_path, params: { q: "zebrafish", vec: "0.9, 0.1, 0.1" }
     assert_response :success

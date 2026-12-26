@@ -46,15 +46,12 @@ class GraphRag
       connection.uncached do
         rows = connection.select_all(fusion_sql(depth:, text:), "GraphRAG", [ query_param(vector) ]).to_a
         ids = rows.map { |row| row["node_id"].to_s }
-        docs = ids.empty? ? {} : connection.select_all("SELECT id, title, topic FROM embeddings WHERE id IN (#{quoted(ids)})").index_by { |doc| doc["id"] }
+        docs = ids.empty? ? {} : Embedding.where(id: ids).select(:id, :title, :topic).index_by(&:id)
         rows.map { |row| hit(row, docs[row["node_id"].to_s]) }
       end
     end
 
-    def insert_edge!(from, to)
-      sql = "GRAPH INSERT EDGE IN embeddings FROM #{connection.quote(from)} TO #{connection.quote(to)} TYPE '#{LABEL}' PROPERTIES '{}'"
-      NodeDB::Graph.silence_libpq_noise { connection.execute(sql) }
-    end
+    def insert_edge!(from, to) = Embedding.graph_insert_edge(from: from, to: to, type: LABEL)
 
     # A repeated edge collapses into one, so this runs on every seed.
     def ensure_edges! = EDGES.each { |from, to| insert_edge!(from, to) }
@@ -62,11 +59,10 @@ class GraphRag
     private
 
     def connection = ActiveRecord::Base.connection
-    def quoted(ids) = ids.map { |id| connection.quote(id) }.join(", ")
 
     def hit(row, doc)
       Hit.new(
-        id: row["node_id"].to_s, title: doc&.dig("title"), topic: doc&.dig("topic"), found: !doc.nil?,
+        id: row["node_id"].to_s, title: doc&.title, topic: doc&.topic, found: !doc.nil?,
         rrf: row["rrf_score"].to_f, vector_rank: row["vector_rank"]&.to_i,
         distance: row["vector_distance"]&.to_f, hop: row["hop_distance"]&.to_i
       )

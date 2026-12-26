@@ -65,7 +65,7 @@ class PagesController < ApplicationController
       nodedb:        version[/NodeDB\s+([\d.]+)/i, 1],
       pg_compat:     version[/\A[\d.]+/],
       round_trip_ms: soft { round_trip_ms(conn) },
-      collections:   soft { conn.execute("SHOW COLLECTIONS").to_a.count { |row| !internal.include?(row["name"]) } },
+      collections:   soft { (conn.collections - internal).size },
       memory:        soft { memory_facts(conn.show_memory) }
     }
   end

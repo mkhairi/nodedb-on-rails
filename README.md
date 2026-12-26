@@ -412,7 +412,7 @@ Verified against upstream `main`, both transports. `feature_smoke`,
 
 - `scripts/feature_smoke.rb` — **99/99** over pgwire, **99/99** over native
   (every engine end-to-end, including the tenants isolation proof)
-- `rails test` — **444 runs, 0 failures, 0 skips** on both transports
+- `rails test` — **447 runs, 0 failures, 0 skips** on both transports
 - `rails test:system` — **70 runs, 0 failures, 0 skips** over pgwire, headless
   Chrome 158
 - Adapter RSpec suite — **1222 examples, 0 failures**
