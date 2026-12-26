@@ -71,7 +71,7 @@ class EnginesSmokeTest < ActionDispatch::IntegrationTest
   end
 
   test "fts search returns rows for a known token" do
-    skip "no FTS rows expected without seeded posts" if Post.count.zero?
+    assert_operator Post.count, :>, 0, "no posts: run bin/rails runner db/seeds.rb"
 
     rows = Post.fts_search("rails", limit: 5)
     assert_kind_of ActiveRecord::Relation, rows.load

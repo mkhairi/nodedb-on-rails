@@ -146,7 +146,7 @@ class MetricsControllerTest < ActionDispatch::IntegrationTest
 
   test "Metric#ts reads the TIME_KEY timestamp attribute" do
     m = Metric.limit(1).to_a.first
-    skip "no metrics seeded yet" if m.nil?
+    assert m, "no metrics rows: run bin/rails runner db/seeds.rb"
 
     assert_kind_of Time, m.ts
     assert_operator m.ts.to_i, :>, 0

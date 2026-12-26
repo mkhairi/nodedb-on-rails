@@ -194,25 +194,27 @@ class FeatureSmoke
   def section_timeseries_engine
     puts
     puts "=== Timeseries engine ==="
-    now = Time.now
+    now  = Time.now
+    # A host unique to this run: the seeded fleet hosts keep their 0 to 1 values.
+    host = "smoke-#{SecureRandom.hex(3)}"
     @conn.execute(
       "INSERT INTO metrics (timestamp, host, value) VALUES " \
-      "('#{now.utc.iso8601}', 'web-01', 1.5), " \
-      "('#{(now - 60).utc.iso8601}', 'web-01', 1.7)"
+      "('#{now.utc.iso8601}', '#{host}', 0.5), " \
+      "('#{(now - 60).utc.iso8601}', '#{host}', 0.7)"
     )
-    rows = @conn.execute("SELECT host, value FROM metrics WHERE host = 'web-01'").to_a
-    record("timeseries.insert", rows.any? ? :ok : :fail, "rows=#{rows.size}")
+    rows = @conn.execute("SELECT host, value FROM metrics WHERE host = '#{host}'").to_a
+    record("timeseries.insert", rows.size == 2 ? :ok : :fail, "rows=#{rows.size}")
     bucket_sql = NodeDB::SQL::Timeseries.time_bucket("1 minute", as: :bucket)
-    rows = @conn.execute("SELECT #{bucket_sql}, host FROM metrics WHERE host = 'web-01' GROUP BY bucket, host").to_a rescue (record("timeseries.time_bucket", :error, "#{$!.class}: #{$!.message[0, 120]}"); nil)
+    rows = @conn.execute("SELECT #{bucket_sql}, host FROM metrics WHERE host = '#{host}' GROUP BY bucket, host").to_a rescue (record("timeseries.time_bucket", :error, "#{$!.class}: #{$!.message[0, 120]}"); nil)
     record("timeseries.time_bucket", rows&.any? ? :ok : :fail, "rows=#{rows&.size}") if rows
 
-    rollup = @conn.select_all(Metric.rollup_sql(bucket: "1 hour", since: now - 3600)).to_a
-    web = rollup.select { |r| r["host"] == "web-01" }
+    rollup = @conn.select_all(Metric.rollup_sql(bucket: "1 hour", since: now - 3600, hosts: [ host ])).to_a
+    web = rollup.select { |r| r["host"] == host }
     ok = web.any? && web.all? { |r| r["min_v"].to_f <= r["avg_v"].to_f && r["avg_v"].to_f <= r["max_v"].to_f } &&
          web.all? { |r| Metric.time_from(r["bucket"]).is_a?(Time) }
     record("timeseries.rollup", (ok ? :ok : :fail), "buckets=#{web.size}")
-    summary = @conn.select_all(Metric.host_summary_sql(since: now - 3600)).to_a.find { |r| r["host"] == "web-01" }
-    record("timeseries.host_summary", (summary && summary["max_v"].to_f >= 1.7 && summary["n"].to_i >= 2 ? :ok : :fail),
+    summary = @conn.select_all(Metric.host_summary_sql(since: now - 3600, hosts: [ host ])).to_a.find { |r| r["host"] == host }
+    record("timeseries.host_summary", (summary && summary["max_v"].to_f >= 0.7 && summary["n"].to_i == 2 ? :ok : :fail),
            summary.inspect[0, 100])
   end
 

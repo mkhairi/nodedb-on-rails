@@ -341,7 +341,7 @@ class SocialNodesControllerTest < ActionDispatch::IntegrationTest
 
   test "GET /social_nodes/recommend.json ranks nodes for the seed" do
     seed = SocialNode.follow_edges.first&.first
-    skip "no follow edges seeded" unless seed
+    assert seed, "no follow edges: run bin/rails runner db/seeds.rb"
     get graph_social_nodes_path(format: :json)
     global = response.parsed_body["nodes"].find { |n| n["id"] == seed }["rank"].to_f
 

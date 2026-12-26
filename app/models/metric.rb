@@ -37,9 +37,9 @@ class Metric < ApplicationRecord
   end
 
   # One row per host over the whole window.
-  def self.host_summary_sql(since:)
+  def self.host_summary_sql(since:, hosts: FLEET)
     "SELECT host, MIN(value) AS min_v, MAX(value) AS max_v, AVG(value) AS avg_v, " \
-    "COUNT(*) AS n FROM metrics WHERE #{fleet_filter(since)} GROUP BY host ORDER BY host"
+    "COUNT(*) AS n FROM metrics WHERE #{fleet_filter(since, hosts: hosts)} GROUP BY host ORDER BY host"
   end
 
   # The continuous aggregate db/migrate/003 creates. The server folds new rows
