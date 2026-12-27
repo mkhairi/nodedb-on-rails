@@ -70,8 +70,14 @@ module TransportHelpers
     false
   end
 
+  # bin/ci sets NODEDB_REQUIRE_DAEMON: there a daemon that is down is an
+  # error. Without it the test skips.
   def skip_if_daemon_down!
-    skip("NodeDB pgwire :#{pgwire_port} unreachable") if pgwire? && !nodedb_pgwire_up?
-    skip("NodeDB native :#{native_port} unreachable") if native? && !nodedb_native_up?
+    down = if pgwire? && !nodedb_pgwire_up? then "NodeDB pgwire :#{pgwire_port} unreachable"
+    elsif native? && !nodedb_native_up? then "NodeDB native :#{native_port} unreachable"
+    end
+    return unless down
+
+    ENV["NODEDB_REQUIRE_DAEMON"].present? ? flunk(down) : skip(down)
   end
 end
