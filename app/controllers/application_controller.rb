@@ -1,5 +1,5 @@
 class ApplicationController < ActionController::Base
-  protect_from_forgery with: :null_session
+  protect_from_forgery with: :exception
   allow_browser versions: :modern if respond_to?(:allow_browser)
 
   # Changes to the importmap will invalidate the etag for HTML responses

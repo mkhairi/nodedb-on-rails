@@ -197,6 +197,7 @@ defaults to **pgwire**:
 | `NODEDB_NATIVE_PORT` | native, beside pgwire | 6433 | the KV wire read |
 | `NODEDB_HTTP_PORT` | HTTP API | 6480 | the KV wire read. It creates an API key that expires in 60 s, and revokes it. With the app's daemon off the default ports, a wire leg without its env port is off |
 | `NODEDB_RESP_PORT` | RESP | none: off | the KV wire read. RESP is off on a default daemon: start NodeDB with `NODEDB_PORT_RESP` |
+| `RAILS_DEVELOPMENT_HOSTS` | none | none | development only: more host names the app answers, comma-separated. Rails already answers `localhost`, `*.localhost`, `*.test` and any IP address |
 
 ```bash
 # Setup / migrations run over either transport (default pgwire).
@@ -252,8 +253,14 @@ writes them into `Gemfile.lock`.
 ## CRUD walkthrough (verified via curl)
 
 ```bash
+# A write needs the forgery token of a page, and the session cookie it came with.
+JAR=$(mktemp)
+TOKEN=$(curl -sS -c "$JAR" http://127.0.0.1:3737/articles/new \
+  | grep -oE 'name="csrf-token" content="[^"]+"' | sed -E 's/.*content="([^"]+)"/\1/')
+
 # CREATE
-LOC=$(curl -sS -i -X POST http://127.0.0.1:3737/articles \
+LOC=$(curl -sS -i -b "$JAR" -X POST http://127.0.0.1:3737/articles \
+  --data-urlencode "authenticity_token=$TOKEN" \
   -d "article[title]=NodeDB+rocks&article[body]=Rails+8.1+%2B+pgwire" \
   | awk -F': ' '/^location/ {print $2}' | tr -d '\r\n')
 
@@ -262,11 +269,13 @@ curl -sS "$LOC"
 
 # UPDATE  (Rails uses _method to spoof PATCH on form-encoded POST)
 ID=$(echo "$LOC" | grep -oE '[a-f0-9-]{36}')
-curl -sS -X POST "http://127.0.0.1:3737/articles/$ID" \
+curl -sS -b "$JAR" -X POST "http://127.0.0.1:3737/articles/$ID" \
+  --data-urlencode "authenticity_token=$TOKEN" \
   -d "_method=patch&article[title]=Edited"
 
 # DELETE
-curl -sS -X POST "http://127.0.0.1:3737/articles/$ID" -d "_method=delete"
+curl -sS -b "$JAR" -X POST "http://127.0.0.1:3737/articles/$ID" \
+  --data-urlencode "authenticity_token=$TOKEN" -d "_method=delete"
 
 # LIST
 curl -sS http://127.0.0.1:3737/articles
