@@ -9,6 +9,12 @@ class SocialNode < ApplicationRecord
   attribute :id,   :string
   attribute :name, :string
 
+  # The id is one path segment of /social_nodes/:id. A slash has no URL, and
+  # the reserved words are pages of their own or relative paths.
+  validates :id, format: { with: %r{\A[^/]+\z}, message: "cannot hold a slash" },
+                 exclusion: { in: %w[new graph recommend . ..], message: "is a reserved word" },
+                 allow_blank: true
+
   # The statement behind graph_traverse(direction: :out).
   def self.traverse_sql(from, depth:)
     NodeDB::SQL::Graph.traverse(in_collection: table_name, from: connection.quote(from), depth: depth, direction: :out)

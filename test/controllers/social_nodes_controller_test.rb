@@ -329,6 +329,23 @@ class SocialNodesControllerTest < ActionDispatch::IntegrationTest
     SocialNode.find_by(id: id)&.destroy
   end
 
+  test "an id that has no URL of its own is refused" do
+    slash = "t#{SecureRandom.hex(3)}/b"
+    refused = { slash => /cannot hold a slash/ }.merge(%w[new graph recommend . ..].index_with(/is a reserved word/))
+    refused.each do |id, message|
+      post social_nodes_path, params: { social_node: { id: id, name: "x" } }
+      assert_response :unprocessable_entity, id
+      assert_split detail: /Add a person/
+      assert_match message, response.body, id
+      assert_nil SocialNode.find_by(id: id), id
+    end
+    get social_nodes_path
+    assert_response :success
+  ensure
+    # delete_all needs no URL, so it removes a row the old code saved.
+    SocialNode.where(id: refused.keys).delete_all if refused
+  end
+
   test "GET /social_nodes/graph.json returns nodes, ranks and follow edges" do
     get graph_social_nodes_path(format: :json)
     assert_response :success
