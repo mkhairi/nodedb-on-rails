@@ -4,13 +4,15 @@
 # (Warehouse.ensure! and reset!), so this migration creates only the empty
 # collections. db/schema.rb does not dump triggers or procedures.
 class CreateWarehouse < ActiveRecord::Migration[8.0]
+  # bin/setup skips a migration at its first "already exists" error. The checks
+  # keep one existing object from leaving the rest out.
   def up
-    create_collection :stock_items, engine: :document_strict do |t|
+    create_collection :stock_items, engine: :document_strict, if_not_exists: true do |t|
       t.column :id,   "TEXT PRIMARY KEY"
       t.column :name, :text
       t.column :qty,  :integer
     end
-    create_collection :stock_moves, engine: :document_strict do |t|
+    create_collection :stock_moves, engine: :document_strict, if_not_exists: true do |t|
       t.column :id,       "TEXT PRIMARY KEY"
       t.column :sku,      :text
       t.column :old_qty,  :integer

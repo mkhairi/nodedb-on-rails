@@ -7,22 +7,24 @@
 # plaintext so the per-request RlsSession can reconnect across restarts
 # (demo-only convenience; this app is disposable-data alpha by policy).
 class CreateRlsDemo < ActiveRecord::Migration[8.0]
+  # bin/setup skips a migration at its first "already exists" error. The checks
+  # keep one existing object from leaving the rest out.
   def up
-    create_document_strict :rls_notes do |t|
+    create_document_strict :rls_notes, if_not_exists: true do |t|
       t.column :id,         "TEXT PRIMARY KEY"
       t.text   :owner # the NodeDB username that owns the row
       t.text   :body
       t.text   :created_at
     end
 
-    create_collection :rls_user_registry, engine: :document_strict, id: false do |t|
+    create_collection :rls_user_registry, engine: :document_strict, id: false, if_not_exists: true do |t|
       t.column :id, "TEXT PRIMARY KEY" # the NodeDB username
       t.text :label
       t.text :password
       t.text :created_at
     end
 
-    create_rls_policy "own_rows", on: "rls_notes", using: "owner = $auth.username"
+    create_rls_policy "own_rows", on: "rls_notes", using: "owner = $auth.username", if_not_exists: true
   end
 
   def down

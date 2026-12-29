@@ -47,7 +47,7 @@ class Metric < ApplicationRecord
   # and charts read both.
   HOURLY = "metrics_hourly".freeze
   # db/migrate/003 runs this text. After a change, drop the aggregate and
-  # execute this text: bin/setup skips 003 when metrics exists.
+  # run bin/setup: 003 creates the aggregate when it is missing.
   HOURLY_DDL = <<~SQL.strip.freeze
     CREATE CONTINUOUS AGGREGATE #{HOURLY} ON metrics BUCKET '1h'
     AGGREGATE MIN(value) AS min_v, MAX(value) AS max_v, AVG(value) AS avg_v, COUNT(*) AS n
