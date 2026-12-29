@@ -85,4 +85,24 @@ class AppAssetsTest < ActionDispatch::IntegrationTest
     assert_select "#map[data-controller=map][data-map-library-value='#{helpers.asset_path("maplibre-gl.js")}']", 1
     assert_select "#map[data-map-worker-value='#{helpers.asset_path("maplibre-gl-worker.js")}']", 1
   end
+
+  # bin/importmap audit reads a package and its version only from a pin line
+  # that ends in "# @x.y.z". Each vendored file states its own version.
+  AUDITED = {
+    "apexcharts"     => [ "apexcharts.min.js",     /ApexCharts v([\d.]+)/ ],
+    "maplibre-gl"    => [ "maplibre-gl.js",        %r{maplibre-gl-js/blob/v([\d.]+)/} ],
+    "3d-force-graph" => [ "3d-force-graph.min.js", /Version ([\d.]+) 3d-force-graph/ ],
+    "three"          => [ "three-parts.js",        /npm three@([\d.]+)/ ],
+    "highlight.js"   => [ "highlight.min.js",      /Highlight\.js v([\d.]+)/ ]
+  }.freeze
+
+  test "the audit pins carry the version each vendored file states" do
+    importmap = Rails.root.join("config/importmap.rb").read
+    AUDITED.each do |package, (file, pattern)|
+      stated = Rails.root.join("vendor/javascript", file).read(400)[pattern, 1] || flunk("#{file} states no version")
+      pinned = importmap[/^pin "#{Regexp.escape(package)}",.* # @(\S+)$/, 1]
+      assert_equal stated, pinned, "config/importmap.rb must pin #{package} with # @#{stated}"
+    end
+    assert_match(/^pin "basecoat-css",.* # @\d+\.\d+\.\d+$/, importmap)
+  end
 end
