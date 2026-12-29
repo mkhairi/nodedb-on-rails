@@ -192,8 +192,8 @@ GROUP BY host WITH (refresh_interval = '1m')</code></pre>
 <pre class="mt-2"><code class="language-ruby">Metric.refresh_hourly!  # REFRESH CONTINUOUS AGGREGATE: fold now
 Metric.hourly_state     # its row from SHOW CONTINUOUS AGGREGATES</code></pre>
         <p class="text-muted-foreground text-sm mb-0">Quirks: there is no
-        <code>IF NOT EXISTS</code>, and <code>bin/setup</code> skips the whole
-        migration when <code>metrics</code> exists. <code>SHOW COLLECTIONS</code> omits the
+        <code>IF NOT EXISTS</code>, so migration 003 creates the aggregate only
+        when <code>Metric.hourly_state</code> finds none. <code>SHOW COLLECTIONS</code> omits the
         aggregate, so <code>db/schema.rb</code> does not dump it.
         <code>TRUNCATE metrics</code> empties it too.</p>
       </section>

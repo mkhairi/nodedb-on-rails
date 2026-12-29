@@ -5,13 +5,15 @@
 # the metadata row. Payloads cap at ~1.5 MB raw — NodeDB's WAL
 # rejects writes past ~2 MB per statement.
 class CreateStoredFiles < ActiveRecord::Migration[8.0]
+  # bin/setup skips a migration at its first "already exists" error. The checks
+  # keep one existing object from leaving the rest out.
   def up
-    create_kv :file_blobs do |t|
+    create_kv :file_blobs, if_not_exists: true do |t|
       t.column :key,   "TEXT PRIMARY KEY"
       t.column :value, :text
     end
 
-    create_document_strict :stored_files do |t|
+    create_document_strict :stored_files, if_not_exists: true do |t|
       t.column :id,          "TEXT PRIMARY KEY"
       t.column :filename,    :text
       t.column :content_type, :text
