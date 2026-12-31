@@ -33,6 +33,20 @@ const LABEL = "absolute left-0 top-0 whitespace-nowrap [text-shadow:0_0_3px_var(
 const PLAIN = `${LABEL} text-[#616c77] dark:text-[#a7a9ab]`
 const BRIGHT = `${LABEL} text-[#161c22] dark:text-[#e8e6e1] outline-1 outline-offset-4 outline-dashed outline-[#161c22] dark:outline-[#e8e6e1]`
 
+// The box around the placed nodes' centres, null without one. The library's
+// getGraphBbox() walks every mesh, too slow for each frame.
+function bounds(nodes) {
+  const box = { x: [Infinity, -Infinity], y: [Infinity, -Infinity], z: [Infinity, -Infinity] }
+  for (const node of nodes) {
+    if (node.x === undefined) continue
+    for (const axis in box) {
+      box[axis][0] = Math.min(box[axis][0], node[axis])
+      box[axis][1] = Math.max(box[axis][1], node[axis])
+    }
+  }
+  return box.x[0] === Infinity ? null : box
+}
+
 // The page background as a colour three reads. The computed style is oklch,
 // so a 1x1 canvas converts it.
 function ground(el) {
@@ -56,8 +70,10 @@ function circle(x, y, z, r, n = 96) {
 // Labels, hulls, floor and fog, updated each frame: the camera tween, an orbit
 // drag and the force layout all move nodes.
 //
-// One label per node, right of it on screen. `size` gives a node's nodeVal.
-// The `first` node and then larger nodes place first. A label that overlaps a
+// A label sits right of its node on screen. `size` gives a node's nodeVal. The
+// `first` node, then the nodes `keep` accepts, then larger nodes place first.
+// Only the first LABELS nodes in that order get one: each label costs layout
+// work in every frame, and a crowded view hides most of them. A label that overlaps a
 // placed one, or a node behind the camera, hides for that frame. The `first`
 // node labels in the strongest colour inside a dashed bracket. The layer sits
 // under the canvas, so the hover tooltip stays on top.
@@ -74,10 +90,12 @@ function circle(x, y, z, r, n = 96) {
 // side of the graph when that is farther. The labels are page text and take
 // no fog.
 const HULL = 1.18
+const LABELS = 100
 
 export class GraphStage {
-  constructor(el, graph, three, { size, first, stem = () => true }) {
-    Object.assign(this, { el, graph, size, first, stem })
+  constructor(el, graph, three, { size, first, keep = () => false, stem = () => true }) {
+    Object.assign(this, { el, graph, size, first, keep, stem })
+    this.labelled = []
     // ForceGraph3D cleared the element, so a copy restored from the Turbo cache is gone.
     this.layer = document.createElement("div")
     this.layer.className = "pointer-events-none absolute inset-0 overflow-hidden font-mono text-[11px]"
@@ -119,7 +137,8 @@ export class GraphStage {
   }
 
   tag(nodes, text) {
-    this.layer.replaceChildren(...nodes.map((node) => {
+    this.labelled = [...nodes].sort((a, b) => this.first(b) - this.first(a) || this.keep(b) - this.keep(a) || this.size(b) - this.size(a)).slice(0, LABELS)
+    this.layer.replaceChildren(...this.labelled.map((node) => {
       node.tag = document.createElement("span")
       node.tag.dataset.graphLabel = node.id
       node.tag.textContent = text(node)
@@ -135,9 +154,8 @@ export class GraphStage {
     const m = this.graph.camera().matrixWorld.elements // [0..2] right axis, [8..10] back axis, [12..14] position
     for (const node of this.graph.graphData().nodes) node.hull?.scale.setScalar(HULL * this.radius(node))
     const placed = []
-    const nodes = this.graph.graphData().nodes.filter((node) => node.tag && node.x !== undefined)
-      .sort((a, b) => this.first(b) - this.first(a) || this.size(b) - this.size(a))
-    for (const node of nodes) {
+    for (const node of this.labelled) {
+      if (node.x === undefined) continue // not placed yet
       const r = HULL * this.radius(node)
       const { x, y } = this.graph.graph2ScreenCoords(node.x, node.y, node.z)
       const edge = this.graph.graph2ScreenCoords(node.x + m[0] * r, node.y + m[1] * r, node.z + m[2] * r)
@@ -157,7 +175,7 @@ export class GraphStage {
   }
 
   drawFloor() {
-    const box = this.graph.getGraphBbox()
+    const box = bounds(this.graph.graphData().nodes)
     if (!box) { this.stems.geometry.setDrawRange(0, 0); return } // no nodes left
     const camera = this.graph.camera().position
     const d = Math.hypot(camera.x - (box.x[0] + box.x[1]) / 2, camera.y - (box.y[0] + box.y[1]) / 2, camera.z - (box.z[0] + box.z[1]) / 2)
