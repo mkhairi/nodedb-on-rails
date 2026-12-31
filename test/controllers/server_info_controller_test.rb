@@ -22,6 +22,20 @@ class ServerInfoControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # A collection keyed by something other than id still has a count, and so
+  # does an array, which takes ARRAY_AGG.
+  test "GET /server_info counts the rows of every engine" do
+    get server_info_path
+    counts = css_select("#collections tbody tr").to_h do |row|
+      [ row.at_css("td code").text, row.css("td")[4].at_css("code").text ]
+    end
+    assert_not_includes counts.values, "?"
+    assert_equal KvSession.count.to_s, counts["kv_sessions"]
+    assert_equal Metric.count.to_s, counts["metrics"]
+    assert_equal ElevationGrid.cell_count.to_s, counts["elevation"]
+    assert_match(/\b#{counts.values.sum(&:to_i)} rows across engines/, response.body)
+  end
+
   test "GET /server_info renders all ops SHOW cards" do
     get server_info_path
     assert_response :success
