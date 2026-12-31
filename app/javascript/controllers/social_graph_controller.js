@@ -57,7 +57,7 @@ export default class extends Controller {
       this.statusTarget.textContent = `The 3D view needs WebGL: ${error.message}`
       return
     }
-    this.stage = new GraphStage(el, this.graph, three, { size: (node) => node.size, first: (node) => node.id === this.seed })
+    this.stage = new GraphStage(el, this.graph, three, { size: (node) => node.size, first: (node) => node.id === this.seed, keep: (node) => this.lit(node) })
     // People with no follows drift off screen under unbounded repulsion.
     this.graph.d3Force("charge").distanceMax(90)
     this.load()

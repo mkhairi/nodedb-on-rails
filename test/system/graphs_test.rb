@@ -199,6 +199,26 @@ class GraphsTest < ApplicationSystemTestCase
     assert_no_browser_errors
   end
 
+  test "a crowded 3D view labels 100 nodes, the kept and the largest first" do
+    visit "/social_nodes/graph?a=alice&b=lena"
+    assert_selector "#graph3d [data-graph-label='alice']", count: 1, visible: :all, wait: 10
+    path = SocialNode.shortest_path("alice", "lena")
+    labels, drawn = evaluate_script(<<~JS)
+      (() => {
+        const ctl = Stimulus.getControllerForElementAndIdentifier(document.querySelector("[data-controller~='social-graph']"), "social-graph")
+        const people = ctl.graph.graphData().nodes
+        const crowd = Array.from({ length: 300 }, (_, i) => ({ id: `crowd${i}`, name: `Crowd ${i}`, size: 100 + i }))
+        ctl.stage.tag([...people, ...crowd], (node) => node.name)
+        return [[...document.querySelectorAll("#graph3d [data-graph-label]")].map((el) => el.dataset.graphLabel), people.length]
+      })()
+    JS
+    assert_operator drawn, :<, 100
+    assert_equal 100, labels.size
+    assert_equal path.sort, labels.first(path.size).sort
+    assert_equal "crowd299", labels[path.size]
+    assert_no_browser_errors
+  end
+
   private
 
   def assert_stage(name)
@@ -245,6 +265,7 @@ class GraphsTest < ApplicationSystemTestCase
           ids[mine].add("geometry " + object.geometry.id)
           for (const material of [object.material].flat()) ids[mine].add("material " + material.id)
         })
+        if (!hulls) return null // the stems can draw a frame before the nodes
         const shared = [...ids.true].filter((id) => ids.false.has(id))
         return ["#" + graph.scene().fog.color.getHexString(), stems.geometry.drawRange.count, graph.graphData().nodes.length, hulls, shared, [...hullColors], hullParts.size]
       })()
