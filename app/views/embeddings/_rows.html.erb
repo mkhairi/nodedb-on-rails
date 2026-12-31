@@ -1,0 +1,6 @@
+<% @list.each do |point| %>
+  <%= render "shared/row", href: embedding_path(point[:id]), current: point == @point,
+        icon: tag.i(class: "ti ti-file-text shrink-0 text-muted-foreground group-aria-[current=page]:text-foreground", "aria-hidden": true),
+        title: point[:title].presence || "(untitled)", meta: point[:topic].presence || "no topic", aside: point[:vec].join(", ") %>
+<% end %>
+<%= render "shared/more" %>

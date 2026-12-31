@@ -69,10 +69,12 @@ class RlsController < ApplicationController
   end
 
   def load_notes
-    @notes = if @app_view
+    notes = if @app_view
       RlsNote.newest_first.map { |note| note.attributes.slice("id", "owner", "body", "created_at") }
     else
       @user.session.notes.reverse
     end
+    @notes = paginate(notes, path: rls_path(@filter))
+    render_list_page
   end
 end

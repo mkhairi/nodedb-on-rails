@@ -28,7 +28,7 @@ class Article < ApplicationRecord
     scope = scope.where("title LIKE ?", "%#{q}%") if q.present?
     scope = scope.where(status: status) if status.present?
     scope = scope.where(section: section) if section.present?
-    scope.order(:title)
+    scope.order(:title, :id)
   end
 
   before_create { self.id ||= SecureRandom.uuid }

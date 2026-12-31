@@ -108,6 +108,8 @@ class KvSessionsController < ApplicationController
     @prefix   = params[:prefix] if @prefixes.key?(params[:prefix])
     @filter   = { prefix: @prefix }.compact
     @entries  = @prefix ? entries.select { |entry| KvSession.prefix_of(entry.key) == @prefix } : entries
+    @list     = paginate(@entries, path: kv_sessions_path(@filter))
+    render_list_page
   end
 
   # Turbo loads a URL whose last part ends in a file extension natively: no

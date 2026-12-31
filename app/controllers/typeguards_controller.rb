@@ -44,6 +44,7 @@ class TypeguardsController < ApplicationController
     @strict     = TypeguardDemo.strict?
     @typeguards = TypeguardDemo.typeguards unless @strict
     @columns    = TypeguardDemo.columns if @strict
-    @profiles   = TypeguardDemo.rows
+    @profiles   = paginate(TypeguardDemo.rows, path: typeguards_path)
+    render_list_page
   end
 end

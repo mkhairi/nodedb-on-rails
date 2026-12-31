@@ -9,10 +9,11 @@ class AuditLogsController < ApplicationController
   before_action :load_list
 
   # The example is the oldest entry of the list that has a correction. The
-  # timeline draws the listed entries with their deletes.
+  # timeline draws the entries of the first page with their deletes.
   def index
-    corrected = @logs.reverse.find { |log| @versions[log.id].to_a.size > 1 }
-    @example  = @versions[corrected.id].min_by { |v| v["_ts_system"].to_i } if corrected
+    @entries  = AuditLog.versions.group_by { |v| v["id"] }
+    corrected = @list.where(id: @entries.filter_map { |id, versions| id if versions.size > 1 }).to_a.last
+    @example  = @entries[corrected.id].min_by { |v| v["_ts_system"].to_i } if corrected
     @lanes    = @logs.reverse.map { |log| [ log, @history[log.id].to_a ] }
   end
 
@@ -25,7 +26,7 @@ class AuditLogsController < ApplicationController
     @shown   = @as_of ? @trail.rindex { |v| v["_ts_system"].to_i <= @as_of } : @trail.size - 1
     @version = @trail[@shown || 0]
     # Recorded by then, and not in the list of that time.
-    @deleted = @shown && @logs.none? { |log| log.id == id }
+    @deleted = @shown && @list.where(id: id).to_a.empty?
     # The statement also returns a row per delete, which the trail leaves out.
     @rows    = AuditLog.history(id, include_tombstones: true).size
   end
@@ -49,12 +50,12 @@ class AuditLogsController < ApplicationController
   def load_list
     @as_of    = params[:as_of].to_s[/\A\d{1,13}\z/]&.to_i
     @filter   = { as_of: @as_of }.compact
-    logs      = (@as_of ? AuditLog.as_of(@as_of) : AuditLog.all).order(recorded_at: :desc)
-    @list_sql = logs.to_sql
-    @logs     = logs.load
-    history   = AuditLog.versions(include_tombstones: true)
+    @list     = (@as_of ? AuditLog.as_of(@as_of) : AuditLog.all).order(recorded_at: :desc, id: :asc)
+    @logs     = paginate(@list, path: audit_logs_path(@filter))
+    history   = AuditLog.where(id: @logs.map(&:id)).versions(include_tombstones: true)
     @history  = history.group_by { |v| v["id"] }
     @versions = NodeDB::Bitemporal.version_rows(history, include_tombstones: false).group_by { |v| v["id"] }
+    render_list_page
   end
 
   def log_params

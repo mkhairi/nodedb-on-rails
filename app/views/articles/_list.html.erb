@@ -21,12 +21,7 @@
   </nav>
 </header>
 <div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
-  <% @articles.each do |article| %>
-    <%= render "shared/row", href: article_path(article, @filter), current: article.id == @article&.id,
-          icon: status_icon(article.status), title: article.title, excerpt: article.body,
-          meta: safe_join([tag.span(article.status, class: "font-sans font-medium #{status_color(article.status)}"), article.section.presence].compact, " · "),
-          aside: tag.span(article.id, class: "hidden @md:inline") %>
-  <% end %>
+  <%= render "rows" %>
   <% if @articles.empty? %>
     <div class="space-y-2 px-3 py-6 text-sm">
       <p>No articles match.</p>
@@ -35,4 +30,4 @@
     </div>
   <% end %>
 </div>
-<%= render "shared/query_line", sql: @list.to_sql, rows: @articles.size %>
+<%= render "shared/query_line", sql: @articles.to_sql, rows: @articles.size, total: @list_total %>

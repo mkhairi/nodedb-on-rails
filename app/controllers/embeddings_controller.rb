@@ -115,6 +115,8 @@ class EmbeddingsController < ApplicationController
 
   def load_list
     @points = Embedding.points
+    @list   = paginate(@points, path: embeddings_path)
+    render_list_page
   end
 
   # The schemaless collection does not declare the topic field. The panel

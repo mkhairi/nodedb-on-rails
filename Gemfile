@@ -11,6 +11,8 @@ gem "importmap-rails"
 gem "turbo-rails"
 # Hotwire's modest JavaScript framework [https://stimulus.hotwired.dev]
 gem "stimulus-rails"
+# Pages of the list panes [https://ddnexus.github.io/pagy]
+gem "pagy", "~> 43.9"
 # Build JSON APIs with ease [https://github.com/rails/jbuilder]
 gem "jbuilder"
 # Use Tailwind CSS [https://github.com/rails/tailwindcss-rails]

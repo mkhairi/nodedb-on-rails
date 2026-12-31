@@ -33,16 +33,20 @@ export default class extends Controller {
   // the focus on something visible.
   frameLoaded({ target: frame }) {
     const last = this.current
-    const path = new URL(frame.src, location).pathname
-    this.rows.forEach((row) => {
-      if (path === row.pathname || path === row.pathname + "/edit") row.setAttribute("aria-current", "page")
-      else row.removeAttribute("aria-current")
-    })
+    this.mark(null, new URL(frame.src, location).pathname)
     if (frame.contains(document.activeElement)) return // a form took the focus
     const close = frame.querySelector("[data-split-close]")
     if (!this.current && last?.offsetParent) last.focus()
     else if (close?.offsetParent && !document.getElementById("list-pane").offsetParent) close.focus()
     else if (document.activeElement === document.body && this.current) this.current.focus() // the link was in the old pane
+  }
+
+  // Marks the open row. A new page of the list comes without a mark.
+  mark(_event, path = location.pathname) {
+    this.rows.forEach((row) => {
+      if (path === row.pathname || path === row.pathname + "/edit") row.setAttribute("aria-current", "page")
+      else row.removeAttribute("aria-current")
+    })
   }
 
   close(event) {

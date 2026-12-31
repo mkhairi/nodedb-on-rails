@@ -32,7 +32,7 @@ class SparseDocsControllerTest < ActionDispatch::IntegrationTest
     assert_split detail: /Use case/
     weights = SparseDoc.parse_query(SparseDocsController::DEFAULT_QUERY)[:weights]
     assert_select "#search pre code", text: search(weights).to_sql
-    assert_select "#list-pane .query-line code", text: SparseDoc::LIST_SQL
+    assert_select "#list-pane .query-line code", text: SparseDoc.order(:id).limit(50).offset(0).to_sql
     assert_select "#query-vector code", text: literal(weights)
     assert_select "#search tbody a[href^='/sparse_docs/']"
     assert_select "#list-pane > div a[data-turbo-frame=detail]", SparseDoc.count

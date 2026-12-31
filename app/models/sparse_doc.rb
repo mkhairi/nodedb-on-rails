@@ -26,8 +26,6 @@ class SparseDoc < ApplicationRecord
   BODY_MAX     = 2_000
   QUERY_MAX    = 200
 
-  LIST_SQL = "SELECT * FROM sparse_docs".freeze
-
   validates :title, presence: true, length: { maximum: TITLE_MAX }
   validates :body, length: { maximum: BODY_MAX }
 
@@ -82,11 +80,6 @@ class SparseDoc < ApplicationRecord
     # The vocabulary words of a weight map, as "word x weight".
     def term_labels(weights)
       weights.sort.map { |dim, weight| "#{WORDS.fetch(dim, dim)} x #{weight.to_i == weight ? weight.to_i : weight}" }
-    end
-
-    # Every doc, read with LIST_SQL, sorted by id.
-    def listing
-      find_by_sql(LIST_SQL).sort_by { |doc| doc.id.to_s }
     end
 
     # Deletes each sample id, then creates the sample, so a re-run writes

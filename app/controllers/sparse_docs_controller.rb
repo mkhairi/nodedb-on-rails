@@ -50,7 +50,8 @@ class SparseDocsController < ApplicationController
   private
 
   def load_list
-    @docs = SparseDoc.listing
+    @docs = paginate(SparseDoc.order(:id), path: sparse_docs_path)
+    render_list_page
   end
 
   def set_doc

@@ -11,10 +11,13 @@ export default class extends Controller {
   async connect() {
     if (!this.changeValue) return
     this.aborter = new AbortController()
+    // The answer holds as many rows as the reader scrolled through.
+    const rows = document.querySelectorAll("#list-pane a[data-turbo-frame=detail]").length
+    const headers = { Accept: "text/html", "X-List-Rows": rows }
     try {
       // An error page (a 404 for a row deleted elsewhere) still renders the
       // split layout, so its list pane is current too.
-      const response = await fetch(location.href, { headers: { Accept: "text/html" }, signal: this.aborter.signal })
+      const response = await fetch(location.href, { headers, signal: this.aborter.signal })
       const page = new DOMParser().parseFromString(await response.text(), "text/html")
       const fresh = page.getElementById("list-pane")
       const pane = document.getElementById("list-pane")

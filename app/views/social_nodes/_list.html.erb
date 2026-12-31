@@ -5,11 +5,7 @@
   <%= render "shared/pane_link", label: "Recommendations", path: recommend_social_nodes_path, icon: "ti-sparkles" %>
 </header>
 <div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
-  <% @nodes.each do |node| %>
-    <%= render "shared/row", href: social_node_path(node), current: node.id == @node&.id,
-          icon: tag.i(class: "ti ti-user shrink-0 text-muted-foreground group-aria-[current=page]:text-foreground", "aria-hidden": true),
-          title: @names[node.id], meta: node.id %>
-  <% end %>
+  <%= render "rows" unless failed %>
   <% if failed %>
     <p class="px-3 py-6 text-sm">The list did not load.</p>
   <% elsif @nodes.empty? %>

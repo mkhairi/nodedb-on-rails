@@ -17,7 +17,7 @@ class RlsSession
   # The notes this user sees. The app adds no WHERE clause; the policy
   # filters the rows.
   def notes
-    with_conn { |c| c.exec(NOTES_SQL).to_a.sort_by { |r| r["created_at"].to_s } }
+    with_conn { |c| c.exec(NOTES_SQL).to_a.sort_by { |r| [ r["created_at"].to_s, r["id"] ] } }
   end
 
   def find_note(id)
