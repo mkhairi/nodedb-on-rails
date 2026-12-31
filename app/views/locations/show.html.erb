@@ -2,7 +2,7 @@
   <%= button_to location_path(@location), method: :delete, form: { data: { turbo_frame: "_top", turbo_confirm: "Delete this site?" } },
         class: "btn text-destructive pointer-coarse:h-11", data: { variant: "ghost", size: "sm" } do %><i class="ti ti-trash"></i>Delete<% end %>
 <% end %>
-<%= render "map", data: { points: map_points(@locations), focus: @location.id } %>
+<%= render "map", data: { points: map_points(Location.order(:name)), focus: @location.id } %>
 <div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
   <div class="mx-auto w-full max-w-3xl space-y-8 px-6 py-8">
     <%= render "shared/flash" %>

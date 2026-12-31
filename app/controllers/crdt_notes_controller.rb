@@ -50,7 +50,8 @@ class CrdtNotesController < ApplicationController
   private
 
   def load_list
-    @notes = CrdtNote.listing
+    @notes = paginate(CrdtNote.order(:id), path: crdt_notes_path)
+    render_list_page
   end
 
   def set_note

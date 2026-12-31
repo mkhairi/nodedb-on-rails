@@ -8,8 +8,9 @@ class ProceduresController < ApplicationController
   before_action :ensure_demo, only: %i[index move receive]
 
   def index
-    @items = Warehouse.items
+    @items = paginate(Warehouse.items, path: procedures_path)
     @moves = Warehouse.moves
+    render_list_page
   end
 
   def move

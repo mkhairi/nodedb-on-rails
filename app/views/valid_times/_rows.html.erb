@@ -1,0 +1,7 @@
+<% @plans.each do |plan| %>
+  <div class="flex items-center justify-between gap-2 border-b px-3 py-3">
+    <span class="truncate text-sm font-medium"><%= plan["plan"] %></span>
+    <span class="shrink-0 font-mono tabular-nums">$<%= plan["price"] %></span>
+  </div>
+<% end %>
+<%= render "shared/more" %>

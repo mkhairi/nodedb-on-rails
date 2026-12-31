@@ -53,9 +53,11 @@ class PostsController < ApplicationController
     search = scope.fts_search(@filter[:q] || "database index", fuzzy: @fuzzy, limit: 20)
     # The use case shows the search SQL even before the first search.
     @search_sql = search.to_sql
-    list        = @filter[:q] ? search : scope.order(:title)
+    # A ranked search is one page: NodeDB cannot skip rows of a ranking.
+    list        = @filter[:q] ? search : paginate(scope.order(:title, :id), path: posts_path(@filter))
     @list_sql   = list.to_sql
     @posts      = list.load
+    render_list_page
   end
 
   def set_post

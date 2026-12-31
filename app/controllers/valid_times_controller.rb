@@ -26,7 +26,9 @@ class ValidTimesController < ApplicationController
     @valid_ms    = ((@valid_date + 1).to_time(:utc).to_i * 1000) - 1
     @system_ms   = params[:system].to_s[/\A\d{1,13}\z/]&.to_i
     @filter      = { valid: @valid_date.iso8601, system: @system_ms }.compact
-    @plans             = ValidTimeDemo.plans_as_of(@valid_ms, @system_ms)
+    @plans             = paginate(ValidTimeDemo.plans_as_of(@valid_ms, @system_ms), path: valid_time_path(@filter))
+    return render_list_page if @list_page
+
     @versions          = ValidTimeDemo.versions
     @before_correction = ValidTimeDemo.before_correction_ms
     @list_sql          = ValidTimeDemo.plans_sql(@valid_ms, @system_ms)

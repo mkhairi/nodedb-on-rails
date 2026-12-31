@@ -1,0 +1,6 @@
+<% @locations.each do |location| %>
+  <%= render "shared/row", href: location_path(location), current: location.id == @location&.id,
+        icon: tag.i(class: "ti ti-map-pin shrink-0 text-muted-foreground group-aria-[current=page]:text-foreground", "aria-hidden": true),
+        title: location.name.presence || "(unnamed)", meta: "#{location.lat}, #{location.lon}" %>
+<% end %>
+<%= render "shared/more" %>

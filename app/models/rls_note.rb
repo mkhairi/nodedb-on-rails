@@ -6,5 +6,5 @@ class RlsNote < ApplicationRecord
   self.table_name  = "rls_notes"
   self.primary_key = "id"
 
-  scope :newest_first, -> { order(created_at: :desc) }
+  scope :newest_first, -> { order(created_at: :desc, id: :desc) }
 end

@@ -1,0 +1,6 @@
+<%# The end of a list pane: the next page, loaded when it scrolls into view. %>
+<% if @next_page %>
+  <turbo-frame id="list-page-<%= @next_page %>" src="<%= "#{@list_path}#{@list_path.include?("?") ? "&" : "?"}page=#{@next_page}" %>" loading="lazy" target="_top" class="block">
+    <p class="px-3 py-3 text-sm text-muted-foreground">Loading more…</p>
+  </turbo-frame>
+<% end %>

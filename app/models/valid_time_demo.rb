@@ -64,7 +64,7 @@ class ValidTimeDemo
     # adds the system-time axis; both are epoch ms.
     def plans_sql(valid_ms, system_ms = nil)
       system = system_ms ? "AS OF SYSTEM TIME #{Integer(system_ms)} " : ""
-      "#{LIST_SQL} #{system}AS OF VALID TIME #{Integer(valid_ms)} ORDER BY price"
+      "#{LIST_SQL} #{system}AS OF VALID TIME #{Integer(valid_ms)} ORDER BY price, id"
     end
 
     # Plans in effect at a valid-time instant, as recorded by a system

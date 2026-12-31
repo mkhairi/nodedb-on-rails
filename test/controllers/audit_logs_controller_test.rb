@@ -119,7 +119,7 @@ class AuditLogsControllerTest < ActionDispatch::IntegrationTest
   test "an as_of that is not digits lists the log now" do
     get audit_logs_path(as_of: "1 OR 1=1")
     assert_response :success
-    assert_select "#list-pane .query-line code", text: AuditLog.order(recorded_at: :desc).to_sql
+    assert_select "#list-pane .query-line code", text: AuditLog.order(recorded_at: :desc, id: :asc).limit(50).offset(0).to_sql
   end
 
   test "as_of shows the list and the entry as they stood at that commit" do
@@ -135,7 +135,7 @@ class AuditLogsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#list-pane a[aria-current=page][href=?]", audit_log_path(log, as_of: last_ms - 1), 1
     assert_select "#detail a[aria-label=Close][href=?]", audit_logs_path(as_of: last_ms - 1), 1
     assert_select row(audit_log_path(later)), 0
-    assert_select "#list-pane .query-line code", text: AuditLog.as_of(last_ms - 1).order(recorded_at: :desc).to_sql
+    assert_select "#list-pane .query-line code", text: AuditLog.as_of(last_ms - 1).order(recorded_at: :desc, id: :asc).limit(50).offset(0).to_sql
 
     get audit_log_path(log, as_of: last_ms)
     assert_select "#context pre", text: "after"

@@ -1,0 +1,6 @@
+<% @notes.each do |note| %>
+  <%= render "shared/row", href: rls_note_path(note["id"], as: @as), current: note["id"] == @note&.dig("id"),
+        icon: tag.i(class: "ti ti-note shrink-0 text-muted-foreground group-aria-[current=page]:text-foreground", "aria-hidden": true),
+        title: note["body"], meta: note["owner"] %>
+<% end %>
+<%= render "shared/more" %>

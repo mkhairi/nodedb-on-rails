@@ -12,17 +12,12 @@
       <label class="flex items-center gap-2">
         <%= f.check_box :fuzzy, { checked: @fuzzy, class: "input", onchange: "this.form.requestSubmit()" }, "1", nil %> Fuzzy
       </label>
-      <span class="truncate text-muted-foreground"><%= @filter[:q] ? pluralize(@posts.size, "hit") : pluralize(@posts.size, "post") %></span>
+      <span class="truncate text-muted-foreground"><%= @filter[:q] ? pluralize(@posts.size, "hit") : pluralize(@list_total, "post") %></span>
     </div>
   <% end %>
 </header>
 <div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
-  <% top = @posts.map { |post| post.search_score.to_f }.max if @filter[:q] %>
-  <% @posts.each do |post| %>
-    <%= render "shared/row", href: post_path(post, @filter), current: post.id == @post&.id,
-          icon: tag.i(class: "ti ti-message shrink-0 text-muted-foreground group-aria-[current=page]:text-foreground", "aria-hidden": true),
-          title: post.title.presence || "(no title)", excerpt: post.body, meta: post.topic, aside: (safe_join([ score_meter(post.search_score.to_f, top), post_score(post) ].compact, " ") if @filter[:q]) %>
-  <% end %>
+  <%= render "rows" %>
   <% if @posts.empty? %>
     <div class="space-y-3 px-3 py-6 text-sm">
       <p><%= @filter[:q] ? "No post matches “#{@filter[:q]}”." : "No posts yet." %></p>
@@ -34,4 +29,4 @@
     </div>
   <% end %>
 </div>
-<%= render "shared/query_line", sql: @list_sql, rows: @posts.size %>
+<%= render "shared/query_line", sql: @list_sql, rows: @posts.size, total: @list_total %>

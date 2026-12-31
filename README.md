@@ -62,9 +62,12 @@ Articles, Posts, Locations, Social graph, Vector search, Timeseries, Columnar,
 Array, KV Store, Order feed, CRDT notes, File store,
 Audit log, Valid time, Tenants and Row-level security are split pages: the list stays beside the open item, and
 the divider between them moves. The last line of the list and of an open item
-shows the SQL that painted it. Below 1024 px a split page shows one pane at a
+shows the SQL that painted it. A list loads 50 rows at a time: `paginate` in
+`ApplicationController` cuts the page with Pagy, and a lazy Turbo frame asks for the
+next one when it scrolls into view. Below 1024 px a split page shows one pane at a
 time. A new split page needs `layout "split"` in its controller, and a
-`_toolbar` and a `_list` partial.
+`_toolbar` and a `_list` partial. A list with pages also needs a `_rows` partial
+that ends with `shared/more`.
 
 The list of the Social graph also opens the 3D graph and the recommendations in
 the right pane. The list of Locations opens the radius map there. Vector search

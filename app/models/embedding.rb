@@ -53,7 +53,7 @@ class Embedding < ApplicationRecord
     "SELECT id, title, topic FROM #{table_name} WHERE topic = #{connection.quote(topic)} ORDER BY id"
   end
 
-  POINTS_SQL = "SELECT id, title, topic, embedding FROM embeddings ORDER BY title".freeze
+  POINTS_SQL = "SELECT id, title, topic, embedding FROM embeddings ORDER BY title, id".freeze
 
   # Every stored vector, for the list and the 3D view. pgwire renders a vector as
   # "[x,y,z]" text. The native transport returns an Array.

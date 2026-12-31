@@ -5,7 +5,7 @@
       features: ["CRDT collection", "Loro snapshot", "crdt_state", "single-field UPDATE", "plain ActiveRecord writes"]
     } do %>
   <% [
-    ["Every note", "drives the list", CrdtNote::LIST_SQL],
+    ["Every note", "drives the list, one page at a time", @notes.to_sql],
     ["The CRDT state of one note", "the Loro snapshot as hex", CrdtNote.state_sql(example.id)],
     ["Edit one field", "keyed by id", CrdtNote.update_sql(example.id, "title", example.title)]
   ].each do |heading, note, sql| %>

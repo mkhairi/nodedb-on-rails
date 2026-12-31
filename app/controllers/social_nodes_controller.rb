@@ -113,9 +113,12 @@ class SocialNodesController < ApplicationController
   private
 
   def load_list
-    @list  = SocialNode.order(:name)
-    @nodes = @list.to_a
-    @names = @nodes.to_h { |node| [ node.id, node.name.presence || node.id ] }
+    # The pickers, the names and the graph need every person. Only the list has pages.
+    @list   = SocialNode.order(:name, :id)
+    @nodes  = @list.to_a
+    @names  = @nodes.to_h { |node| [ node.id, node.name.presence || node.id ] }
+    @people = paginate(@nodes, path: social_nodes_path)
+    render_list_page
   end
 
   def set_node

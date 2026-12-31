@@ -57,8 +57,8 @@ class LocationsController < ApplicationController
   private
 
   def load_list
-    @list      = Location.order(:name)
-    @locations = @list.to_a
+    @locations = paginate(Location.order(:name, :id), path: locations_path)
+    render_list_page
   end
 
   def set_location

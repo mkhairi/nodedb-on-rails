@@ -1,0 +1,7 @@
+<% @articles.each do |article| %>
+  <%= render "shared/row", href: article_path(article, @filter), current: article.id == @article&.id,
+        icon: status_icon(article.status), title: article.title, excerpt: article.body,
+        meta: safe_join([tag.span(article.status, class: "font-sans font-medium #{status_color(article.status)}"), article.section.presence].compact, " · "),
+        aside: tag.span(article.id, class: "hidden @md:inline") %>
+<% end %>
+<%= render "shared/more" %>

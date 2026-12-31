@@ -1,0 +1,7 @@
+<% @list.each do |entry| %>
+  <% icon = { "session" => "ti-user", "counter" => "ti-number" }.fetch(KvSession.prefix_of(entry.key), "ti-key") %>
+  <%= render "shared/row", href: key_path(entry.key, **@filter), current: entry.key == @key,
+        icon: tag.i(class: "ti #{icon} shrink-0 text-muted-foreground group-aria-[current=page]:text-foreground", "aria-hidden": true),
+        title: entry.key, meta: entry.value.to_s.squish.truncate(60), aside: number_to_human_size(entry.value.to_s.bytesize) %>
+<% end %>
+<%= render "shared/more" %>

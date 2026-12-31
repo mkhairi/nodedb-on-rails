@@ -26,7 +26,7 @@
   </section>
   <% end %>
   <p class="text-sm text-muted-foreground">
-    The collection holds <%= pluralize(@versions.sum { |_, versions| versions.size }, "committed version") %> of <%= pluralize(@versions.size, "entry") %>, deleted ones included.
+    The collection holds <%= pluralize(@entries.sum { |_, versions| versions.size }, "committed version") %> of <%= pluralize(@entries.size, "entry") %>, deleted ones included.
     This page only adds entries. The corrections come from the seed data.
   </p>
 <% end %>

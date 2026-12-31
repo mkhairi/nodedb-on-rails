@@ -1,0 +1,6 @@
+<% @notes.each do |note| %>
+  <%= render "shared/row", href: crdt_note_path(note), current: note.id == @note&.id,
+        icon: tag.i(class: "ti ti-note shrink-0 text-muted-foreground group-aria-[current=page]:text-foreground", "aria-hidden": true),
+        title: note.title.presence || "(no title)", excerpt: note.body, meta: note.id %>
+<% end %>
+<%= render "shared/more" %>

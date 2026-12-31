@@ -63,8 +63,9 @@ class ArticlesController < ApplicationController
   # @filter goes into every list link, so it survives a click and a reload.
   def load_list
     @filter        = params.permit(:status, :section, :q).to_h.compact_blank.symbolize_keys
-    @list          = Article.workflow(**@filter)
-    @articles      = @list.to_a
+    @articles      = paginate(Article.workflow(**@filter), path: articles_path(@filter))
+    return render_list_page if @list_page
+
     @status_counts = Article.status_counts
     @sections      = Article.distinct.pluck(:section).compact_blank.sort
   end

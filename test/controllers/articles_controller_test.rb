@@ -117,7 +117,7 @@ class ArticlesControllerTest < ActionDispatch::IntegrationTest
   test "each pane ends in the SQL that painted it" do
     with_articles({ title: "one" }) do |marker, one|
       get article_path(one), params: { section: marker }
-      assert_select "#list-pane .query-line code", text: Article.workflow(section: marker).to_sql
+      assert_select "#list-pane .query-line code", text: Article.workflow(section: marker).limit(50).offset(0).to_sql
       assert_select "#list-pane .query-line summary", text: /1 row/
       assert_select "#detail .query-line code", text: Article.where(id: one.id).limit(1).to_sql
     end

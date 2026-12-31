@@ -31,7 +31,7 @@ class StoredFilesControllerTest < ActionDispatch::IntegrationTest
     cells = css_select("#usage tbody tr").map { |tr| tr.css("td").map { |td| td.text.strip } }
     assert_includes cells, [ type, "2", "21 Bytes" ]
     assert_select "#list-pane #upload[data-turbo-frame=_top] input[type=file][name=file]", 1
-    assert_select "#list-pane .query-line code", text: StoredFile.order(uploaded_at: :desc).to_sql
+    assert_select "#list-pane .query-line code", text: StoredFile.order(uploaded_at: :desc, id: :asc).limit(50).offset(0).to_sql
   end
 
   test "upload, open, download and delete keep every byte" do

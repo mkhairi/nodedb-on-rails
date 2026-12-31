@@ -14,8 +14,6 @@ class CrdtNote < ApplicationRecord
   TITLE_MAX = 120
   BODY_MAX  = 2_000
 
-  LIST_SQL = "SELECT * FROM crdt_notes".freeze
-
   validates :title, presence: true, length: { maximum: TITLE_MAX }
   validates :body, length: { maximum: BODY_MAX }
   # A NUL byte cannot go into a text value.
@@ -74,11 +72,6 @@ class CrdtNote < ApplicationRecord
 
       note.update!(field => value)
       { changed: true, before: before, after: state_size(note.id) }
-    end
-
-    # Every note, read with LIST_SQL, sorted by id.
-    def listing
-      find_by_sql(LIST_SQL).sort_by { |note| note.id.to_s }
     end
 
     # Updates each sample in place and creates a missing one. An unchanged

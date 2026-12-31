@@ -45,8 +45,8 @@ class StoredFilesController < ApplicationController
   private
 
   def load_list
-    @list  = StoredFile.order(uploaded_at: :desc)
-    @files = @list.to_a
+    @files = paginate(StoredFile.order(uploaded_at: :desc, id: :asc), path: stored_files_path)
+    render_list_page
   end
 
   def set_file

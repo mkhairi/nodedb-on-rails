@@ -47,9 +47,9 @@ class CrdtNotesControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_split detail: /Field notes a survey crew edits/
     assert_select row(crdt_note_path(note)), text: /t_cn_list.*Body stays\..*#{note.id}/m
-    assert_select "#list-pane .query-line code", text: CrdtNote::LIST_SQL
-    first = CrdtNote.listing.first
-    assert_equal [ CrdtNote::LIST_SQL, CrdtNote.state_sql(first.id), CrdtNote.update_sql(first.id, "title", first.title) ],
+    assert_select "#list-pane .query-line code", text: CrdtNote.order(:id).limit(50).offset(0).to_sql
+    first = CrdtNote.order(:id).first
+    assert_equal [ CrdtNote.order(:id).limit(50).offset(0).to_sql, CrdtNote.state_sql(first.id), CrdtNote.update_sql(first.id, "title", first.title) ],
                  css_select("#use-case pre code").map(&:text)
     assert_select "#sidebar a[aria-current=page]", count: 1, text: /CRDT notes/
   end
