@@ -61,7 +61,7 @@ class ServerInfoController < ApplicationController
       end
       engine   = describe.find { |r| r["field"] == "__storage" }&.fetch("type") || "schemaless"
       cols     = describe.reject { |r| r["field"].to_s.start_with?("__") }
-      count    = safe_count(conn, name)
+      count    = safe_count(conn, name, engine)
       CollectionRow.new(
         name:        name,
         engine:      engine,
@@ -164,8 +164,11 @@ class ServerInfoController < ApplicationController
     nil
   end
 
-  def safe_count(conn, collection)
-    conn.execute("SELECT id FROM #{collection}").to_a.size
+  # An array has cells, not rows: COUNT(*) cannot read it.
+  def safe_count(conn, collection, engine)
+    return ElevationGrid.cell_count(name: collection) if engine == "array"
+
+    conn.select_value("SELECT COUNT(*) FROM #{collection}").to_i
   rescue StandardError
     nil
   end
