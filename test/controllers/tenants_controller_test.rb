@@ -27,6 +27,8 @@ class TenantsControllerTest < ActionDispatch::IntegrationTest
   test "the list draws a bar of requests per tenant, scaled to the busiest listed tenant" do
     post tenants_path, params: { name: NAME }
     get tenant_path(NAME)
+    # The requests of one test share a query cache. The tenant's own session does not clear it.
+    ActiveRecord::Base.connection.clear_query_cache
     get tenants_path
     bars = css_select("#list-pane meter[aria-hidden=true]")
     assert_operator bars.size, :>=, 1
