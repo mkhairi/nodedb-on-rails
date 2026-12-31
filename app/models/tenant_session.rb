@@ -72,16 +72,13 @@ class TenantSession
   end
 
   def with_conn
-    conn = connect_with_retry
+    conn = connect
     yield conn
   ensure
     conn&.close
   end
 
-  # NodeDB transiently rejected correct credentials under connection
-  # churn / right after CREATE USER on older builds; the brief retry is
-  # kept as cheap robustness.
-  def connect_with_retry(attempts: 8)
+  def connect
     cfg = ActiveRecord::Base.connection_pool.db_config.configuration_hash
     NodeDB::Connection.connect(
       host:     cfg[:host] || "localhost",
@@ -91,10 +88,5 @@ class TenantSession
       user:     @tenant.username,
       password: @tenant.password
     )
-  rescue PG::ConnectionBad => e
-    raise unless e.message.match?(/authentication failed/i) && (attempts -= 1).positive?
-
-    sleep 0.5
-    retry
   end
 end

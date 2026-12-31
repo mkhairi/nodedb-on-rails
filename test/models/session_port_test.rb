@@ -16,11 +16,11 @@ class SessionPortTest < ActiveSupport::TestCase
 
   test "over native off the default ports, a missing or bad variable raises and opens no connection" do
     { nil => /Set NODEDB_PGWIRE_PORT/, "" => /Set NODEDB_PGWIRE_PORT/, "abc" => /not a number.*"abc"/ }.each do |value, message|
-      [ [ RlsSession, :connect ], [ TenantSession, :connect_with_retry ] ].each do |session, connect|
+      [ RlsSession, TenantSession ].each do |session|
         calls = with_config({ transport: "native", port: 7433 }) do
           with_pgwire_port(value) do
             capture_connects do
-              error = assert_raises(PG::ConnectionBad) { session.new(User.new("u", "p")).send(connect) }
+              error = assert_raises(PG::ConnectionBad) { session.new(User.new("u", "p")).send(:connect) }
               assert_match message, error.message
             end
           end
@@ -43,7 +43,7 @@ class SessionPortTest < ActiveSupport::TestCase
       with_pgwire_port(pgwire_port) do
         capture_connects do
           RlsSession.new(user).send(:connect)
-          TenantSession.new(user).send(:connect_with_retry)
+          TenantSession.new(user).send(:connect)
         end
       end
     end.pluck(:port)

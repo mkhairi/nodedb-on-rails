@@ -85,7 +85,7 @@ class EnginesSmokeTest < ActionDispatch::IntegrationTest
     assert_nil KvSession.kv_get(key)
   end
 
-  test "vector search returns surrogate + distance rows" do
+  test "vector search returns id + distance rows" do
     embedding = Array.new(3) { rand.to_f }
     rows = Embedding.search_vector(:embedding, embedding, limit: 1)
     assert rows.is_a?(Array)

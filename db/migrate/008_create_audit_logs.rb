@@ -1,9 +1,7 @@
 # NodeDB BITEMPORAL collection demo.
 #
 # Reads project real columns on current upstream (plain SELECT,
-# count(*), AS OF SYSTEM TIME). AuditLog.record! writes autocommit —
-# historically required (transactional INSERTs were lost on bitemporal
-# collections on older builds) and kept because it works everywhere.
+# count(*), AS OF SYSTEM TIME).
 class CreateAuditLogs < ActiveRecord::Migration[8.0]
   def up
     create_collection :audit_logs, engine: :document_strict, bitemporal: true do |t|

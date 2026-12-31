@@ -63,21 +63,21 @@ class ServerInfoControllerTest < ActionDispatch::IntegrationTest
     refute_match(/STATS \/ METRICS \/ MEMORY \/ ROLES are empty/, response.body)
   end
 
-  test "GET /server_info reports the NodeDB version against the 0.7.2 floor" do
+  test "GET /server_info reports the NodeDB version against the 0.7.3 floor" do
     get server_info_path
     assert_response :success
 
     # The card shows the NodeDB version, not the PostgreSQL compatibility
-    # level SHOW server_version leads with ("15.0 (NodeDB 0.7.2)").
+    # level SHOW server_version leads with ("15.0 (NodeDB 0.7.3)").
     assert_match(/NodeDB version/, response.body)
-    assert_match(/minimum 0\.7\.2/, response.body)
+    assert_match(/minimum 0\.7\.3/, response.body)
 
     version = ActiveRecord::Base.connection.nodedb_version
-    if Gem::Version.new(version) >= Gem::Version.new("0.7.2")
+    if Gem::Version.new(version) >= Gem::Version.new("0.7.3")
       assert_match(/supported/, response.body)
-      refute_match(/below 0\.7\.2/, response.body)
+      refute_match(/below 0\.7\.3/, response.body)
     else
-      assert_match(/below 0\.7\.2/, response.body)
+      assert_match(/below 0\.7\.3/, response.body)
     end
   end
 

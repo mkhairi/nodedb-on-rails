@@ -12,8 +12,8 @@ class Embedding < ApplicationRecord
   fts_column :title
 
   # The `embeddings` collection is schemaless, and it does not declare its
-  # `title` and `topic` fields. Vector SEARCH returns them with the id, the
-  # surrogate and the distance, and a plain scan reads them too. db/seeds.rb
+  # `title` and `topic` fields. Vector SEARCH returns them with the id and
+  # the distance, and a plain scan reads them too. db/seeds.rb
   # inserts this fixed set. `hybrid_search` selects the attributes that the
   # model declares here.
   attribute :title, :string

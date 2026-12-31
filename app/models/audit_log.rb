@@ -15,8 +15,7 @@ class AuditLog < ApplicationRecord
 
   validates :actor, :action, :target, :recorded_at, presence: true
 
-  # Kept as the app-facing write entry point (callers predate the
-  # upstream fix that made plain create! safe here).
+  # The app-facing write entry point.
   def self.record!(attrs)
     create!(attrs)
   end

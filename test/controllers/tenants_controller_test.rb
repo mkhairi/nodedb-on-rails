@@ -139,16 +139,16 @@ class TenantsControllerTest < ActionDispatch::IntegrationTest
   def failing_connection(number)
     calls = 0
     TenantSession.class_eval do
-      alias_method :real_connect, :connect_with_retry
-      define_method(:connect_with_retry) do |**|
+      alias_method :real_connect, :connect
+      define_method(:connect) do
         (calls += 1) == number ? raise(PG::ConnectionBad, "connection refused") : real_connect
       end
     end
     yield
   ensure
     TenantSession.class_eval do
-      alias_method :connect_with_retry, :real_connect
-      private :connect_with_retry
+      alias_method :connect, :real_connect
+      private :connect
       remove_method :real_connect
     end
   end
