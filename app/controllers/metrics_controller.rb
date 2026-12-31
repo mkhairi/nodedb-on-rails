@@ -1,26 +1,25 @@
 class MetricsController < ApplicationController
   layout "split"
 
-  WINDOW = 48.hours
-
   # The split pages show the list beside the detail pane. The live feed polls
   # every 3 s and a write redirects, so neither loads it.
+  before_action :set_range, only: %i[index show]
   before_action :load_list, except: %i[live create refresh_hourly]
   before_action :set_bucket, only: %i[index show]
   before_action :set_host, only: :show
 
-  # Host monitoring: the fleet over the last 48 hours, downsampled.
+  # Host monitoring: the fleet over the picked range, downsampled.
   def index
-    @rollup_sql = Metric.rollup_sql(bucket: @bucket, since: @since)
+    @rollup_sql = rollup_sql(@bucket)
     @rollup     = rows(@rollup_sql)
   end
 
   # One fleet host: its buckets and its newest points.
   def show
-    @host_sql = Metric.rollup_sql(bucket: @bucket, since: @since, hosts: [ @host ])
+    @host_sql = rollup_sql(@bucket, hosts: [ @host ])
     @rollup   = rows(@host_sql)
     @stats    = @summary.find { |row| row["host"] == @host }
-    @recent   = Metric.where(host: @host).order(timestamp: :desc).limit(20).to_a
+    @recent   = Metric.newest(@host)
   end
 
   def gauges; end
@@ -72,21 +71,34 @@ class MetricsController < ApplicationController
 
   private
 
-  def since = Time.current.beginning_of_hour - WINDOW
+  # The raw rows for the default range, the hourly aggregate for a longer one.
+  def raw? = @range == Metric::DEFAULT_RANGE
+
+  def rollup_sql(bucket, **options)
+    Metric.public_send(raw? ? :rollup_sql : :hourly_rollup_sql, bucket: bucket, since: @since, **options)
+  end
 
   def rows(sql) = ActiveRecord::Base.connection.select_all(sql).to_a
 
-  # Each host over the window, and its hourly averages, oldest first, for the sparklines.
+  # Each host over the window, and its averages, oldest first, for the sparklines.
   def load_list
-    @since       = since
-    @summary_sql = Metric.host_summary_sql(since: since)
+    @range     ||= Metric::DEFAULT_RANGE
+    @window      = Metric::RANGES.fetch(@range)
+    @since       = Time.current.beginning_of_hour - @window[:span]
+    @summary_sql = raw? ? Metric.host_summary_sql(since: @since) : Metric.hourly_summary_sql(since: @since)
     @summary     = rows(@summary_sql)
-    @trend_sql   = Metric.rollup_sql(bucket: "1 hour", since: since)
+    @trend_sql   = rollup_sql(@window[:trend])
     @trend       = rows(@trend_sql).reverse.group_by { |row| row["host"] }
   end
 
+  def set_range
+    @range = params[:range].presence_in(Metric::RANGES.keys)
+    # Links carry a range only when it is not the default.
+    @range_param = @range unless @range == Metric::DEFAULT_RANGE
+  end
+
   def set_bucket
-    @bucket = Metric::BUCKETS.include?(params[:bucket]) ? params[:bucket] : "6 hours"
+    @bucket = params[:bucket].presence_in(@window[:buckets]) || @window[:bucket]
   end
 
   # The id is a host name. Only the fleet has a pane.

@@ -1,5 +1,5 @@
-<%= render layout: "shared/detail_header", locals: { back: metrics_path, esc: true } do %>
-  <span class="text-sm text-muted-foreground">Last 48 hours</span>
+<%= render layout: "shared/detail_header", locals: { back: metrics_path(range: @range_param), esc: true } do %>
+  <%= render "ranges", path: ->(range) { metric_path(@host, range: range) } %>
 <% end %>
 <div class="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
   <div class="mx-auto w-full max-w-3xl space-y-8 px-6 py-8">
@@ -17,7 +17,7 @@
     <section class="space-y-3" id="chart">
       <div class="flex flex-wrap items-center gap-2">
         <h3 class="mr-auto text-sm font-medium">Load per <%= @bucket %></h3>
-        <%= render "buckets", path: ->(bucket) { metric_path(@host, bucket: bucket) } %>
+        <%= render "buckets", path: ->(bucket) { metric_path(@host, bucket: bucket, range: @range_param) } %>
       </div>
       <% chart = load_chart(@rollup.reverse, label: "#{@host}, load per #{@bucket}", from: @since, to: Time.current, step: Metric::STEPS.fetch(@bucket), width: 600, height: 160, band: true, class: "h-40 w-full") %>
       <% if chart %>
@@ -27,7 +27,7 @@
           <span></span>
           <div class="flex justify-between pt-1"><span><%= @since.utc.strftime("%b %-d %H:00") %> UTC</span><span>now</span></div>
         </div>
-        <p class="text-sm text-muted-foreground">The line is the average of each bucket. The band runs from its low to its peak.</p>
+        <p class="text-sm text-muted-foreground">The line is the average of each bucket. The band runs from its low to its peak.<% if @range_param %> Read from <code><%= Metric::HOURLY %></code>, up to a minute behind the raw rows.<% end %></p>
       <% else %>
         <p class="text-sm text-muted-foreground">No buckets to draw.</p>
       <% end %>

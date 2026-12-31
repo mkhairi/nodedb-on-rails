@@ -45,6 +45,65 @@ class MetricsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#detail .query-line code", text: /host IN \('web-01'\)/
   end
 
+  test "a longer range reads the aggregate, and its links keep the range" do
+    record_fleet_points
+    Metric.refresh_hourly!
+    Metric::RANGES.except("48h").each do |range, window|
+      get metrics_path(range: range)
+      assert_split detail: /Fleet, last #{window[:label]}/
+      assert_select "#list-pane .query-line code", text: /FROM metrics_hourly/
+      assert_select "#list-pane nav a[aria-current]", count: 1, text: window[:label]
+      assert_select "#list-pane a[data-turbo-frame=detail][href=?]", metric_path("web-01", range: range), 1
+      assert_select "#rollup a[href*='range=#{range}']", window[:buckets].size
+
+      get metric_path("web-01", range: range)
+      assert_select "#detail .query-line code", text: /FROM metrics_hourly/
+      assert_select "#detail svg polygon", 1
+      assert_select "#detail nav a[aria-current]", count: 1, text: window[:label]
+    end
+  end
+
+  test "an unknown range, or a bucket too small for the range, falls back" do
+    [ { range: "9y" }, { range: [ "7d" ] } ].each do |params|
+      get metrics_path, params: params
+      assert_response :success
+      assert_select "#list-pane nav a[aria-current]", count: 1, text: "48 hours"
+      assert_select "#list-pane .query-line code", text: /FROM metrics WHERE/
+    end
+    get metrics_path(range: "120d", bucket: "1 hour")
+    assert_select "#rollup a[aria-current]", count: 1, text: "1 day"
+  end
+
+  test "the aggregate regroups to the same buckets as the raw rows" do
+    conn = ActiveRecord::Base.connection
+    host = "rg-#{SecureRandom.hex(4)}"
+    day  = 10.days.ago.utc.beginning_of_day
+    # Uneven hours: an average of the hourly averages gives another number.
+    { 1.hour => 0.1, 1.hour + 60 => 0.2, 1.hour + 120 => 0.3, 5.hours => 0.9, 30.hours => 0.5 }.each do |offset, value|
+      conn.execute("INSERT INTO metrics (timestamp, host, value) VALUES (#{NodeDB::SQL::Timeseries.epoch_ms(day + offset)}, #{conn.quote(host)}, #{value})")
+    end
+    Metric.refresh_hourly!
+    numbers = lambda do |sql|
+      conn.select_all(sql).map do |row|
+        [ row["bucket"] && Metric.time_from(row["bucket"]), row["min_v"].to_f, row["max_v"].to_f, row["avg_v"].to_f.round(9), row["n"].to_i ]
+      end
+    end
+    args = { since: day - 1.day, hosts: [ host ] }
+    [ "6 hours", "1 day" ].each do |bucket|
+      raw = numbers.(Metric.rollup_sql(bucket: bucket, **args))
+      assert_equal 2, raw.size
+      assert_equal raw, numbers.(Metric.hourly_rollup_sql(bucket: bucket, **args)), bucket
+    end
+    assert_equal numbers.(Metric.host_summary_sql(**args)), numbers.(Metric.hourly_summary_sql(**args))
+  end
+
+  test "the newest points of a quiet host come from the full scan" do
+    conn = ActiveRecord::Base.connection
+    host = "qt-#{SecureRandom.hex(4)}"
+    conn.execute("INSERT INTO metrics (timestamp, host, value) VALUES (#{NodeDB::SQL::Timeseries.epoch_ms(9.days.ago)}, #{conn.quote(host)}, 0.4)")
+    assert_equal [ 0.4 ], Metric.newest(host).map(&:value)
+  end
+
   test "a host outside the fleet shows the missing pane" do
     [ "web-09", "web-01.json", "sys.cpu_load" ].each do |id|
       get "/metrics/#{id}"

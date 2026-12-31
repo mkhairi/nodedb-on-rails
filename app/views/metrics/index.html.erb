@@ -4,7 +4,7 @@
       features: ["timeseries engine", "TIME_KEY", "time_bucket()", "MIN / MAX / AVG", "time-range filter"]
     } do %>
   <section class="space-y-3" id="host-summary">
-    <h3 class="text-sm font-medium">Fleet, last 48 hours</h3>
+    <h3 class="text-sm font-medium">Fleet, last <%= @window[:label] %></h3>
     <pre><code class="language-sql"><%= @summary_sql %></code></pre>
     <div class="table-container">
       <table class="table">
@@ -12,11 +12,11 @@
         <tbody>
           <% @summary.each do |row| %>
             <tr>
-              <td><%= link_to row["host"], metric_path(row["host"]), class: "underline-offset-4 hover:underline" %></td>
+              <td><%= link_to row["host"], metric_path(row["host"], range: @range_param), class: "underline-offset-4 hover:underline" %></td>
               <td class="text-end"><code><%= row["min_v"].to_f.round(3) %></code></td>
               <td class="text-end"><code><%= row["avg_v"].to_f.round(3) %></code></td>
               <td class="text-end"><code><%= row["max_v"].to_f.round(3) %></code></td>
-              <td class="text-end text-muted-foreground"><%= row["n"] %></td>
+              <td class="text-end text-muted-foreground"><%= row["n"].to_i %></td>
             </tr>
           <% end %>
           <% if @summary.empty? %>
@@ -29,7 +29,7 @@
   <section class="space-y-3" id="rollup">
     <div class="flex flex-wrap items-center gap-2">
       <h3 class="mr-auto text-sm font-medium">Rollup per <%= @bucket %></h3>
-      <%= render "buckets", path: ->(bucket) { metrics_path(bucket: bucket, pane: params[:pane].presence_in(%w[about])) } %>
+      <%= render "buckets", path: ->(bucket) { metrics_path(bucket: bucket, range: @range_param, pane: params[:pane].presence_in(%w[about])) } %>
     </div>
     <pre><code class="language-sql"><%= @rollup_sql %></code></pre>
     <%= render "rollup", rows: @rollup, hosts: true %>
