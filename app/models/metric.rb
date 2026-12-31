@@ -24,6 +24,17 @@ class Metric < ApplicationRecord
   BUCKETS = [ "1 hour", "6 hours", "1 day" ].freeze
   STEPS   = BUCKETS.zip([ 1.hour, 6.hours, 1.day ]).to_h.freeze
 
+  # Windows of the range switch. 48 hours reads the raw rows, so a new point
+  # shows at once. A longer one reads the hourly aggregate, up to a minute
+  # behind, and its buckets grow to keep the tables short.
+  RANGES = {
+    "48h"  => { label: "48 hours", span: 48.hours,  buckets: BUCKETS,          bucket: "6 hours", trend: "1 hour" },
+    "7d"   => { label: "7 days",   span: 7.days,    buckets: BUCKETS,          bucket: "6 hours", trend: "6 hours" },
+    "30d"  => { label: "30 days",  span: 30.days,   buckets: BUCKETS.drop(1),  bucket: "1 day",   trend: "1 day" },
+    "120d" => { label: "4 months", span: 120.days,  buckets: BUCKETS.last(1),  bucket: "1 day",   trend: "1 day" }
+  }.freeze
+  DEFAULT_RANGE = "48h"
+
   def self.fleet_filter(since, hosts: FLEET)
     hosts = hosts.map { |host| connection.quote(host) }.join(", ")
     "host IN (#{hosts}) AND #{NodeDB::SQL::Timeseries.since_clause(since)}"
@@ -60,9 +71,37 @@ class Metric < ApplicationRecord
   # start at the same hour. An off-hour row in that first hour shows in the
   # raw chart only.
   def self.hourly_sql(since:, hosts: FLEET)
+    "SELECT bucket, host, min_v, max_v, avg_v, n FROM #{HOURLY} WHERE #{hourly_filter(since, hosts: hosts)} " \
+    "ORDER BY bucket DESC, host"
+  end
+
+  def self.hourly_filter(since, hosts: FLEET)
     hosts = hosts.map { |host| connection.quote(host) }.join(", ")
-    "SELECT bucket, host, min_v, max_v, avg_v, n FROM #{HOURLY} WHERE host IN (#{hosts}) " \
-    "AND bucket > #{NodeDB::SQL::Timeseries.epoch_ms(since)} ORDER BY bucket DESC, host"
+    "host IN (#{hosts}) AND bucket > #{NodeDB::SQL::Timeseries.epoch_ms(since)}"
+  end
+
+  # An hour's average counts by its points, so the result is the average of the points.
+  HOURLY_STATS = "MIN(min_v) AS min_v, MAX(max_v) AS max_v, SUM(avg_v * n) / SUM(n) AS avg_v, SUM(n) AS n".freeze
+
+  # rollup_sql over the aggregate. GROUP BY repeats the expression: `bucket`
+  # alone names the hourly column.
+  def self.hourly_rollup_sql(bucket:, since:, hosts: FLEET)
+    step = "time_bucket(#{connection.quote(bucket)}, bucket)"
+    "SELECT #{step} AS bucket, host, #{HOURLY_STATS} FROM #{HOURLY} " \
+    "WHERE #{hourly_filter(since, hosts: hosts)} GROUP BY #{step}, host ORDER BY 1 DESC, host"
+  end
+
+  # host_summary_sql over the aggregate.
+  def self.hourly_summary_sql(since:, hosts: FLEET)
+    "SELECT host, #{HOURLY_STATS} FROM #{HOURLY} WHERE #{hourly_filter(since, hosts: hosts)} GROUP BY host ORDER BY host"
+  end
+
+  # The newest points of a host. A time filter keeps the server off the old
+  # partitions. A host that was quiet for the default window gets the full scan.
+  def self.newest(host, limit: 20)
+    points = where(host: host).order(timestamp: :desc).limit(limit)
+    recent = points.since(RANGES[DEFAULT_RANGE][:span].ago).to_a
+    recent.size == limit ? recent : points.to_a
   end
 
   # The server's row for the aggregate: refresh policy, watermark, rows

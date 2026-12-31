@@ -1,0 +1,7 @@
+<%# The range switch. It redraws the list and the pane. locals: path (a lambda from range to path). %>
+<nav class="flex gap-1" aria-label="Time range">
+  <% Metric::RANGES.each do |range, window| %>
+    <%= link_to window[:label], path.(range == Metric::DEFAULT_RANGE ? nil : range), class: "btn pointer-coarse:h-11", "aria-current": ("true" if @range == range),
+          data: { variant: (@range == range ? "secondary" : "ghost"), size: "sm", turbo_frame: "_top" } %>
+  <% end %>
+</nav>

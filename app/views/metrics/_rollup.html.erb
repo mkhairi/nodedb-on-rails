@@ -10,7 +10,7 @@
           <td class="text-end"><code><%= row["min_v"].to_f.round(3) %></code></td>
           <td class="text-end"><code><%= row["avg_v"].to_f.round(3) %></code></td>
           <td class="text-end"><code><%= row["max_v"].to_f.round(3) %></code></td>
-          <td class="text-end text-muted-foreground"><%= row["n"] %></td>
+          <td class="text-end text-muted-foreground"><%= row["n"].to_i %></td>
         </tr>
       <% end %>
       <% if rows.empty? %>
