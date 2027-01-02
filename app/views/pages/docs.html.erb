@@ -32,8 +32,7 @@
     <div class="card" id="setup">
       <header><h2>Setup</h2></header>
       <section>
-        <p>NodeDB 0.7.2, upstream <code>main</code> at <code>6dc90172e</code> or
-        newer, must be running locally (pgwire <code>:6432</code>). The app
+        <p>NodeDB 0.7.3 or newer must be running locally (pgwire <code>:6432</code>). The app
         reads the auto-generated superuser password from
         <code>~/.local/share/nodedb/.superuser_password</code>.</p>
 <pre><code class="language-bash">bundle install
@@ -285,7 +284,7 @@ SELECT ARRAY_FLUSH('elevation')</code></pre>
 end
 
 Embedding.search_vector(:embedding, [0.1, 0.2, 0.3], limit: 5)
-# =&gt; [{ "id" =&gt; ..., "surrogate" =&gt; ..., "distance" =&gt; 0.0 }, ...]</code></pre>
+# =&gt; [{ "id" =&gt; ..., "distance" =&gt; 0.0 }, ...]</code></pre>
         <p>Use case: an article catalog. The collection is schemaless, so
         <code>title</code> and <code>topic</code> are undeclared fields, and
         the page groups and filters on <code>topic</code> with plain SQL.</p>

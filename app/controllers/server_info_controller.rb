@@ -2,11 +2,9 @@ class ServerInfoController < ApplicationController
   INTERNAL_COLLECTIONS = %w[schema_migrations ar_internal_metadata].freeze
   CollectionRow = Data.define(:name, :engine, :owner, :created_at, :column_count, :columns, :row_count)
 
-  # The app needs NodeDB 0.7.2 at upstream main 6dc90172e or newer.
-  # SHOW server_version names no commit, so this floor cannot tell two
-  # 0.7.2 builds apart. Nothing enforces it at connect, so the page
-  # reports it.
-  MINIMUM_NODEDB_VERSION = Gem::Version.new("0.7.2")
+  # The app needs NodeDB 0.7.3 or newer. Nothing enforces it at connect, so
+  # the page reports it.
+  MINIMUM_NODEDB_VERSION = Gem::Version.new("0.7.3")
 
   def index
     conn = ActiveRecord::Base.connection
@@ -112,7 +110,7 @@ class ServerInfoController < ApplicationController
   private
 
   # SHOW server_version reports the PostgreSQL compatibility level with
-  # the NodeDB version in parentheses: "15.0 (NodeDB 0.7.2)".
+  # the NodeDB version in parentheses: "15.0 (NodeDB 0.7.3)".
   NODEDB_VERSION_RE = /NodeDB\s+([\d.]+)/i
   PG_COMPAT_RE      = /\A([\d.]+)/
 

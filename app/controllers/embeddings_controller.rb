@@ -128,11 +128,11 @@ class EmbeddingsController < ApplicationController
     @by_topic     = @topic ? Embedding.connection.select_all(@by_topic_sql).to_a : []
   end
 
-  # SEARCH returns the document fields with the surrogate and the
-  # distance, so the title comes from the row itself.
+  # SEARCH returns the document fields with the distance, so the title
+  # comes from the row itself.
   def neighbours(sql)
     Embedding.connection.select_all(sql).map do |row|
-      { "id" => row["id"], "surrogate" => row["_surrogate"], "title" => row["title"], "distance" => row["distance"]&.to_f }
+      { "id" => row["id"], "title" => row["title"], "distance" => row["distance"]&.to_f }
     end
   end
 

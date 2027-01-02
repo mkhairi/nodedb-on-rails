@@ -149,7 +149,7 @@ class Warehouse
     def server_error(error)
       (error.cause || error).message.lines.first.to_s.strip
         .sub(/\A(?:ERROR:\s*|[0-9A-Z]{5}:\s*)/, "")
-        .sub(/\A(?:bad request: )?raised exception: /, "")
+        .sub(/\Araised exception: /, "")
     end
   end
 end

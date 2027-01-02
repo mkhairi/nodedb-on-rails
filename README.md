@@ -86,7 +86,7 @@ Server info uses the full width under the same top bar. A view that fills
 | Puma     | 8.2.0 |
 | Adapter  | `activerecord-nodedb-adapter` 0.1.0.alpha.37 |
 | Core lib | `nodedb-ruby` 0.1.0.alpha.24 |
-| NodeDB   | **0.7.2, upstream `main` at `6dc90172e` or newer** — local source build (`../nodedb`), pgwire `127.0.0.1:6432`, native `:6433` |
+| NodeDB   | **0.7.3 or newer** — local source build (`../nodedb`), pgwire `127.0.0.1:6432`, native `:6433` |
 | UI       | Basecoat 1.4.6, Tailwind CSS 4.3.5 (`tailwindcss-rails`), Tabler Icons 3.59.0, highlight.js 11.13.0, Turbo 8.0.23 and Stimulus (`importmap-rails`). Propshaft serves all of them from the app, with no CDN |
 
 ## Layout
@@ -109,7 +109,7 @@ nodedb-on-rails/
 
 ## Setup
 
-NodeDB **0.7.2, upstream `main` at `6dc90172e` or newer**, must be
+NodeDB **0.7.3 or newer** must be
 running. Until NodeDB 1.0, this app supports only the latest NodeDB
 build. NodeDB can change its on-disk format between builds, so start
 with a fresh data directory.
@@ -210,8 +210,8 @@ bundle exec ruby bin/setup
 NODEDB_TRANSPORT=native bundle exec rails server -p 3737 -b 127.0.0.1
 ```
 
-The native transport matches pgwire on `38d9d9f91` (retested
-2026-12-31): `feature_smoke` passes 99/99 and the minitest suite has no
+The native transport matches pgwire on released NodeDB 0.7.3 (retested
+2027-01-02): `feature_smoke` passes 99/99 and the minitest suite has no
 failure on both legs (`rails test`, see *Test results*). pgwire remains the
 documented primary transport — the hand-rolled native client will be
 replaced by NodeDB's official SDK once one ships. `/server_info` shows
@@ -418,14 +418,13 @@ only, because the tests need a NodeDB server. Leave `NODEDB_PORT` unset:
 when it is set, both transports use that one port. With a `Gemfile.local` present, `bin/ci` tests
 `Gemfile.local.lock`.
 
-Verified against upstream `main`, both transports. `feature_smoke`,
-`rails test`, the system tests and the adapter suite were run on `38d9d9f91`
-(2026-12-31), the CRUD walkthrough on 2026-07-05:
+Verified on released NodeDB 0.7.3 on 2027-01-02, both transports. The CRUD
+walkthrough ran on 2026-07-05:
 
 - `scripts/feature_smoke.rb` — **99/99** over pgwire, **99/99** over native
   (every engine end-to-end, including the tenants isolation proof)
-- `rails test` — **459 runs, 0 failures, 0 skips** on both transports
-- `rails test:system` — **70 runs, 0 failures, 0 skips** over pgwire, headless
+- `rails test` — **482 runs, 0 failures, 0 skips** on both transports
+- `rails test:system` — **74 runs, 0 failures, 0 skips** over pgwire, headless
   Chrome 158
-- Adapter RSpec suite — **1274 examples, 0 failures**
+- Adapter RSpec suite — **1272 examples, 0 failures**
 - CRUD walkthrough — all 7 REST verbs pass against a live NodeDB build
